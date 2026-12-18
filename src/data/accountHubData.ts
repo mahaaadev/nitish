@@ -734,9 +734,9 @@ export const INITIAL_DEVICES: ActiveDeviceItem[] = [
 ];
 
 export const DEFAULT_USER_PROFILE = {
-  initials: 'PS',
-  fullName: 'Piyush Sharma',
-  email: 'piyush.sharma.107038@gmail.com',
+  initials: 'NS',
+  fullName: 'Nitish Sharma',
+  email: 'nitishfx00@gmail.com',
   phone: '+91 98100 10703',
   memberId: 'XM-92800828',
   country: 'India',

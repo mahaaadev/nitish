@@ -1816,7 +1816,7 @@ export const FundingDrawer: React.FC = () => {
                     onClick={handleCompleteSimulatedPayment}
                     className="w-full h-[46px] rounded-[10px] bg-[#17b26a] hover:bg-[#149a5b] text-white text-[14px] font-semibold transition-colors cursor-pointer"
                   >
-                    Complete Simulated Payment
+                    Complete Payment
                   </button>
 
                   <div className="grid grid-cols-2 gap-[8px]">
