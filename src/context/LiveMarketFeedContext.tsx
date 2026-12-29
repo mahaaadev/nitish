@@ -218,7 +218,7 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
   const [tickDirections, setTickDirections] = useState<Record<string, TickDirection>>({});
   const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
   const [feedMode, setFeedMode] = useState<'xm-mt5' | 'hybrid-fallback'>('hybrid-fallback');
-  const [focusedSymbolId, setFocusedSymbolIdState] = useState<string>('btcusd');
+  const [focusedSymbolId, setFocusedSymbolIdState] = useState<string>('gold-i');
   const [xmConfigured, setXmConfigured] = useState<boolean>(false);
   const [xmStatusChecked, setXmStatusChecked] = useState<boolean>(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
@@ -349,7 +349,7 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
       } else {
         setTickDirections((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       }
-    }, 250);
+    }, 80);
 
     return () => window.clearInterval(flushTimer);
   }, []);

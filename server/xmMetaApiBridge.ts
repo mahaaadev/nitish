@@ -270,6 +270,8 @@ class XmMetaApiBridgeService {
   private activeCredSignature = '';
 
   private activeAccountId: string | null = null;
+  private directSidecarBaseUrl: string | null = null;
+  private lastOrchestratorTouchAt = 0;
   private region: string | null = null;
   private brokerServer: string | null = null;
   private platform: string | null = null;
@@ -374,6 +376,7 @@ class XmMetaApiBridgeService {
     if (sig !== this.activeCredSignature) {
       this.activeCredSignature = sig;
       this.activeAccountId = null;
+      this.directSidecarBaseUrl = null;
       this.region = metaRegionOverride || null;
       this.connected = false;
       this.resolvedSymbols = {};
@@ -503,6 +506,8 @@ class XmMetaApiBridgeService {
     const accounts = (await accRes.json()) as Array<{
       accountId?: string;
       id?: string;
+      ip?: string;
+      port?: number;
       server?: string;
       status?: string;
     }>;
@@ -533,6 +538,8 @@ class XmMetaApiBridgeService {
     }
 
     this.activeAccountId = accountId;
+    this.directSidecarBaseUrl = chosen.ip ? `http://${chosen.ip}:8000` : null;
+    this.lastOrchestratorTouchAt = Date.now();
     this.region = 'mt5-farm-local';
     this.brokerServer = chosen.server ?? 'XMGlobal-MT5';
     this.platform = 'mt5';
@@ -797,16 +804,45 @@ class XmMetaApiBridgeService {
       let brokerTime: string | undefined;
 
       if (creds.provider === 'mt5-farm') {
-        const url = `${creds.farmUrl}/users/current/accounts/${encodeURIComponent(
+        // Keep orchestrator activity timestamp alive once every 45s while bypassing proxy/Redis cache for sub-20ms ticks
+        const nowMs = Date.now();
+        if (nowMs - this.lastOrchestratorTouchAt > 45_000) {
+          this.lastOrchestratorTouchAt = nowMs;
+          void fetch(
+            `${creds.farmUrl}/accounts/${encodeURIComponent(this.activeAccountId)}`,
+            {
+              headers: { 'X-API-Key': creds.farmApiKey, Accept: 'application/json' },
+              signal: AbortSignal.timeout(3000),
+            }
+          ).catch(() => {});
+        }
+
+        const baseUrl = this.directSidecarBaseUrl || creds.farmUrl;
+        const url = `${baseUrl}/users/current/accounts/${encodeURIComponent(
           this.activeAccountId
         )}/symbols/${encodeURIComponent(xmSymbol)}/tick`;
-        const res = await fetch(url, {
-          headers: {
-            'X-API-Key': creds.farmApiKey,
-            Accept: 'application/json',
-          },
-          signal: AbortSignal.timeout(3500),
-        });
+        let res: Response;
+        try {
+          res = await fetch(url, {
+            headers: {
+              'X-API-Key': creds.farmApiKey,
+              Accept: 'application/json',
+            },
+            signal: AbortSignal.timeout(2500),
+          });
+        } catch {
+          // Container IP may have rotated after a restart; fall back to orchestrator and re-discover
+          this.directSidecarBaseUrl = null;
+          res = await fetch(
+            `${creds.farmUrl}/users/current/accounts/${encodeURIComponent(
+              this.activeAccountId
+            )}/symbols/${encodeURIComponent(xmSymbol)}/tick`,
+            {
+              headers: { 'X-API-Key': creds.farmApiKey, Accept: 'application/json' },
+              signal: AbortSignal.timeout(3500),
+            }
+          );
+        }
         if (res.status !== 200) return null;
         const tick = (await res.json()) as {
           bid?: number;
@@ -911,8 +947,8 @@ class XmMetaApiBridgeService {
   private ensurePollLoop(): void {
     if (this.pollTimer) return;
     const creds = this.readCredentials();
-    // Local MT5 Farm over loopback responds in ~13ms -> 380ms sub-second cadence (~2.6 Hz) with tiny load
-    const intervalMs = creds.provider === 'mt5-farm' ? 380 : 950;
+    // Direct sidecar responds in ~15ms -> 130ms cadence (~7.7 Hz) for instant tick reactivity
+    const intervalMs = creds.provider === 'mt5-farm' ? 130 : 950;
 
     this.pollTimer = setInterval(async () => {
       if (this.pollBusy) return;
@@ -939,8 +975,8 @@ class XmMetaApiBridgeService {
           (id) => id !== this.focusedSymbolId && !PRIORITY_WATCHLIST_IDS.includes(id)
         );
 
-        // Always advance 1 priority Popular instrument + 1 priority/secondary instrument (2:1 weighting)
-        if (priorityPool.length > 0) {
+        // Advance 2 priority Popular symbols + 1 secondary symbol per cycle (entire Popular list refreshes in ~0.9s)
+        for (let k = 0; k < 2 && priorityPool.length > 0; k++) {
           const pick = priorityPool[this.priorityCursor % priorityPool.length];
           this.priorityCursor = (this.priorityCursor + 1) % priorityPool.length;
           if (!targets.includes(pick)) targets.push(pick);
@@ -951,16 +987,28 @@ class XmMetaApiBridgeService {
           const pick = secondaryPool[this.secondaryCursor % secondaryPool.length];
           this.secondaryCursor = (this.secondaryCursor + 1) % secondaryPool.length;
           if (!targets.includes(pick)) targets.push(pick);
-        } else if (priorityPool.length > 1) {
-          const pick = priorityPool[this.priorityCursor % priorityPool.length];
-          this.priorityCursor = (this.priorityCursor + 1) % priorityPool.length;
-          if (!targets.includes(pick)) targets.push(pick);
+        }
+
+        const prevSnapshot: Record<string, { bid: number; ask: number } | undefined> = {};
+        for (const id of targets) {
+          const cur = this.xmQuotes[id];
+          if (cur) prevSnapshot[id] = { bid: cur.bid, ask: cur.ask };
         }
 
         const results = await Promise.all(targets.map((id) => this.pollSingleXmPrice(id)));
         const delta: Record<string, ServerLiveQuote> = {};
         results.forEach((q, idx) => {
-          if (q) delta[targets[idx]] = q;
+          const id = targets[idx];
+          if (!q) return;
+          const prev = prevSnapshot[id];
+          // Only push SSE frame when bid/ask actually ticked or first quote arrived
+          if (
+            !prev ||
+            Math.abs(prev.bid - q.bid) > 1e-9 ||
+            Math.abs(prev.ask - q.ask) > 1e-9
+          ) {
+            delta[id] = q;
+          }
         });
 
         if (Object.keys(delta).length > 0) {
@@ -1502,12 +1550,15 @@ class XmMetaApiBridgeService {
     const focus = parsedUrl.searchParams.get('focus');
     if (focus) this.setFocusedSymbol(focus);
 
+    req.socket?.setNoDelay(true);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
+      'Content-Encoding': 'identity',
       'X-Accel-Buffering': 'no',
     });
+    res.flushHeaders?.();
 
     this.sseClients.add(res);
     const status = await this.getStatus();
