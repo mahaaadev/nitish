@@ -1004,7 +1004,6 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             { text: '3m', resolution: '240', description: '3 Months', title: '3M' },
             { text: '6m', resolution: '1D', description: '6 Months', title: '6M' },
             { text: '1y', resolution: '1D', description: '1 Year', title: '1Y' },
-            { text: '5y', resolution: '1W', description: 'All', title: 'ALL' },
           ],
           save_load_adapter: createLocalSaveLoadAdapter(),
           overrides: {
