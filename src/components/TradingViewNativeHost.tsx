@@ -1204,9 +1204,9 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     drawnLinesRef.current = [];
 
     const TV_PILL_BODY_FONT =
-      '500 11.5px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+      '12px -apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif';
     const TV_PILL_QTY_FONT =
-      '600 11.5px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+      'bold 12px -apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif';
 
     const formatXmPositionUnits = (pos: PortfolioPosition): string => {
       if (typeof pos.units === 'number' && Number.isFinite(pos.units) && pos.units > 0) {
