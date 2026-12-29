@@ -26,7 +26,7 @@ export const TopStoriesWidget: React.FC<TopStoriesWidgetProps> = ({
         <button
           type="button"
           onClick={onSeeAll}
-          className="text-[14px] leading-[20px] font-semibold text-[#5658eb] hover:text-[#7072f5] transition-colors cursor-pointer"
+          className="text-[14px] leading-[20px] font-semibold text-[#2e90fa] hover:text-[#53b1fd] transition-colors cursor-pointer"
         >
           See all
         </button>

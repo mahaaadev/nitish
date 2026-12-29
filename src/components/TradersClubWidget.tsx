@@ -84,15 +84,15 @@ export const TradersClubWidget: React.FC<TradersClubWidgetProps> = ({ onOpenClub
           {/* Current vs Target Trading Volume */}
           <div className="flex items-end justify-between gap-[16px]">
             <div>
-              <div className="text-[11px] text-white/50 font-normal leading-[16px]">
+              <div className="text-[11px] text-[#8e9bb0] font-normal leading-[16px]">
                 Current Trading Volume
               </div>
               <div className="text-[18px] font-semibold text-white leading-[28px] tabular-nums">
                 ${realTradingVolumeUsd.toLocaleString('en-US')}
               </div>
             </div>
-            <div className="text-right">
-              <div className="text-[11px] text-white/50 font-normal leading-[16px]">
+            <div className="text-left">
+              <div className="text-[11px] text-[#8e9bb0] font-normal leading-[16px]">
                 Target Trading Volume
               </div>
               <div className="text-[18px] font-semibold text-white leading-[28px] tabular-nums">

@@ -69,8 +69,15 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
     selectedAccount.pnlState === 'zero'
       ? 'bg-[#94a3b8]/[0.28]'
       : selectedAccount.pnlPositive
-        ? 'bg-[#47cd89]'
+        ? 'bg-[#17b26a]'
         : 'bg-[#f97066]';
+
+  const formattedMarginLevel =
+    selectedAccount.marginLevel &&
+    selectedAccount.marginLevel.endsWith('%') &&
+    !selectedAccount.marginLevel.endsWith(' %')
+      ? `${selectedAccount.marginLevel.slice(0, -1)} %`
+      : selectedAccount.marginLevel;
 
   const detailRows: { label: string; value: string; valueClass?: string }[] = [
     {
@@ -81,7 +88,7 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
     { label: 'Balance', value: selectedAccount.balance },
     { label: 'Margin', value: selectedAccount.margin },
     { label: 'Free Margin', value: selectedAccount.freeMargin },
-    { label: 'Margin Level', value: selectedAccount.marginLevel },
+    { label: 'Margin Level', value: formattedMarginLevel },
     { label: 'Credit', value: selectedAccount.credit },
     { label: 'Leverage', value: selectedAccount.leverage },
   ];
@@ -187,17 +194,17 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
                 {/* Hero Equity + Eye Toggle */}
                 <div className="flex items-center gap-[10px] min-h-[46px]">
                   {isSwitchingAccount ? (
-                    <div className="h-[38px] w-[164px] rounded-[10px] bg-white/20 animate-pulse" />
+                    <div className="h-[44px] w-[204px] rounded-full bg-white/15 animate-pulse" />
                   ) : masked ? (
                     <div className="text-[36px] font-bold tracking-[0.08em] leading-none text-white">
                       ••••••
                     </div>
                   ) : (
                     <div className="flex items-baseline tabular-nums text-white leading-none">
-                      <span className="text-[40px] font-bold tracking-[-0.025em]">
+                      <span className="text-[40px] font-semibold tracking-[-0.02em]">
                         {selectedAccount.equityInt}
                       </span>
-                      <span className="text-[26px] font-bold tracking-[-0.01em] ml-[1px]">
+                      <span className="text-[24px] font-semibold tracking-[-0.01em] ml-[1px]">
                         {selectedAccount.equityDec}
                       </span>
                     </div>
@@ -214,11 +221,15 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
 
                 {/* PnL Pill Badge */}
                 <div className="mt-[6px]">
-                  <span
-                    className={`inline-flex items-center h-[20px] px-[8px] py-[2px] rounded-full text-[12px] leading-[16px] font-medium text-white tabular-nums ${pnlPillBg}`}
-                  >
-                    {masked ? '••••' : selectedAccount.pnlDisplay}
-                  </span>
+                  {isSwitchingAccount ? (
+                    <div className="h-[20px] w-[52px] rounded-full bg-white/15 animate-pulse" />
+                  ) : (
+                    <span
+                      className={`inline-flex items-center h-[20px] px-[8px] py-[2px] rounded-full text-[12px] leading-[16px] font-medium text-white tabular-nums ${pnlPillBg}`}
+                    >
+                      {masked ? '••••' : selectedAccount.pnlDisplay}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -284,7 +295,7 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
         </div>
 
         {/* Right Card (Desktop >=1025px): Account Details (320x272) */}
-        <div className="hidden desktop:flex w-[320px] h-[272px] shrink-0 rounded-[32px] bg-[#1a2134] p-[24px] flex-col">
+        <div className="hidden desktop:flex w-[320px] h-[272px] shrink-0 rounded-[32px] bg-[#182135] p-[24px] flex-col">
           <h3 className="text-[16px] font-semibold leading-[24px] text-white m-0 mb-[12px]">
             Account details
           </h3>
@@ -313,7 +324,7 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
         </div>
       </section>
 
-      {/* Centered Select Account Modal (matches sec_129: 480px, #202a3e, no backdrop blur, Strategy Manager badge) */}
+      {/* Centered Select Account Modal (matches live step_8_shot_2.png: 480px, #20293d, vertically centered outline badges) */}
       {selectModalOpen && (
         <div
           role="dialog"
@@ -324,7 +335,7 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[480px] rounded-[20px] bg-[#202a3e] p-[24px] shadow-2xl"
+            className="w-full max-w-[480px] rounded-[24px] bg-[#20293d] p-[24px] shadow-2xl"
           >
             <h2 className="text-center text-[16px] font-semibold leading-[24px] text-white mb-[18px]">
               Select Account
@@ -342,15 +353,15 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
                       onSelectAccount(acc);
                       setSelectModalOpen(false);
                     }}
-                    className={`w-full rounded-[14px] p-[16px] flex items-start justify-between text-left transition-colors cursor-pointer ${
-                      active ? 'bg-[#2c384f]' : 'bg-transparent hover:bg-white/[0.04]'
+                    className={`w-full rounded-[14px] p-[16px] flex items-center justify-between text-left transition-colors cursor-pointer ${
+                      active ? 'bg-[#2c364c]' : 'bg-transparent hover:bg-white/[0.04]'
                     }`}
                   >
                     <div className="min-w-0 pr-3">
-                      <div className="text-[14px] font-semibold leading-[20px] text-white">
+                      <div className="text-[14px] font-medium leading-[20px] text-white">
                         {acc.fullLabel}
                       </div>
-                      <div className="text-[19px] font-bold leading-[26px] text-white tabular-nums mt-[4px]">
+                      <div className="text-[18px] font-bold leading-[24px] text-white tabular-nums mt-[4px]">
                         {masked ? '••••••' : `${acc.equityInt}${acc.equityDec}`}
                       </div>
                       <div className="text-[12px] leading-[16px] text-[#8e9bb0] mt-[6px] tabular-nums">
@@ -360,10 +371,10 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
 
                     <div className="flex items-center gap-[6px] shrink-0 flex-wrap justify-end">
                       <span
-                        className={`px-[8px] py-[2px] rounded-[6px] text-[11.5px] font-semibold border ${
+                        className={`px-[8px] py-[2px] rounded-[6px] text-[12px] leading-[16px] font-medium border bg-transparent ${
                           accIsReal
-                            ? 'border-[#17b26a]/70 text-[#47cd89] bg-[#17b26a]/10'
-                            : 'border-[#fdb022]/70 text-[#fdb022] bg-[#fdb022]/10'
+                            ? 'border-[#17b26a] text-[#17b26a]'
+                            : 'border-[#e68a2e] text-[#f59e0b]'
                         }`}
                       >
                         {acc.accountType}
@@ -389,7 +400,7 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
                   onOpenModal('open-account');
                 }
               }}
-              className="mt-[18px] w-full h-[46px] rounded-[12px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[14px] font-semibold flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
+              className="mt-[18px] w-full h-[46px] rounded-[10px] bg-[#0b7eff] hover:bg-[#258bff] text-white text-[14px] font-semibold flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
             >
               <Plus24Icon className="w-[18px] h-[18px]" />
               <span>Create New Account</span>

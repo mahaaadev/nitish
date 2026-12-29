@@ -15,6 +15,9 @@ import {
   HeaderWalletIcon,
   HeaderProfileIcon,
   ChevronDown16Icon,
+  Plus24Icon,
+  SlidersIcon,
+  XClose24Icon,
 } from './Icons';
 
 export type RailTabId =
@@ -132,6 +135,9 @@ interface HeaderAccountPillProps {
   selectedAccount: TradingAccount;
   onSelectAccount: (id: string) => void;
   masked?: boolean;
+  onManageAccount?: () => void;
+  onCreateAccount?: () => void;
+  onCopyAccountId?: (id: string) => void;
 }
 
 export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
@@ -139,8 +145,12 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
   selectedAccount,
   onSelectAccount,
   masked = false,
+  onManageAccount,
+  onCreateAccount,
+  onCopyAccountId,
 }) => {
   const [open, setOpen] = useState(false);
+  const [switchModalOpen, setSwitchModalOpen] = useState(false);
   const pillRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -149,103 +159,297 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
         setOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setSwitchModalOpen(false);
+      }
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   const isDemo = selectedAccount.accountType === 'Demo';
+  const formattedMarginLevel =
+    selectedAccount.marginLevel &&
+    selectedAccount.marginLevel.endsWith('%') &&
+    !selectedAccount.marginLevel.endsWith(' %')
+      ? `${selectedAccount.marginLevel.slice(0, -1)} %`
+      : selectedAccount.marginLevel;
+
+  const summaryRows: { label: string; value: string; valueClass?: string }[] = [
+    {
+      label: 'Equity',
+      value: `${selectedAccount.equityInt}${selectedAccount.equityDec}`,
+    },
+    {
+      label: 'Unrealized P/L',
+      value: selectedAccount.unrealizedPnl,
+      valueClass:
+        selectedAccount.pnlState === 'zero'
+          ? 'text-white'
+          : selectedAccount.pnlPositive
+            ? 'text-[#47cd89]'
+            : 'text-[#f04438]',
+    },
+    { label: 'Balance', value: selectedAccount.balance },
+    { label: 'Margin', value: selectedAccount.margin },
+    { label: 'Free Margin', value: selectedAccount.freeMargin },
+    { label: 'Margin Level', value: formattedMarginLevel },
+    { label: 'Credit', value: selectedAccount.credit },
+    { label: 'Leverage', value: selectedAccount.leverage },
+  ];
 
   return (
-    <div ref={pillRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-label="Switch trading account"
-        className="h-[38px] rounded-full bg-[#1a2134] hover:bg-[#212a40] border border-[#263047] pl-[8px] pr-[12px] inline-flex items-center gap-[8px] transition-colors cursor-pointer"
-      >
-        <span
-          className={`px-[8px] py-[2px] rounded-full text-[11px] font-semibold leading-[16px] ${
-            isDemo ? 'bg-[#523718] text-[#fdb022]' : 'bg-[#123828] text-[#47cd89]'
-          }`}
+    <>
+      <div ref={pillRef} className="relative">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label="Switch trading account"
+          aria-expanded={open}
+          className="h-[38px] rounded-full bg-[#1a2235] hover:bg-[#222c44] pl-[8px] pr-[12px] inline-flex items-center gap-[8px] transition-colors cursor-pointer"
         >
-          {selectedAccount.accountType}
-        </span>
-        <span className="text-[13px] font-semibold text-white tabular-nums">
-          {masked ? '••••••' : `${selectedAccount.equityInt}${selectedAccount.equityDec}`}
-        </span>
-        <span
-          className={`text-[12.5px] font-semibold tabular-nums ${
-            selectedAccount.pnlState === 'zero'
-              ? 'text-[#94a3b8]'
-              : selectedAccount.pnlPositive
-                ? 'text-[#17b26a]'
-                : 'text-[#f04438]'
-          }`}
-        >
-          {masked ? '••••' : selectedAccount.pnlDisplay}
-        </span>
-        <ChevronDown16Icon
-          className={`w-[16px] h-[16px] text-[#94a3b8] transition-transform ${
-            open ? 'rotate-180' : ''
-          }`}
-        />
-      </button>
+          <span
+            className={`px-[9px] py-[2px] rounded-full text-[12px] font-semibold leading-[18px] ${
+              isDemo ? 'bg-[#523718] text-[#fdb022]' : 'bg-[#123828] text-[#47cd89]'
+            }`}
+          >
+            {selectedAccount.accountType}
+          </span>
+          <span className="text-[13.5px] font-semibold text-white tabular-nums">
+            {masked ? '••••••' : `${selectedAccount.equityInt}${selectedAccount.equityDec}`}
+          </span>
+          {selectedAccount.pnlState !== 'zero' && (
+            <span
+              className={`text-[13px] font-medium tabular-nums ${
+                selectedAccount.pnlPositive ? 'text-[#47cd89]' : 'text-[#f04438]'
+              }`}
+            >
+              {masked ? '••••' : selectedAccount.pnlDisplay}
+            </span>
+          )}
+          <ChevronDown16Icon
+            className={`w-[16px] h-[16px] text-[#cbd5e1] transition-transform ${
+              open ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
 
-      {open && (
-        <div className="absolute left-0 top-[44px] w-[280px] rounded-[16px] bg-[#161f33] border border-[#2a3650] shadow-2xl p-1.5 z-50">
-          {accounts.map((acc) => {
-            const active = acc.id === selectedAccount.id;
-            const accIsDemo = acc.accountType === 'Demo';
-            return (
+        {/* Exact Live XM Account Summary Popover (matches step_18_shot_2.png) */}
+        {open && (
+          <div
+            role="dialog"
+            aria-label="Account Summary"
+            className="absolute left-0 top-[46px] w-[356px] rounded-[20px] bg-[#20293d] p-[24px] shadow-2xl z-50"
+          >
+            <div className="flex justify-end">
               <button
-                key={acc.id}
                 type="button"
-                onClick={() => {
-                  onSelectAccount(acc.id);
-                  setOpen(false);
-                }}
-                className={`w-full px-3 py-2.5 rounded-[12px] flex items-center justify-between text-left transition-colors cursor-pointer ${
-                  active ? 'bg-white/10' : 'hover:bg-white/5'
+                aria-label="Close Account Summary"
+                onClick={() => setOpen(false)}
+                className="w-[24px] h-[24px] rounded-full flex items-center justify-center text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+              >
+                <XClose24Icon className="w-[20px] h-[20px]" />
+              </button>
+            </div>
+
+            <div className="mt-[4px] flex items-center gap-[8px] flex-wrap">
+              <span
+                className={`px-[8px] py-[2px] rounded-[6px] text-[12px] leading-[16px] font-medium border bg-transparent ${
+                  isDemo
+                    ? 'border-[#e68a2e] text-[#f59e0b]'
+                    : 'border-[#17b26a] text-[#17b26a]'
                 }`}
               >
-                <div className="min-w-0 pr-2">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                        accIsDemo ? 'bg-[#523718] text-[#fdb022]' : 'bg-[#123828] text-[#47cd89]'
-                      }`}
-                    >
-                      {acc.accountType}
-                    </span>
-                    <span className="text-[12.5px] font-semibold text-white truncate">
-                      #{acc.id}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-[#8e9bb0] truncate mt-0.5">{acc.platform}</div>
+                {selectedAccount.accountType}
+              </span>
+              <span className="px-[8px] py-[2px] rounded-[6px] text-[12px] leading-[16px] font-medium border border-[#94a3b8]/60 text-[#cbd5e1]">
+                {selectedAccount.platform}
+              </span>
+            </div>
+
+            <div className="mt-[10px] text-[16px] font-bold leading-[22px] text-white">
+              {selectedAccount.fullLabel}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(selectedAccount.id).catch(() => {});
+                onCopyAccountId?.(selectedAccount.id);
+              }}
+              className="mt-[6px] inline-flex items-center gap-[6px] text-[13px] leading-[18px] text-[#8e9bb0] hover:text-white tabular-nums transition-colors cursor-pointer"
+            >
+              <span>#{selectedAccount.id}</span>
+              <svg viewBox="0 0 16 16" className="w-[14px] h-[14px]" fill="none">
+                <rect
+                  x="5.5"
+                  y="5.5"
+                  width="8"
+                  height="8"
+                  rx="1.6"
+                  stroke="currentColor"
+                  strokeWidth="1.35"
+                />
+                <path
+                  d="M3.5 10.5H3C2.44772 10.5 2 10.0523 2 9.5V3C2 2.44772 2.44772 2 3 2H9.5C10.0523 2 10.5 2.44772 10.5 3V3.5"
+                  stroke="currentColor"
+                  strokeWidth="1.35"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+
+            <div className="h-[1px] bg-white/[0.08] my-[16px]" />
+
+            <div className="flex flex-col gap-[8px]">
+              {summaryRows.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-center justify-between text-[13.5px] leading-[20px]"
+                >
+                  <span className="text-[#8e9bb0] font-normal">{row.label}</span>
+                  <span className={`font-semibold tabular-nums ${row.valueClass ?? 'text-white'}`}>
+                    {masked ? '••••••' : row.value}
+                  </span>
                 </div>
-                <div className="text-right shrink-0 tabular-nums">
-                  <div className="text-[12.5px] font-semibold text-white">
-                    {acc.equityInt}
-                    {acc.equityDec}
-                  </div>
-                  <div
-                    className={`text-[11px] font-medium ${
-                      acc.pnlState === 'zero'
-                        ? 'text-[#8e9bb0]'
-                        : acc.pnlPositive
-                          ? 'text-[#17b26a]'
-                          : 'text-[#f04438]'
+              ))}
+            </div>
+
+            <div className="mt-[20px] flex flex-col gap-[10px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onManageAccount?.();
+                }}
+                className="w-full h-[42px] rounded-[10px] bg-white hover:bg-[#f1f5f9] text-[#0f172a] text-[14px] font-semibold flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
+              >
+                <SlidersIcon className="w-[18px] h-[18px]" />
+                <span>Manage</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setSwitchModalOpen(true);
+                }}
+                className="w-full h-[42px] rounded-[10px] border border-[#64758b]/60 hover:bg-white/[0.06] bg-transparent text-white text-[14px] font-semibold flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
+              >
+                <svg viewBox="0 0 18 18" className="w-[16px] h-[16px]" fill="none">
+                  <path
+                    d="M3.5 6.5H14.5M14.5 6.5L11.8 3.8M14.5 6.5L11.8 9.2M14.5 11.5H3.5M3.5 11.5L6.2 8.8M3.5 11.5L6.2 14.2"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>Switch Account</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onCreateAccount?.();
+                }}
+                className="mt-[2px] w-full h-[28px] text-[#2e90fa] hover:text-[#53b1fd] text-[13.5px] font-semibold text-center transition-colors cursor-pointer"
+              >
+                Create New Account
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Centered Select Account Modal (matches live step_8_shot_2.png) */}
+      {switchModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select Account"
+          onClick={() => setSwitchModalOpen(false)}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[480px] rounded-[24px] bg-[#20293d] p-[24px] shadow-2xl"
+          >
+            <h2 className="text-center text-[16px] font-semibold leading-[24px] text-white mb-[18px]">
+              Select Account
+            </h2>
+
+            <div className="flex flex-col gap-[8px] max-h-[360px] overflow-y-auto xm-scroll-container">
+              {accounts.map((acc) => {
+                const active = acc.id === selectedAccount.id;
+                const accIsReal = acc.accountType === 'Real';
+                return (
+                  <button
+                    key={acc.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectAccount(acc.id);
+                      setSwitchModalOpen(false);
+                    }}
+                    className={`w-full rounded-[14px] p-[16px] flex items-center justify-between text-left transition-colors cursor-pointer ${
+                      active ? 'bg-[#2c364c]' : 'bg-transparent hover:bg-white/[0.04]'
                     }`}
                   >
-                    {acc.pnlDisplay}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+                    <div className="min-w-0 pr-3">
+                      <div className="text-[14px] font-medium leading-[20px] text-white">
+                        {acc.fullLabel}
+                      </div>
+                      <div className="text-[18px] font-bold leading-[24px] text-white tabular-nums mt-[4px]">
+                        {masked ? '••••••' : `${acc.equityInt}${acc.equityDec}`}
+                      </div>
+                      <div className="text-[12px] leading-[16px] text-[#8e9bb0] mt-[6px] tabular-nums">
+                        #{acc.id}, {acc.accountSubtitle}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-[6px] shrink-0 flex-wrap justify-end">
+                      <span
+                        className={`px-[8px] py-[2px] rounded-[6px] text-[12px] leading-[16px] font-medium border bg-transparent ${
+                          accIsReal
+                            ? 'border-[#17b26a] text-[#17b26a]'
+                            : 'border-[#e68a2e] text-[#f59e0b]'
+                        }`}
+                      >
+                        {acc.accountType}
+                      </span>
+                      {acc.roleBadge && (
+                        <span className="px-[8px] py-[2px] rounded-[6px] text-[11.5px] font-semibold bg-[#542228] text-[#f97066]">
+                          {acc.roleBadge}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSwitchModalOpen(false);
+                onCreateAccount?.();
+              }}
+              className="mt-[18px] w-full h-[46px] rounded-[10px] bg-[#0b7eff] hover:bg-[#258bff] text-white text-[14px] font-semibold flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
+            >
+              <Plus24Icon className="w-[18px] h-[18px]" />
+              <span>Create New Account</span>
+            </button>
+          </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
 
@@ -259,6 +463,9 @@ interface TopHeaderProps {
   onSelectAccount: (id: string) => void;
   masked?: boolean;
   onInvestorAccountClick?: () => void;
+  onManageAccount?: () => void;
+  onCreateAccount?: () => void;
+  onCopyAccountId?: (id: string) => void;
   onHeaderAction: (action: 'notifications' | 'funding' | 'profile') => void;
   mobileOnly?: boolean;
 }
@@ -273,6 +480,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onSelectAccount,
   masked = false,
   onInvestorAccountClick,
+  onManageAccount,
+  onCreateAccount,
+  onCopyAccountId,
   onHeaderAction,
   mobileOnly = false,
 }) => {
@@ -325,6 +535,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             selectedAccount={selectedAccount}
             onSelectAccount={onSelectAccount}
             masked={masked}
+            onManageAccount={onManageAccount}
+            onCreateAccount={onCreateAccount}
+            onCopyAccountId={onCopyAccountId}
           />
         )}
       </div>
