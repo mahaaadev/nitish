@@ -220,6 +220,7 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
   const [feedMode, setFeedMode] = useState<'xm-mt5' | 'hybrid-fallback'>('hybrid-fallback');
   const [focusedSymbolId, setFocusedSymbolIdState] = useState<string>('btcusd');
   const [xmConfigured, setXmConfigured] = useState<boolean>(false);
+  const [xmStatusChecked, setXmStatusChecked] = useState<boolean>(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
 
   const prevBidsRef = useRef<Record<string, number>>({});
@@ -353,14 +354,17 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
     return () => window.clearInterval(flushTimer);
   }, []);
 
-  // 0. Check /api/xm-status (hot-detects .env.local MetaApi XM MT5 credentials without page reload)
+  // 0. Check /api/xm-status (hot-detects .env.local MT5 Farm / MetaApi XM MT5 credentials without page reload)
   useEffect(() => {
     let active = true;
 
     const checkXmStatus = async () => {
       try {
         const res = await fetch('/api/xm-status');
-        if (!res.ok || !active) return;
+        if (!res.ok || !active) {
+          if (active) setXmStatusChecked(true);
+          return;
+        }
         const json = (await res.json()) as {
           configured?: boolean;
           connected?: boolean;
@@ -370,8 +374,10 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
         const isCfg = Boolean(json.configured);
         setXmConfigured(isCfg);
         setFeedMode(json.connected ? 'xm-mt5' : 'hybrid-fallback');
+        setXmStatusChecked(true);
       } catch {
         // Static build without backend API keeps hybrid-fallback seamlessly
+        if (active) setXmStatusChecked(true);
       }
     };
 
@@ -466,8 +472,9 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
     };
   }, [focusedSymbolId, queuePatch, xmConfigured]);
 
-  // 1. Binance 24hr + real 1h ticker bootstrap + live Binance WebSocket stream
+  // 1. Binance 24hr + real 1h ticker bootstrap + live Binance WebSocket stream (only when XM MT5 feed is NOT active)
   useEffect(() => {
+    if (!xmStatusChecked || feedMode === 'xm-mt5') return;
     let active = true;
     let ws: WebSocket | null = null;
     let reconnectTimer: number | null = null;
@@ -668,7 +675,7 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
         }
       }
     };
-  }, [hasFreshXmPatch, queuePatch]);
+  }, [feedMode, hasFreshXmPatch, queuePatch, xmStatusChecked]);
 
   // 2. Live XM MT5 + Yahoo Fallback Quotes from Vite /api/live-quotes
   useEffect(() => {
@@ -796,7 +803,7 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
         if (seen.has(id)) continue;
         seen.add(id);
         // Never inject synthetic micro-ticks into genuine XM MT5 or live Binance WebSocket streaming symbols
-        if (hasFreshRealtimeStream(id)) continue;
+        if (feedMode === 'xm-mt5' || hasFreshRealtimeStream(id)) continue;
         const base = baseMapRef.current[id];
         if (!base) continue;
         if (isWeekend && base.marketHours !== '24/7') continue;
@@ -842,7 +849,7 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
     }, 950);
 
     return () => window.clearInterval(timer);
-  }, [hasFreshRealtimeStream, queuePatch]);
+  }, [feedMode, hasFreshRealtimeStream, queuePatch]);
 
   const instruments = useMemo<MarketInstrument[]>(() => {
     const now = new Date();

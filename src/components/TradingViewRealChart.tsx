@@ -5308,7 +5308,8 @@ export const TradingViewRealChart: React.FC<TradingViewRealChartProps> = React.m
       try {
         const binanceSym = BINANCE_SYMBOL_BY_ID[inst.id];
 
-        if (feedMode === 'xm-mt5' || !binanceSym) {
+        // Always try backend /api/live-candles first so XM MT5 Farm candles win for all symbols (including BTCUSD/ETHUSD)
+        {
           const res = await fetch(
             `/api/live-candles?id=${encodeURIComponent(
               inst.id
@@ -5339,7 +5340,7 @@ export const TradingViewRealChart: React.FC<TradingViewRealChartProps> = React.m
               }))
               .filter((b) => Number.isFinite(b.close) && b.close > 0);
             if (
-              (json.source === 'xm-mt5' && list.length >= 10) ||
+              (json.source === 'xm-mt5' && list.length >= 5) ||
               (!binanceSym && list.length >= 20)
             ) {
               barsSourceRef.current = 'live';

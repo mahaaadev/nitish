@@ -223,8 +223,48 @@ async function fetchHistoricalBarsForXm(
 ): Promise<TvBar[]> {
   const tf = resolutionToXmTimeframe(resolution);
   const binanceSym = BINANCE_SYMBOL_BY_ID[inst.id];
+  let fallbackBackendBars: TvBar[] | null = null;
 
-  // 1. Direct Binance REST klines for crypto symbols
+  // 1. Try XM MT5 / Yahoo live-candles backend bridge first (so XM MT5 Farm candles win for all symbols)
+  try {
+    const res = await fetch(
+      `/api/live-candles?id=${encodeURIComponent(inst.id)}&interval=${encodeURIComponent(tf)}`,
+      { cache: 'no-store' }
+    );
+    if (res.ok) {
+      const data = (await res.json()) as {
+        source?: 'xm-mt5' | 'yahoo' | 'none';
+        candles?: {
+          time: number;
+          open: number;
+          high: number;
+          low: number;
+          close: number;
+          volume?: number;
+        }[];
+      };
+      if (Array.isArray(data.candles) && data.candles.length > 0) {
+        const mapped = data.candles
+          .map((c) => ({
+            time: c.time < 1e12 ? c.time * 1000 : c.time,
+            open: Number(c.open),
+            high: Number(c.high),
+            low: Number(c.low),
+            close: Number(c.close),
+            volume: typeof c.volume === 'number' ? c.volume : undefined,
+          }))
+          .sort((a, b) => a.time - b.time);
+        if (data.source === 'xm-mt5' || !binanceSym) {
+          return mapped;
+        }
+        fallbackBackendBars = mapped;
+      }
+    }
+  } catch {
+    // fall through
+  }
+
+  // 2. Direct Binance REST klines fallback for crypto symbols when XM MT5 feed isn't configured
   if (binanceSym) {
     try {
       const bInt = resolutionToBinanceInterval(resolution);
@@ -245,35 +285,11 @@ async function fetchHistoricalBarsForXm(
         }
       }
     } catch {
-      // fall through to /api/live-candles
+      // fall through
     }
   }
 
-  // 2. Local XM / Yahoo live-candles backend bridge
-  try {
-    const res = await fetch(
-      `/api/live-candles?id=${encodeURIComponent(inst.id)}&interval=${encodeURIComponent(tf)}`,
-      { cache: 'no-store' }
-    );
-    if (res.ok) {
-      const data = (await res.json()) as {
-        candles?: { time: number; open: number; high: number; low: number; close: number }[];
-      };
-      if (Array.isArray(data.candles) && data.candles.length > 0) {
-        return data.candles
-          .map((c) => ({
-            time: c.time < 1e12 ? c.time * 1000 : c.time,
-            open: Number(c.open),
-            high: Number(c.high),
-            low: Number(c.low),
-            close: Number(c.close),
-          }))
-          .sort((a, b) => a.time - b.time);
-      }
-    }
-  } catch {
-    // fall through to synthetic OHLC fallback
-  }
+  if (fallbackBackendBars) return fallbackBackendBars;
 
   // 3. Deterministic local OHLC series anchored to current XM bid
   const series = generateOhlcSeries(inst, tf);
