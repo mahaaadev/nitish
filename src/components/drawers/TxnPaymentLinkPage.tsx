@@ -1019,6 +1019,7 @@ export const TxnPaymentLinkPage: React.FC<TxnPaymentLinkPageProps> = ({
   initialCoinId,
   usdAmount,
   liveUnitUsdPrice,
+  accountId,
   onCompletePayment,
   onCancelReturn,
 }) => {
@@ -1642,12 +1643,12 @@ export const TxnPaymentLinkPage: React.FC<TxnPaymentLinkPageProps> = ({
                         Destination Tag (Required)
                       </div>
                       <div className="font-mono text-[14px] font-semibold text-[#101828]">
-                        {selectedNetwork.destinationTag}
+                        {accountId || selectedNetwork.destinationTag}
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => copyValue('tag', selectedNetwork.destinationTag!)}
+                      onClick={() => copyValue('tag', accountId || selectedNetwork.destinationTag!)}
                       className="h-[34px] px-[12px] rounded-[8px] bg-[#e5e7eb] hover:bg-[#d1d5dc] text-[#111827] text-[13px] font-medium border-0 cursor-pointer"
                     >
                       {copiedField === 'tag' ? t.copied : t.copy}

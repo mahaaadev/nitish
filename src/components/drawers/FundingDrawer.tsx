@@ -584,12 +584,20 @@ type DrawerView =
   | 'methods'
   | 'form'
   | 'withdraw'
+  | 'withdraw-form'
   | 'transfer'
   | 'history'
+  | 'local-depositor'
   | 'select-account';
 type InfoModalKind = null | 'limits' | 'important';
 type GatewayStage = null | 'redirecting' | 'checkout' | 'confirmed';
-type HistoryFilterTab = 'All' | 'Deposit' | 'Withdrawal' | 'Transfer';
+type HistoryCategoryPill =
+  | 'Deposits'
+  | 'Deposit Attempts'
+  | 'Withdrawals'
+  | 'Pending Withdrawals'
+  | 'Other';
+type HistoryTimeRange = 'Today' | '1m' | '3m' | '6m' | '1y' | 'Custom';
 
 /* Verbatim 24x24 SVGs extracted directly from live my.xm.com Funding Right Drawer */
 const FundingClose24Svg: React.FC = () => (
@@ -647,6 +655,50 @@ const FundingHistory24Svg: React.FC = () => (
   </svg>
 );
 
+const FundingLocalDepositor24Svg: React.FC = () => (
+  <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block shrink-0" fill="none">
+    <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.8" />
+    <path
+      d="M4.2 9.5C6.4 9.5 7.6 10.6 8.3 12.1C8.9 13.4 8.4 15.1 7.2 16.4M14.6 4.2C14.1 6.1 15.1 7.5 16.8 8.2C18.1 8.7 19.3 8.6 20.5 8.1M13.5 14.2C14.8 13.7 16.6 14.4 17.3 15.8C17.8 16.8 17.6 18.2 16.8 19.5"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+    />
+    <circle cx="9.5" cy="8.5" r="1.6" stroke="currentColor" strokeWidth="1.5" />
+  </svg>
+);
+
+const DisabledCardCircleBadge: React.FC = () => (
+  <span className="w-[44px] h-[44px] rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm text-[#0f172a]">
+    <svg viewBox="0 0 24 24" className="w-[22px] h-[22px] block" fill="none">
+      <rect
+        x="3"
+        y="5.5"
+        width="18"
+        height="13"
+        rx="2.4"
+        stroke="currentColor"
+        strokeWidth="1.9"
+      />
+      <path d="M3.5 9.8H20.5" stroke="currentColor" strokeWidth="1.9" />
+      <path d="M6.8 14.5H10.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+    </svg>
+  </span>
+);
+
+const MethodTileLockIcon: React.FC = () => (
+  <span className="absolute top-[12px] right-[12px] text-[#64758b]">
+    <svg viewBox="0 0 24 24" className="w-[16px] h-[16px] block" fill="none">
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M6 8C6 4.68629 8.68629 2 12 2C15.3137 2 18 4.68629 18 8V10.1503C18.2826 10.2123 18.5539 10.3024 18.816 10.436C19.5686 10.8195 20.1805 11.4314 20.564 12.184C20.8113 12.6694 20.9099 13.1861 20.9558 13.7482C21 14.2894 21 14.9537 21 15.7587V16.2413C21 17.0463 21 17.7106 20.9558 18.2518C20.9099 18.8139 20.8113 19.3306 20.564 19.816C20.1805 20.5686 19.5686 21.1805 18.816 21.564C18.3306 21.8113 17.8139 21.9099 17.2518 21.9558C16.7106 22 16.0463 22 15.2413 22H8.75868C7.95372 22 7.28936 22 6.74817 21.9558C6.18608 21.9099 5.66937 21.8113 5.18404 21.564C4.43139 21.1805 3.81947 20.5686 3.43597 19.816C3.18868 19.3306 3.09012 18.8139 3.04419 18.2518C2.99998 17.7106 2.99999 17.0463 3 16.2413V15.7587C2.99999 14.9537 2.99998 14.2894 3.04419 13.7482C3.09012 13.1861 3.18868 12.6694 3.43597 12.184C3.81947 11.4314 4.43139 10.8195 5.18404 10.436C5.44614 10.3024 5.71739 10.2123 6 10.1503V8ZM8 10.0016C8.23771 9.99999 8.4904 10 8.7587 10H15.2413C15.5096 10 15.7623 9.99999 16 10.0016V8C16 5.79086 14.2091 4 12 4C9.79086 4 8 5.79086 8 8V10.0016ZM6.91104 12.0376C6.47262 12.0734 6.24842 12.1383 6.09202 12.218C5.7157 12.4097 5.40973 12.7157 5.21799 13.092C5.1383 13.2484 5.07337 13.4726 5.03755 13.911C5.00078 14.3611 5 14.9434 5 15.8V16.2C5 17.0566 5.00078 17.6389 5.03755 18.089C5.07337 18.5274 5.1383 18.7516 5.21799 18.908C5.40973 19.2843 5.7157 19.5903 6.09202 19.782C6.24842 19.8617 6.47262 19.9266 6.91104 19.9624C7.36113 19.9992 7.94342 20 8.8 20H15.2C16.0566 20 16.6389 19.9992 17.089 19.9624C17.5274 19.9266 17.7516 19.8617 17.908 19.782C18.2843 19.5903 18.5903 19.2843 18.782 18.908C18.8617 18.7516 18.9266 18.5274 18.9624 18.089C18.9992 17.6389 19 17.0566 19 16.2V15.8C19 14.9434 18.9992 14.3611 18.9624 13.911C18.9266 13.4726 18.8617 13.2484 18.782 13.092C18.5903 12.7157 18.2843 12.4097 17.908 12.218C17.7516 12.1383 17.5274 12.0734 17.089 12.0376C16.6389 12.0008 16.0566 12 15.2 12H8.8C7.94342 12 7.36113 12.0008 6.91104 12.0376Z"
+        fill="currentColor"
+      />
+    </svg>
+  </span>
+);
+
 const FundingChevronRight24Svg: React.FC = () => (
   <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block shrink-0" fill="none">
     <path
@@ -687,22 +739,36 @@ export const FundingDrawer: React.FC = () => {
   const [selectedMethod, setSelectedMethod] = useState<DepositMethodDef>(DEPOSIT_METHODS[0]);
   const [isScrolled, setIsScrolled] = useState(false);
 
-  // Withdraw sub-view state
-  const [withdrawMethodId, setWithdrawMethodId] = useState<string>(WITHDRAW_METHODS[0].id);
+  // Withdraw sub-view & notice modal state
+  const [withdrawNoticeOpen, setWithdrawNoticeOpen] = useState<boolean>(
+    fundingInitialView === 'withdraw'
+  );
+  const [withdrawMethodId, setWithdrawMethodId] = useState<string>('online-bank');
   const [withdrawDest, setWithdrawDest] = useState<string>('');
   const [withdrawAmount, setWithdrawAmount] = useState<string>('');
   const [withdrawAck, setWithdrawAck] = useState<boolean>(false);
 
-  // Internal Transfer sub-view state
+  // Internal Transfer sub-view, notice modal & zero-balance modal state
+  const [transferNoticeOpen, setTransferNoticeOpen] = useState<boolean>(
+    fundingInitialView === 'transfer'
+  );
+  const [zeroBalanceErrorOpen, setZeroBalanceErrorOpen] = useState<boolean>(false);
   const [transferToId, setTransferToId] = useState<string>('');
   const [transferAmount, setTransferAmount] = useState<string>('');
 
-  // Transactions History sub-view state
-  const [historyFilter, setHistoryFilter] = useState<HistoryFilterTab>('All');
+  // Local Depositor sub-view state
+  const [localDepositorSubscribed, setLocalDepositorSubscribed] = useState<boolean>(false);
+
+  // Transactions History sub-view state (exact live my.xm.com pills, range tabs, date chip & search)
+  const [historyCategory, setHistoryCategory] = useState<HistoryCategoryPill>('Deposits');
+  const [historyRange, setHistoryRange] = useState<HistoryTimeRange>('Today');
+  const [historySearch, setHistorySearch] = useState<string>('');
 
   useEffect(() => {
     setView(fundingInitialView);
     setIsScrolled(false);
+    setWithdrawNoticeOpen(fundingInitialView === 'withdraw');
+    setTransferNoticeOpen(fundingInitialView === 'transfer');
   }, [fundingInitialView]);
 
   // Cryptocurrency searchable combobox state
@@ -772,6 +838,14 @@ export const FundingDrawer: React.FC = () => {
         } else if (upiPreNoticeOpen) {
           setUpiPreNoticeOpen(false);
           setView('methods');
+        } else if (withdrawNoticeOpen) {
+          setWithdrawNoticeOpen(false);
+          setView('hub');
+        } else if (transferNoticeOpen) {
+          setTransferNoticeOpen(false);
+          setView('hub');
+        } else if (zeroBalanceErrorOpen) {
+          setZeroBalanceErrorOpen(false);
         } else if (infoModal) setInfoModal(null);
         else if (gatewayStage) setGatewayStage(null);
         else if (cryptoOpen) setCryptoOpen(false);
@@ -789,6 +863,9 @@ export const FundingDrawer: React.FC = () => {
     txnPageOpen,
     cryptoConfirmOpen,
     upiPreNoticeOpen,
+    withdrawNoticeOpen,
+    transferNoticeOpen,
+    zeroBalanceErrorOpen,
     infoModal,
     gatewayStage,
     cryptoOpen,
@@ -1077,16 +1154,62 @@ export const FundingDrawer: React.FC = () => {
     [otherRealAccounts, transferToId]
   );
 
+  const historyDateChipLabel = useMemo(() => {
+    const now = new Date();
+    const fmt = (d: Date) => {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    };
+    if (historyRange === 'Today') {
+      return fmt(now);
+    }
+    const start = new Date(now);
+    if (historyRange === '1m' || historyRange === 'Custom') start.setMonth(start.getMonth() - 1);
+    else if (historyRange === '3m') start.setMonth(start.getMonth() - 3);
+    else if (historyRange === '6m') start.setMonth(start.getMonth() - 6);
+    else if (historyRange === '1y') start.setFullYear(start.getFullYear() - 1);
+    return `${fmt(start)} - ${fmt(now)}`;
+  }, [historyRange]);
+
   const accountTransactions = useMemo(() => {
+    const now = new Date();
+    const todayPrefix = `${String(now.getDate()).padStart(2, '0')}/${String(
+      now.getMonth() + 1
+    ).padStart(2, '0')}/${String(now.getFullYear()).slice(-2)}`;
+    const q = historySearch.trim().toLowerCase();
+
     return transactions.filter((tx) => {
       const cleanTxAcc = tx.accountId.replace(/^#/, '');
       const matchesAccount =
         cleanTxAcc === depositAccount.id || tx.method.includes(`#${depositAccount.id}`);
       if (!matchesAccount) return false;
-      if (historyFilter === 'All') return true;
-      return tx.type === historyFilter;
+
+      if (historyCategory === 'Deposits') {
+        if (!(tx.type === 'Deposit' && tx.status === 'Completed')) return false;
+      } else if (historyCategory === 'Deposit Attempts') {
+        if (!(tx.type === 'Deposit' && tx.status !== 'Completed')) return false;
+      } else if (historyCategory === 'Withdrawals') {
+        if (!(tx.type === 'Withdrawal' && tx.status === 'Completed')) return false;
+      } else if (historyCategory === 'Pending Withdrawals') {
+        if (!(tx.type === 'Withdrawal' && tx.status === 'Pending')) return false;
+      } else if (historyCategory === 'Other') {
+        if (tx.type !== 'Transfer') return false;
+      }
+
+      if (historyRange === 'Today' && !tx.date.startsWith(todayPrefix)) {
+        return false;
+      }
+
+      if (q) {
+        const hay = `${tx.id} ${tx.type} ${tx.method} ${tx.amount} ${tx.date} ${tx.status}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+
+      return true;
     });
-  }, [transactions, depositAccount.id, historyFilter]);
+  }, [transactions, depositAccount.id, historyCategory, historyRange, historySearch]);
 
   const openAccountPicker = (returnTo: DrawerView) => {
     setAccountSelectReturnView(returnTo);
@@ -1099,7 +1222,7 @@ export const FundingDrawer: React.FC = () => {
     if (!Number.isFinite(amt) || amt < 5 || amt > withdrawableUsd + 0.005) return;
     if (!withdrawDest.trim() || !withdrawAck) return;
     const methodObj =
-      WITHDRAW_METHODS.find((m) => m.id === withdrawMethodId) ?? WITHDRAW_METHODS[0];
+      WITHDRAW_METHODS.find((m) => m.id === withdrawMethodId) ?? WITHDRAW_METHODS[2];
     addTransaction({
       type: 'Withdrawal',
       method: methodObj.label,
@@ -1113,6 +1236,8 @@ export const FundingDrawer: React.FC = () => {
     setWithdrawAmount('');
     setWithdrawDest('');
     setWithdrawAck(false);
+    setHistoryCategory('Withdrawals');
+    setHistoryRange('Today');
     setView('history');
     showToast(
       `Withdrawal of $${amt.toLocaleString('en-US', {
@@ -1129,6 +1254,8 @@ export const FundingDrawer: React.FC = () => {
     const ok = transferBetweenAccounts(depositAccount.id, effectiveTransferToAcc.id, amt);
     if (ok) {
       setTransferAmount('');
+      setHistoryCategory('Other');
+      setHistoryRange('Today');
       setView('history');
       showToast(
         `Transferred $${amt.toLocaleString('en-US', {
@@ -1146,12 +1273,16 @@ export const FundingDrawer: React.FC = () => {
         : view === 'select-account'
           ? 'Select Account'
           : view === 'withdraw'
-            ? 'Withdraw'
-            : view === 'transfer'
-              ? 'Internal Transfer'
-              : view === 'history'
-                ? 'Transactions History'
-                : 'Deposit';
+            ? 'Withdrawal Methods'
+            : view === 'withdraw-form'
+              ? 'Withdraw'
+              : view === 'transfer'
+                ? 'Internal Transfer'
+                : view === 'history'
+                  ? 'Transactions History'
+                  : view === 'local-depositor'
+                    ? 'Local Depositor'
+                    : 'Deposit';
 
   return (
     <>
@@ -1174,9 +1305,13 @@ export const FundingDrawer: React.FC = () => {
                 if (view === 'form') {
                   setUpiPreNoticeOpen(false);
                   setView('methods');
+                } else if (view === 'withdraw-form') {
+                  setView('withdraw');
                 } else if (view === 'select-account') {
                   setView(accountSelectReturnView);
                 } else {
+                  setWithdrawNoticeOpen(false);
+                  setTransferNoticeOpen(false);
                   setView('hub');
                 }
               }}
@@ -1225,57 +1360,50 @@ export const FundingDrawer: React.FC = () => {
                 Funding
               </h2>
 
-              {/* 328x88 Active Account Card (#182135, rounded-12px, px-16 py-10) */}
-              <div
-                role={realAccounts.length > 1 ? 'button' : undefined}
-                tabIndex={realAccounts.length > 1 ? 0 : undefined}
-                onClick={
-                  realAccounts.length > 1 ? () => openAccountPicker('hub') : undefined
-                }
-                onKeyDown={
-                  realAccounts.length > 1
-                    ? (e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openAccountPicker('hub');
-                        }
-                      }
-                    : undefined
-                }
-                className={`w-full min-h-[88px] rounded-[12px] bg-[#182135] px-[16px] py-[10px] flex flex-col justify-center text-left ${
-                  realAccounts.length > 1
-                    ? 'hover:bg-[#1e2940] transition-colors cursor-pointer'
-                    : ''
-                }`}
+              {/* 328x88 Active Account Card (#182135, rounded-12px, px-16 py-10, right down-chevron) */}
+              <button
+                type="button"
+                onClick={() => openAccountPicker('hub')}
+                className="w-full min-h-[88px] rounded-[12px] bg-[#182135] hover:bg-[#1e2940] px-[16px] py-[10px] flex items-center justify-between text-left transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-[8px]">
-                  <span className="text-[14px] leading-[20px] font-medium text-white">
-                    {depositAccount.fullLabel}
-                  </span>
-                  <span
-                    className={`h-[16px] px-[6px] py-[2px] rounded-[4px] text-[11px] leading-[14px] font-semibold inline-flex items-center ${
-                      depositAccount.accountType === 'Demo'
-                        ? 'bg-[#523718] text-[#fdb022]'
-                        : 'bg-[#065f46] text-[#6ce9a6]'
-                    }`}
-                  >
-                    {depositAccount.accountType}
-                  </span>
+                <div>
+                  <div className="flex items-center gap-[8px]">
+                    <span className="text-[14px] leading-[20px] font-medium text-white">
+                      {depositAccount.fullLabel}
+                    </span>
+                    <span
+                      className={`h-[16px] px-[6px] py-[2px] rounded-[4px] text-[11px] leading-[14px] font-semibold inline-flex items-center ${
+                        depositAccount.accountType === 'Demo'
+                          ? 'bg-[#523718] text-[#fdb022]'
+                          : 'bg-[#065f46] text-[#6ce9a6]'
+                      }`}
+                    >
+                      {depositAccount.accountType}
+                    </span>
+                  </div>
+                  <div className="text-[18px] leading-[28px] font-semibold text-white tabular-nums mt-[1px]">
+                    {depositAccount.balance.replace('$', '')} {depositAccount.currency}
+                  </div>
+                  <div className="text-[14px] leading-[20px] font-semibold text-[#64758b] tabular-nums">
+                    #{depositAccount.id}
+                  </div>
                 </div>
-                <div className="text-[18px] leading-[28px] font-semibold text-white tabular-nums mt-[1px]">
-                  {depositAccount.balance.replace('$', '')} {depositAccount.currency}
-                </div>
-                <div className="text-[14px] leading-[20px] font-semibold text-[#64758b] tabular-nums">
-                  #{depositAccount.id}
-                </div>
-              </div>
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] text-white shrink-0" fill="none">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M5.29289 8.29289C5.68342 7.90237 6.31658 7.90237 6.70711 8.29289L12 13.5858L17.2929 8.29289C17.6834 7.90237 18.3166 7.90237 18.7071 8.29289C19.0976 8.68342 19.0976 9.31658 18.7071 9.70711L12.7071 15.7071C12.3166 16.0976 11.6834 16.0976 11.2929 15.7071L5.29289 9.70711C4.90237 9.31658 4.90237 8.68342 5.29289 8.29289Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
 
               {/* Funding Options Section Heading */}
               <h3 className="text-[16px] leading-[24px] font-semibold text-white m-0 mt-[24px] mb-[16px]">
                 Funding Options
               </h3>
 
-              {/* 328x232 .funding-menu Container (4 x 56px rows + 4px top/bottom padding) */}
+              {/* 328x288 .funding-menu Container (5 x 56px rows + 4px top/bottom padding) */}
               <div className="w-full rounded-[12px] bg-[#182135] py-[4px] overflow-hidden">
                 {(
                   [
@@ -1289,13 +1417,19 @@ export const FundingDrawer: React.FC = () => {
                       id: 'withdraw',
                       label: 'Withdraw',
                       icon: <FundingWithdraw24Svg />,
-                      onClick: () => setView('withdraw'),
+                      onClick: () => {
+                        setWithdrawNoticeOpen(true);
+                        setView('withdraw');
+                      },
                     },
                     {
                       id: 'transfer',
                       label: 'Internal Transfer',
                       icon: <FundingTransfer24Svg />,
-                      onClick: () => setView('transfer'),
+                      onClick: () => {
+                        setTransferNoticeOpen(true);
+                        setView('transfer');
+                      },
                     },
                     {
                       id: 'history',
@@ -1303,20 +1437,26 @@ export const FundingDrawer: React.FC = () => {
                       icon: <FundingHistory24Svg />,
                       onClick: () => setView('history'),
                     },
+                    {
+                      id: 'local-depositor',
+                      label: 'Subscribe to a Local Depositor',
+                      icon: <FundingLocalDepositor24Svg />,
+                      onClick: () => setView('local-depositor'),
+                    },
                   ] as const
                 ).map((item, idx) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={item.onClick}
-                    className="group w-full min-h-[56px] pl-[24px] flex items-center text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+                    className="group w-full min-h-[56px] pl-[20px] flex items-center text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
                   >
                     <span className="w-[24px] h-[24px] mr-[12px] text-white shrink-0 flex items-center justify-center">
                       {item.icon}
                     </span>
                     <span
-                      className={`flex-1 min-h-[56px] pr-[24px] flex items-center justify-between ${
-                        idx < 3 ? 'border-b border-[#253048]' : ''
+                      className={`flex-1 min-h-[56px] pr-[18px] flex items-center justify-between gap-[8px] ${
+                        idx < 4 ? 'border-b border-[#253048]' : ''
                       }`}
                     >
                       <span className="text-[14px] leading-[20px] font-medium text-white">
@@ -1465,18 +1605,9 @@ export const FundingDrawer: React.FC = () => {
                     disabled
                     className="relative w-full h-[167px] rounded-[10px] bg-[#94a3b8]/[0.12] px-[16px] py-[10px] flex flex-col items-center justify-center gap-[12px] text-center text-[14px] leading-[20px] font-normal text-[#64758b] cursor-not-allowed select-none"
                   >
-                    <span className="absolute top-[12px] right-[12px] text-[#64758b]">
-                      <svg viewBox="0 0 24 24" className="w-[16px] h-[16px] block" fill="none">
-                        <path
-                          fillRule="evenodd"
-                          clipRule="evenodd"
-                          d="M6 8C6 4.68629 8.68629 2 12 2C15.3137 2 18 4.68629 18 8V10.1503C18.2826 10.2123 18.5539 10.3024 18.816 10.436C19.5686 10.8195 20.1805 11.4314 20.564 12.184C20.8113 12.6694 20.9099 13.1861 20.9558 13.7482C21 14.2894 21 14.9537 21 15.7587V16.2413C21 17.0463 21 17.7106 20.9558 18.2518C20.9099 18.8139 20.8113 19.3306 20.564 19.816C20.1805 20.5686 19.5686 21.1805 18.816 21.564C18.3306 21.8113 17.8139 21.9099 17.2518 21.9558C16.7106 22 16.0463 22 15.2413 22H8.75868C7.95372 22 7.28936 22 6.74817 21.9558C6.18608 21.9099 5.66937 21.8113 5.18404 21.564C4.43139 21.1805 3.81947 20.5686 3.43597 19.816C3.18868 19.3306 3.09012 18.8139 3.04419 18.2518C2.99998 17.7106 2.99999 17.0463 3 16.2413V15.7587C2.99999 14.9537 2.99998 14.2894 3.04419 13.7482C3.09012 13.1861 3.18868 12.6694 3.43597 12.184C3.81947 11.4314 4.43139 10.8195 5.18404 10.436C5.44614 10.3024 5.71739 10.2123 6 10.1503V8ZM8 10.0016C8.23771 9.99999 8.4904 10 8.7587 10H15.2413C15.5096 10 15.7623 9.99999 16 10.0016V8C16 5.79086 14.2091 4 12 4C9.79086 4 8 5.79086 8 8V10.0016ZM6.91104 12.0376C6.47262 12.0734 6.24842 12.1383 6.09202 12.218C5.7157 12.4097 5.40973 12.7157 5.21799 13.092C5.1383 13.2484 5.07337 13.4726 5.03755 13.911C5.00078 14.3611 5 14.9434 5 15.8V16.2C5 17.0566 5.00078 17.6389 5.03755 18.089C5.07337 18.5274 5.1383 18.7516 5.21799 18.908C5.40973 19.2843 5.7157 19.5903 6.09202 19.782C6.24842 19.8617 6.47262 19.9266 6.91104 19.9624C7.36113 19.9992 7.94342 20 8.8 20H15.2C16.0566 20 16.6389 19.9992 17.089 19.9624C17.5274 19.9266 17.7516 19.8617 17.908 19.782C18.2843 19.5903 18.5903 19.2843 18.782 18.908C18.8617 18.7516 18.9266 18.5274 18.9624 18.089C18.9992 17.6389 19 17.0566 19 16.2V15.8C19 14.9434 18.9992 14.3611 18.9624 13.911C18.9266 13.4726 18.8617 13.2484 18.782 13.092C18.5903 12.7157 18.2843 12.4097 17.908 12.218C17.7516 12.1383 17.5274 12.0734 17.089 12.0376C16.6389 12.0008 16.0566 12 15.2 12H8.8C7.94342 12 7.36113 12.0008 6.91104 12.0376Z"
-                          fill="currentColor"
-                        />
-                      </svg>
-                    </span>
-                    <span className="w-[68px] h-[47px] rounded-[4px] border border-[#3b475e] bg-transparent shrink-0" />
-                    <span>Credit/Debit Cards</span>
+                    <MethodTileLockIcon />
+                    <DisabledCardCircleBadge />
+                    <span className="max-w-[100px]">Credit/Debit Cards</span>
                   </button>
                 </div>
               </div>
@@ -1943,26 +2074,19 @@ export const FundingDrawer: React.FC = () => {
           )}
 
           {/* ==============================================================
-              VIEW 4: WITHDRAW (Zero-balance Deposit CTA + full withdrawal flow when funded)
+              VIEW 4: WITHDRAWAL METHODS & WITHDRAW FORM (Exact 1:1 live my.xm.com parity)
              ============================================================== */}
           {view === 'withdraw' && (
-            <div className="flex flex-col gap-[16px]">
-              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0">
-                Withdraw
+            <div className="flex flex-col">
+              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0 mb-[16px]">
+                Withdrawal Methods
               </h2>
 
-              {/* Active Account Card */}
-              <div
-                role={realAccounts.length > 1 ? 'button' : undefined}
-                tabIndex={realAccounts.length > 1 ? 0 : undefined}
-                onClick={
-                  realAccounts.length > 1 ? () => openAccountPicker('withdraw') : undefined
-                }
-                className={`w-full min-h-[88px] rounded-[12px] bg-[#182135] px-[16px] py-[10px] flex items-center justify-between text-left ${
-                  realAccounts.length > 1
-                    ? 'hover:bg-[#1e2940] transition-colors cursor-pointer'
-                    : ''
-                }`}
+              {/* 328x88 Account Switcher Card */}
+              <button
+                type="button"
+                onClick={() => openAccountPicker('withdraw')}
+                className="w-full min-h-[88px] rounded-[12px] bg-[#182135] hover:bg-[#1e2940] px-[16px] py-[10px] flex items-center justify-between text-left transition-colors cursor-pointer"
               >
                 <div>
                   <div className="flex items-center gap-[8px]">
@@ -1980,169 +2104,147 @@ export const FundingDrawer: React.FC = () => {
                     #{depositAccount.id}
                   </div>
                 </div>
-                {realAccounts.length > 1 && (
-                  <svg viewBox="0 0 16 16" className="w-[16px] h-[16px] text-[#cbd5e1]" fill="none">
-                    <path
-                      d="M4.2 6.2L8 10L11.8 6.2"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                )}
-              </div>
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] text-white shrink-0" fill="none">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M5.29289 8.29289C5.68342 7.90237 6.31658 7.90237 6.70711 8.29289L12 13.5858L17.2929 8.29289C17.6834 7.90237 18.3166 7.90237 18.7071 8.29289C19.0976 8.68342 19.0976 9.31658 18.7071 9.70711L12.7071 15.7071C12.3166 16.0976 11.6834 16.0976 11.2929 15.7071L5.29289 9.70711C4.90237 9.31658 4.90237 8.68342 5.29289 8.29289Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
 
-              {withdrawableUsd <= 0 ? (
-                <div className="rounded-[12px] bg-[#182135] p-[20px] flex flex-col items-center text-center gap-[12px]">
-                  <div className="w-[44px] h-[44px] rounded-full bg-[#253048] text-[#94a3b8] flex items-center justify-center">
-                    <FundingWithdraw24Svg />
+              <div className="h-[1px] my-[16px] bg-[#253048]" />
+
+              {withdrawNoticeOpen ? (
+                <div aria-hidden="true" className="flex flex-col">
+                  <div className="w-[116px] h-[18px] rounded-[6px] bg-[#1e293b] mb-[12px] animate-pulse" />
+                  <div className="grid grid-cols-2 gap-[8px]">
+                    {[0, 1, 2, 3, 4, 5].map((idx) => (
+                      <div
+                        key={idx}
+                        className="w-full h-[167px] rounded-[10px] bg-gradient-to-r from-[#182135] via-[#243049] to-[#182135] animate-pulse"
+                      />
+                    ))}
                   </div>
-                  <div className="text-[15px] font-semibold text-white leading-[22px]">
-                    No withdrawable funds available
-                  </div>
-                  <p className="m-0 text-[13px] leading-[19px] text-[#94a3b8]">
-                    {depositBalanceUsd > 0 ? (
-                      <>
-                        Your balance of{' '}
-                        <strong className="text-white">{depositAccount.balance}</strong> is
-                        currently tied up in open position Margin ({depositAccount.margin}). Close
-                        open positions or deposit additional funds to withdraw.
-                      </>
-                    ) : (
-                      <>
-                        You currently have{' '}
-                        <strong className="text-white">0.00 {depositAccount.currency}</strong>{' '}
-                        available to withdraw on{' '}
-                        <strong className="text-white">#{depositAccount.id}</strong>. Deposit funds
-                        to start trading or request withdrawals.
-                      </>
-                    )}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setView('methods')}
-                    className="mt-[4px] w-full h-[46px] rounded-[10px] bg-[#3d7eff] hover:bg-[#2e6ef0] text-white text-[14px] font-semibold transition-colors cursor-pointer"
-                  >
-                    Deposit Funds
-                  </button>
                 </div>
               ) : (
-                <form onSubmit={handleWithdrawSubmit} className="flex flex-col gap-[14px]">
+                <>
+                  {/* AVAILABLE METHODS */}
                   <div>
-                    <div className="text-[12px] font-medium text-[#94a3b8] mb-[8px]">
-                      Withdrawal Method
+                    <div className="text-[12px] leading-[16px] font-medium uppercase text-[#94a3b8] mb-[12px]">
+                      AVAILABLE METHODS
                     </div>
-                    <div className="flex flex-col gap-[8px]">
-                      {WITHDRAW_METHODS.map((wm) => {
-                        const active = withdrawMethodId === wm.id;
-                        return (
-                          <button
-                            key={wm.id}
-                            type="button"
-                            onClick={() => setWithdrawMethodId(wm.id)}
-                            className={`w-full h-[46px] rounded-[10px] px-[14px] flex items-center justify-between text-[13.5px] font-medium transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#182135] border-[1.5px] border-[#3d7eff] text-white'
-                                : 'bg-[#182135] border border-[#253048] text-[#cbd5e1] hover:border-[#3a4a6e]'
-                            }`}
-                          >
-                            <span>{wm.label}</span>
-                            {active && <span className="text-[#47cd89] text-[13px]">✓</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="h-[50px] rounded-[10px] border border-[#253048] focus-within:border-[#3d7eff] bg-[#141c2f] px-[12px] flex flex-col justify-center">
-                    <input
-                      type="text"
-                      value={withdrawDest}
-                      onChange={(e) => setWithdrawDest(e.target.value)}
-                      placeholder={
-                        (WITHDRAW_METHODS.find((m) => m.id === withdrawMethodId) ?? WITHDRAW_METHODS[0])
-                          .destPlaceholder
-                      }
-                      className="w-full bg-transparent border-0 outline-none text-[13.5px] text-white placeholder-[#8e9bb0]"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="h-[50px] rounded-[10px] border border-[#253048] focus-within:border-[#3d7eff] bg-[#141c2f] px-[12px] flex items-center justify-between gap-[8px]">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={withdrawAmount}
-                        onChange={(e) =>
-                          setWithdrawAmount(e.target.value.replace(/[^0-9.]/g, ''))
-                        }
-                        placeholder={`Withdrawal Amount (${depositAccount.currency})`}
-                        className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#8e9bb0] tabular-nums"
-                      />
+                    <div className="grid grid-cols-2 gap-[8px]">
                       <button
                         type="button"
-                        onClick={() => setWithdrawAmount(withdrawableUsd.toFixed(2))}
-                        className="px-[10px] py-[4px] rounded-[6px] bg-[#253048] hover:bg-[#324160] text-[11.5px] font-semibold text-white cursor-pointer shrink-0"
+                        onClick={() => {
+                          if (withdrawableUsd <= 0) {
+                            setView('hub');
+                            setZeroBalanceErrorOpen(true);
+                          } else {
+                            setWithdrawMethodId('online-bank');
+                            setView('withdraw-form');
+                          }
+                        }}
+                        className="w-full h-[167px] rounded-[10px] bg-[#94a3b8]/[0.12] hover:bg-[#94a3b8]/[0.18] px-[16px] py-[10px] flex flex-col items-center justify-center gap-[12px] text-center text-[14px] leading-[20px] font-normal text-white transition-colors cursor-pointer"
                       >
-                        Max
+                        <PaymentProductLogo
+                          method={DEPOSIT_METHODS.find((m) => m.id === 'online-bank') ?? DEPOSIT_METHODS[6]}
+                          size="tile"
+                        />
+                        <span>Online Bank Transfer</span>
                       </button>
                     </div>
-                    <div className="mt-[6px] flex items-center justify-between text-[11.5px] text-[#94a3b8]">
-                      <span>Min 5.00 USD · Max {withdrawableUsd.toFixed(2)} USD</span>
-                      <span className="text-[#17b26a] font-medium">No fee</span>
-                    </div>
-                    {depositBalanceUsd - withdrawableUsd > 0.01 && (
-                      <div className="mt-[4px] text-[11px] text-[#f59e0b]">
-                        Locked in open Margin: {depositAccount.margin} (Free Margin:{' '}
-                        {depositAccount.freeMargin})
-                      </div>
-                    )}
                   </div>
 
-                  <GreenCheckCheckbox checked={withdrawAck} onChange={setWithdrawAck}>
-                    I confirm that the withdrawal destination belongs to me and follows XM&rsquo;s
-                    return-to-source withdrawal priority policy.
-                  </GreenCheckCheckbox>
-
-                  <button
-                    type="submit"
-                    disabled={
-                      !withdrawDest.trim() ||
-                      !withdrawAck ||
-                      !(
-                        parseFloat(withdrawAmount) >= 5 &&
-                        parseFloat(withdrawAmount) <= withdrawableUsd + 0.005
-                      )
-                    }
-                    className={`mt-[4px] w-full h-[48px] rounded-[10px] text-[14px] font-semibold transition-colors ${
-                      withdrawDest.trim() &&
-                      withdrawAck &&
-                      parseFloat(withdrawAmount) >= 5 &&
-                      parseFloat(withdrawAmount) <= withdrawableUsd + 0.005
-                        ? 'bg-[#3d7eff] hover:bg-[#2e6ef0] text-white cursor-pointer'
-                        : 'bg-[#182135] border border-[#253048] text-[#64758b] cursor-not-allowed'
-                    }`}
-                  >
-                    Withdraw
-                  </button>
-                </form>
+                  {/* DISABLED METHODS */}
+                  <div className="mt-[20px] pt-[16px] border-t border-[#253048]">
+                    <div className="text-[12px] leading-[16px] font-medium uppercase text-[#94a3b8]">
+                      DISABLED METHODS
+                    </div>
+                    <div className="text-[12px] leading-[16px] text-[#94a3b8] mt-[8px] mb-[12px]">
+                      A deposit is required before you can use this method to withdraw your funds.
+                    </div>
+                    <div className="grid grid-cols-2 gap-[8px]">
+                      {[
+                        {
+                          id: 'binance-pay',
+                          label: 'Binance Pay',
+                          logo: (
+                            <PaymentProductLogo
+                              method={DEPOSIT_METHODS.find((m) => m.id === 'binance-pay') ?? DEPOSIT_METHODS[1]}
+                              size="tile"
+                            />
+                          ),
+                        },
+                        {
+                          id: 'crypto',
+                          label: 'Cryptocurrency',
+                          logo: (
+                            <PaymentProductLogo
+                              method={DEPOSIT_METHODS.find((m) => m.id === 'crypto') ?? DEPOSIT_METHODS[0]}
+                              size="tile"
+                            />
+                          ),
+                        },
+                        {
+                          id: 'usdt',
+                          label: 'USDT',
+                          logo: (
+                            <PaymentProductLogo
+                              method={DEPOSIT_METHODS.find((m) => m.id === 'usdt') ?? DEPOSIT_METHODS[2]}
+                              size="tile"
+                            />
+                          ),
+                        },
+                        {
+                          id: 'volet',
+                          label: 'Volet.com',
+                          logo: (
+                            <PaymentProductLogo
+                              method={DEPOSIT_METHODS.find((m) => m.id === 'volet') ?? DEPOSIT_METHODS[7]}
+                              size="tile"
+                            />
+                          ),
+                        },
+                        {
+                          id: 'cards',
+                          label: 'Credit/Debit Cards',
+                          logo: <DisabledCardCircleBadge />,
+                        },
+                      ].map((disabledTile) => (
+                        <button
+                          key={disabledTile.id}
+                          type="button"
+                          disabled
+                          className="relative w-full h-[167px] rounded-[10px] bg-[#94a3b8]/[0.12] px-[16px] py-[10px] flex flex-col items-center justify-center gap-[12px] text-center text-[14px] leading-[20px] font-normal text-[#64758b] cursor-not-allowed select-none"
+                        >
+                          <MethodTileLockIcon />
+                          {disabledTile.logo}
+                          <span className="max-w-[112px]">{disabledTile.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
               )}
             </div>
           )}
 
-          {/* ==============================================================
-              VIEW 5: INTERNAL TRANSFER
-             ============================================================== */}
-          {view === 'transfer' && (
+          {view === 'withdraw-form' && (
             <div className="flex flex-col gap-[16px]">
               <h2 className="text-[20px] leading-[28px] font-bold text-white m-0">
-                Internal Transfer
+                Withdraw
               </h2>
 
-              <div>
-                <div className="text-[12px] font-medium text-[#94a3b8] mb-[6px]">From Account</div>
-                <div className="w-full min-h-[88px] rounded-[12px] bg-[#182135] px-[16px] py-[10px] flex flex-col justify-center">
+              {/* Active Account Card */}
+              <button
+                type="button"
+                onClick={() => openAccountPicker('withdraw-form')}
+                className="w-full min-h-[88px] rounded-[12px] bg-[#182135] hover:bg-[#1e2940] px-[16px] py-[10px] flex items-center justify-between text-left transition-colors cursor-pointer"
+              >
+                <div>
                   <div className="flex items-center gap-[8px]">
                     <span className="text-[14px] leading-[20px] font-medium text-white">
                       {depositAccount.fullLabel}
@@ -2158,9 +2260,166 @@ export const FundingDrawer: React.FC = () => {
                     #{depositAccount.id}
                   </div>
                 </div>
-              </div>
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] text-white shrink-0" fill="none">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M5.29289 8.29289C5.68342 7.90237 6.31658 7.90237 6.70711 8.29289L12 13.5858L17.2929 8.29289C17.6834 7.90237 18.3166 7.90237 18.7071 8.29289C19.0976 8.68342 19.0976 9.31658 18.7071 9.70711L12.7071 15.7071C12.3166 16.0976 11.6834 16.0976 11.2929 15.7071L5.29289 9.70711C4.90237 9.31658 4.90237 8.68342 5.29289 8.29289Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
 
-              {otherRealAccounts.length === 0 ? (
+              <form onSubmit={handleWithdrawSubmit} className="flex flex-col gap-[14px]">
+                <button
+                  type="button"
+                  onClick={() => setView('withdraw')}
+                  className="w-full h-[48px] rounded-[10px] border border-[#334155] hover:border-[#475569] bg-transparent pl-[16px] pr-[8px] flex items-center justify-between gap-[12px] text-left cursor-pointer transition-colors"
+                >
+                  <PaymentProductLogo
+                    method={DEPOSIT_METHODS.find((m) => m.id === 'online-bank') ?? DEPOSIT_METHODS[6]}
+                    size="compact"
+                  />
+                  <div className="flex-1 min-w-0 flex flex-col justify-center">
+                    <span className="text-[12px] leading-[16px] font-normal text-[#94a3b8] -mb-[2px]">
+                      Withdrawal Method
+                    </span>
+                    <span className="text-[15px] leading-[20px] font-medium text-white truncate">
+                      {(WITHDRAW_METHODS.find((m) => m.id === withdrawMethodId) ?? WITHDRAW_METHODS[2]).label}
+                    </span>
+                  </div>
+                  <span className="w-[24px] h-[24px] text-white shrink-0 flex items-center justify-center">
+                    <FundingChevronRight24Svg />
+                  </span>
+                </button>
+
+                <div className="h-[50px] rounded-[10px] border border-[#334155] focus-within:border-[#3b82f6] bg-[#0f172a] px-[14px] flex flex-col justify-center">
+                  <input
+                    type="text"
+                    value={withdrawDest}
+                    onChange={(e) => setWithdrawDest(e.target.value)}
+                    placeholder={
+                      (WITHDRAW_METHODS.find((m) => m.id === withdrawMethodId) ?? WITHDRAW_METHODS[2])
+                        .destPlaceholder
+                    }
+                    className="w-full bg-transparent border-0 outline-none text-[13.5px] text-white placeholder-[#94a3b8]"
+                  />
+                </div>
+
+                <div>
+                  <div className="h-[50px] rounded-[10px] border border-[#334155] focus-within:border-[#3b82f6] bg-[#0f172a] px-[14px] flex items-center justify-between gap-[8px]">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={withdrawAmount}
+                      onChange={(e) =>
+                        setWithdrawAmount(e.target.value.replace(/[^0-9.]/g, ''))
+                      }
+                      placeholder={`Withdrawal Amount (${depositAccount.currency})`}
+                      className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#94a3b8] tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setWithdrawAmount(withdrawableUsd.toFixed(2))}
+                      className="px-[10px] py-[4px] rounded-[6px] bg-[#253048] hover:bg-[#324160] text-[11.5px] font-semibold text-white cursor-pointer shrink-0"
+                    >
+                      Max
+                    </button>
+                  </div>
+                  <div className="mt-[6px] flex items-center justify-between text-[11.5px] text-[#94a3b8]">
+                    <span>Min 5.00 USD · Max {withdrawableUsd.toFixed(2)} USD</span>
+                    <span className="text-[#22c55e] font-medium">No fee</span>
+                  </div>
+                  {depositBalanceUsd - withdrawableUsd > 0.01 && (
+                    <div className="mt-[4px] text-[11px] text-[#f59e0b]">
+                      Locked in open Margin: {depositAccount.margin} (Free Margin:{' '}
+                      {depositAccount.freeMargin})
+                    </div>
+                  )}
+                </div>
+
+                <GreenCheckCheckbox checked={withdrawAck} onChange={setWithdrawAck}>
+                  I confirm that the withdrawal destination belongs to me and follows XM&rsquo;s
+                  return-to-source withdrawal priority policy.
+                </GreenCheckCheckbox>
+
+                <button
+                  type="submit"
+                  disabled={
+                    !withdrawDest.trim() ||
+                    !withdrawAck ||
+                    !(
+                      parseFloat(withdrawAmount) >= 5 &&
+                      parseFloat(withdrawAmount) <= withdrawableUsd + 0.005
+                    )
+                  }
+                  className={`mt-[4px] w-full h-[48px] rounded-[10px] text-[15px] font-semibold transition-colors ${
+                    withdrawDest.trim() &&
+                    withdrawAck &&
+                    parseFloat(withdrawAmount) >= 5 &&
+                    parseFloat(withdrawAmount) <= withdrawableUsd + 0.005
+                      ? 'bg-[#1570ef] hover:bg-[#1d7dfa] text-white cursor-pointer'
+                      : 'bg-[#1a2234] border border-[#253048] text-[#64758b] cursor-not-allowed'
+                  }`}
+                >
+                  Withdraw
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* ==============================================================
+              VIEW 5: INTERNAL TRANSFER (Exact live XM Notice Skeleton + Zero-Balance Trigger)
+             ============================================================== */}
+          {view === 'transfer' && (
+            <div className="flex flex-col">
+              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0 mb-[16px]">
+                Internal Transfer
+              </h2>
+
+              <button
+                type="button"
+                onClick={() => openAccountPicker('transfer')}
+                className="w-full min-h-[88px] rounded-[12px] bg-[#182135] hover:bg-[#1e2940] px-[16px] py-[10px] flex items-center justify-between text-left transition-colors cursor-pointer"
+              >
+                <div>
+                  <div className="flex items-center gap-[8px]">
+                    <span className="text-[14px] leading-[20px] font-medium text-white">
+                      {depositAccount.fullLabel}
+                    </span>
+                    <span className="h-[16px] px-[6px] py-[2px] rounded-[4px] bg-[#065f46] text-[#6ce9a6] text-[11px] leading-[14px] font-semibold inline-flex items-center">
+                      {depositAccount.accountType}
+                    </span>
+                  </div>
+                  <div className="text-[18px] leading-[28px] font-semibold text-white tabular-nums mt-[1px]">
+                    {depositAccount.balance.replace('$', '')} {depositAccount.currency}
+                  </div>
+                  <div className="text-[14px] leading-[20px] font-semibold text-[#64758b] tabular-nums">
+                    #{depositAccount.id}
+                  </div>
+                </div>
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] text-white shrink-0" fill="none">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M5.29289 8.29289C5.68342 7.90237 6.31658 7.90237 6.70711 8.29289L12 13.5858L17.2929 8.29289C17.6834 7.90237 18.3166 7.90237 18.7071 8.29289C19.0976 8.68342 19.0976 9.31658 18.7071 9.70711L12.7071 15.7071C12.3166 16.0976 11.6834 16.0976 11.2929 15.7071L5.29289 9.70711C4.90237 9.31658 4.90237 8.68342 5.29289 8.29289Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+
+              <div className="h-[1px] my-[16px] bg-[#253048]" />
+
+              {transferNoticeOpen ? (
+                <div aria-hidden="true" className="flex flex-col gap-[12px]">
+                  {[0, 1, 2].map((idx) => (
+                    <div
+                      key={idx}
+                      className="w-full h-[48px] rounded-[10px] bg-gradient-to-r from-[#182135] via-[#243049] to-[#182135] animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : otherRealAccounts.length === 0 ? (
                 <div className="rounded-[12px] bg-[#182135] p-[20px] flex flex-col items-center text-center gap-[12px]">
                   <div className="w-[44px] h-[44px] rounded-full bg-[#253048] text-[#94a3b8] flex items-center justify-center">
                     <FundingTransfer24Svg />
@@ -2175,7 +2434,7 @@ export const FundingDrawer: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setRightDrawer('create-account')}
-                    className="mt-[4px] w-full h-[46px] rounded-[10px] bg-[#3d7eff] hover:bg-[#2e6ef0] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                    className="mt-[4px] w-full h-[46px] rounded-[10px] bg-[#0b7eff] hover:bg-[#1d88ff] text-white text-[14px] font-semibold transition-colors cursor-pointer"
                   >
                     Open Additional Account
                   </button>
@@ -2236,7 +2495,7 @@ export const FundingDrawer: React.FC = () => {
                   </div>
 
                   <div>
-                    <div className="h-[50px] rounded-[10px] border border-[#253048] focus-within:border-[#3d7eff] bg-[#141c2f] px-[12px] flex items-center justify-between gap-[8px]">
+                    <div className="h-[50px] rounded-[10px] border border-[#334155] focus-within:border-[#3b82f6] bg-[#0f172a] px-[14px] flex items-center justify-between gap-[8px]">
                       <input
                         type="text"
                         inputMode="decimal"
@@ -2245,7 +2504,7 @@ export const FundingDrawer: React.FC = () => {
                           setTransferAmount(e.target.value.replace(/[^0-9.]/g, ''))
                         }
                         placeholder="Transfer Amount (USD)"
-                        className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#8e9bb0] tabular-nums"
+                        className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#94a3b8] tabular-nums"
                       />
                       <button
                         type="button"
@@ -2258,7 +2517,7 @@ export const FundingDrawer: React.FC = () => {
                     </div>
                     <div className="mt-[6px] flex items-center justify-between text-[11.5px] text-[#94a3b8]">
                       <span>Available: {withdrawableUsd.toFixed(2)} USD</span>
-                      <span className="text-[#17b26a] font-medium">Instant · 0% Fee</span>
+                      <span className="text-[#22c55e] font-medium">Instant · 0% Fee</span>
                     </div>
                   </div>
 
@@ -2271,12 +2530,12 @@ export const FundingDrawer: React.FC = () => {
                         parseFloat(transferAmount) <= withdrawableUsd + 0.005
                       )
                     }
-                    className={`mt-[4px] w-full h-[48px] rounded-[10px] text-[14px] font-semibold transition-colors ${
+                    className={`mt-[4px] w-full h-[48px] rounded-[10px] text-[15px] font-semibold transition-colors ${
                       effectiveTransferToAcc &&
                       parseFloat(transferAmount) > 0 &&
                       parseFloat(transferAmount) <= withdrawableUsd + 0.005
-                        ? 'bg-[#3d7eff] hover:bg-[#2e6ef0] text-white cursor-pointer'
-                        : 'bg-[#182135] border border-[#253048] text-[#64758b] cursor-not-allowed'
+                        ? 'bg-[#0b7eff] hover:bg-[#1d88ff] text-white cursor-pointer'
+                        : 'bg-[#1a2234] border border-[#253048] text-[#64758b] cursor-not-allowed'
                     }`}
                   >
                     Submit Transfer
@@ -2287,67 +2546,155 @@ export const FundingDrawer: React.FC = () => {
           )}
 
           {/* ==============================================================
-              VIEW 6: TRANSACTIONS HISTORY
+              VIEW 6: TRANSACTIONS HISTORY (Exact 1:1 live my.xm.com parity — step_58_shot_1.png)
              ============================================================== */}
           {view === 'history' && (
-            <div className="flex flex-col gap-[16px]">
-              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0">
+            <div className="flex flex-col">
+              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0 mb-[16px]">
                 Transactions History
               </h2>
 
-              {/* Filter Pills */}
-              <div className="flex items-center gap-[6px] overflow-x-auto no-scrollbar">
+              {/* 328x88 Account Switcher Card */}
+              <button
+                type="button"
+                onClick={() => openAccountPicker('history')}
+                className="w-full min-h-[88px] rounded-[12px] bg-[#182135] hover:bg-[#1e2940] px-[16px] py-[10px] flex items-center justify-between text-left transition-colors cursor-pointer"
+              >
+                <div>
+                  <div className="flex items-center gap-[8px]">
+                    <span className="text-[14px] leading-[20px] font-medium text-white">
+                      {depositAccount.fullLabel}
+                    </span>
+                    <span className="h-[16px] px-[6px] py-[2px] rounded-[4px] bg-[#065f46] text-[#6ce9a6] text-[11px] leading-[14px] font-semibold inline-flex items-center">
+                      {depositAccount.accountType}
+                    </span>
+                  </div>
+                  <div className="text-[18px] leading-[28px] font-semibold text-white tabular-nums mt-[1px]">
+                    {depositAccount.balance.replace('$', '')} {depositAccount.currency}
+                  </div>
+                  <div className="text-[14px] leading-[20px] font-semibold text-[#64758b] tabular-nums">
+                    #{depositAccount.id}
+                  </div>
+                </div>
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] text-white shrink-0" fill="none">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M5.29289 8.29289C5.68342 7.90237 6.31658 7.90237 6.70711 8.29289L12 13.5858L17.2929 8.29289C17.6834 7.90237 18.3166 7.90237 18.7071 8.29289C19.0976 8.68342 19.0976 9.31658 18.7071 9.70711L12.7071 15.7071C12.3166 16.0976 11.6834 16.0976 11.2929 15.7071L5.29289 9.70711C4.90237 9.31658 4.90237 8.68342 5.29289 8.29289Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+
+              {/* 5 Category Filter Pills */}
+              <div className="mt-[20px] flex items-center gap-[8px] overflow-x-auto no-scrollbar">
                 {(
                   [
-                    { id: 'All', label: 'All' },
-                    { id: 'Deposit', label: 'Deposits' },
-                    { id: 'Withdrawal', label: 'Withdrawals' },
-                    { id: 'Transfer', label: 'Transfers' },
+                    'Deposits',
+                    'Deposit Attempts',
+                    'Withdrawals',
+                    'Pending Withdrawals',
+                    'Other',
                   ] as const
-                ).map((tab) => {
-                  const active = historyFilter === tab.id;
+                ).map((pill) => {
+                  const active = historyCategory === pill;
                   return (
                     <button
-                      key={tab.id}
+                      key={pill}
                       type="button"
-                      onClick={() => setHistoryFilter(tab.id)}
-                      className={`h-[32px] px-[12px] rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                      onClick={() => setHistoryCategory(pill)}
+                      className={`h-[32px] px-[14px] rounded-full text-[12.5px] whitespace-nowrap transition-colors cursor-pointer ${
                         active
-                          ? 'bg-white text-[#0f172a]'
-                          : 'bg-[#182135] text-[#cbd5e1] hover:bg-[#222f49]'
+                          ? 'bg-white text-[#0f172a] font-semibold'
+                          : 'bg-[#1e293b] text-[#94a3b8] hover:text-white font-medium'
                       }`}
                     >
-                      {tab.label}
+                      {pill}
                     </button>
                   );
                 })}
               </div>
 
+              {/* Time Range Tabs (Today | 1m | 3m | 6m | 1y ... Custom v) */}
+              <div className="mt-[18px] flex items-center justify-between">
+                <div className="flex items-center gap-[18px]">
+                  {(['Today', '1m', '3m', '6m', '1y'] as const).map((rng) => {
+                    const active = historyRange === rng;
+                    return (
+                      <button
+                        key={rng}
+                        type="button"
+                        onClick={() => setHistoryRange(rng)}
+                        className={`pb-[6px] text-[13.5px] border-b-2 transition-colors cursor-pointer ${
+                          active
+                            ? 'text-white font-semibold border-[#0b7eff]'
+                            : 'text-[#94a3b8] hover:text-white font-normal border-transparent'
+                        }`}
+                      >
+                        {rng}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHistoryRange('Custom')}
+                  className={`pb-[6px] inline-flex items-center gap-[4px] text-[13.5px] border-b-2 transition-colors cursor-pointer ${
+                    historyRange === 'Custom'
+                      ? 'text-white font-semibold border-[#0b7eff]'
+                      : 'text-[#94a3b8] hover:text-white font-normal border-transparent'
+                  }`}
+                >
+                  <span>Custom</span>
+                  <svg viewBox="0 0 16 16" className="w-[14px] h-[14px]" fill="none">
+                    <path
+                      d="M4.2 6.2L8 10L11.8 6.2"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+              </div>
+
+              {/* Active Date Chip */}
+              <div className="mt-[14px]">
+                <span className="inline-flex items-center h-[24px] px-[10px] rounded-full bg-[#1e293b] text-[11.5px] font-medium text-white tabular-nums">
+                  {historyDateChipLabel}
+                </span>
+              </div>
+
+              {/* Search Input */}
+              <div className="mt-[14px] h-[40px] w-full rounded-[8px] bg-[#182135] border border-transparent focus-within:border-[#3b82f6] px-[12px] flex items-center gap-[8px] transition-colors">
+                <svg viewBox="0 0 16 16" className="w-[15px] h-[15px] text-[#64758b] shrink-0" fill="none">
+                  <circle cx="7.4" cy="7.4" r="5" stroke="currentColor" strokeWidth="1.5" />
+                  <path d="M11.2 11.2L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+                <input
+                  type="text"
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  placeholder="Search"
+                  className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#64758b]"
+                />
+              </div>
+
+              {/* Results or Concentric 3-Ring Radar Empty State */}
               {accountTransactions.length === 0 ? (
-                <div className="rounded-[12px] bg-[#182135] p-[24px] flex flex-col items-center text-center gap-[10px]">
-                  <div className="w-[44px] h-[44px] rounded-full bg-[#253048] text-[#94a3b8] flex items-center justify-center">
-                    <FundingHistory24Svg />
-                  </div>
-                  <div className="text-[15px] font-semibold text-white">
-                    No transactions found
-                  </div>
-                  <p className="m-0 text-[12.5px] leading-[18px] text-[#94a3b8]">
-                    {historyFilter === 'All'
-                      ? `Account #${depositAccount.id} has no funding transactions yet.`
-                      : `No ${historyFilter.toLowerCase()} transactions recorded on #${depositAccount.id}.`}
+                <div className="mt-[38px] flex flex-col items-center text-center">
+                  <svg viewBox="0 0 136 136" className="w-[136px] h-[136px] block" fill="none">
+                    <circle cx="68" cy="68" r="61" stroke="#182135" strokeWidth="1.5" />
+                    <circle cx="68" cy="68" r="41" stroke="#475569" strokeWidth="2.2" />
+                    <circle cx="68" cy="68" r="27" stroke="#334155" strokeWidth="1.5" />
+                    <circle cx="68" cy="68" r="14" stroke="#182135" strokeWidth="1.2" />
+                  </svg>
+                  <p className="mt-[22px] mb-0 max-w-[250px] text-[13.5px] leading-[20px] text-[#94a3b8]">
+                    We could not find any transactions for the selected date
                   </p>
-                  {historyFilter !== 'Withdrawal' && historyFilter !== 'Transfer' && (
-                    <button
-                      type="button"
-                      onClick={() => setView('methods')}
-                      className="mt-[6px] h-[40px] px-[18px] rounded-[10px] bg-[#3d7eff] hover:bg-[#2e6ef0] text-white text-[13px] font-semibold transition-colors cursor-pointer"
-                    >
-                      Make a Deposit
-                    </button>
-                  )}
                 </div>
               ) : (
-                <div className="flex flex-col gap-[10px]">
+                <div className="mt-[18px] flex flex-col gap-[10px]">
                   {accountTransactions.map((tx) => {
                     const isIncomingTransfer =
                       tx.type === 'Transfer' && tx.method.includes(`→ #${depositAccount.id}`);
@@ -2399,8 +2746,311 @@ export const FundingDrawer: React.FC = () => {
               )}
             </div>
           )}
+
+          {/* ==============================================================
+              VIEW 7: SUBSCRIBE TO A LOCAL DEPOSITOR
+             ============================================================== */}
+          {view === 'local-depositor' && (
+            <div className="flex flex-col gap-[16px]">
+              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0">
+                Subscribe to a Local Depositor
+              </h2>
+
+              <button
+                type="button"
+                onClick={() => openAccountPicker('local-depositor')}
+                className="w-full min-h-[88px] rounded-[12px] bg-[#182135] hover:bg-[#1e2940] px-[16px] py-[10px] flex items-center justify-between text-left transition-colors cursor-pointer"
+              >
+                <div>
+                  <div className="flex items-center gap-[8px]">
+                    <span className="text-[14px] leading-[20px] font-medium text-white">
+                      {depositAccount.fullLabel}
+                    </span>
+                    <span className="h-[16px] px-[6px] py-[2px] rounded-[4px] bg-[#065f46] text-[#6ce9a6] text-[11px] leading-[14px] font-semibold inline-flex items-center">
+                      {depositAccount.accountType}
+                    </span>
+                  </div>
+                  <div className="text-[18px] leading-[28px] font-semibold text-white tabular-nums mt-[1px]">
+                    {depositAccount.balance.replace('$', '')} {depositAccount.currency}
+                  </div>
+                  <div className="text-[14px] leading-[20px] font-semibold text-[#64758b] tabular-nums">
+                    #{depositAccount.id}
+                  </div>
+                </div>
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] text-white shrink-0" fill="none">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M5.29289 8.29289C5.68342 7.90237 6.31658 7.90237 6.70711 8.29289L12 13.5858L17.2929 8.29289C17.6834 7.90237 18.3166 7.90237 18.7071 8.29289C19.0976 8.68342 19.0976 9.31658 18.7071 9.70711L12.7071 15.7071C12.3166 16.0976 11.6834 16.0976 11.2929 15.7071L5.29289 9.70711C4.90237 9.31658 4.90237 8.68342 5.29289 8.29289Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+
+              <div className="rounded-[12px] bg-[#182135] p-[18px] flex flex-col gap-[12px]">
+                <div className="text-[14px] leading-[20px] font-semibold text-white">
+                  Local Depositor Authorization
+                </div>
+                <p className="m-0 text-[13px] leading-[19px] text-[#94a3b8]">
+                  Subscribe your Real account #{depositAccount.id} to receive instant local currency
+                  funding through verified XM Local Depositors in your region.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !localDepositorSubscribed;
+                    setLocalDepositorSubscribed(next);
+                    showToast(
+                      next
+                        ? `Subscribed #${depositAccount.id} to XM Local Depositor transfers`
+                        : `Unsubscribed #${depositAccount.id} from Local Depositor transfers`
+                    );
+                  }}
+                  className={`mt-[4px] w-full h-[46px] rounded-[10px] text-[14px] font-semibold transition-colors cursor-pointer ${
+                    localDepositorSubscribed
+                      ? 'bg-[#253048] hover:bg-[#324160] text-white'
+                      : 'bg-[#0b7eff] hover:bg-[#1d88ff] text-white'
+                  }`}
+                >
+                  {localDepositorSubscribed ? 'Unsubscribe' : 'Subscribe'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </aside>
+
+      {/* ====================================================================
+          WITHDRAWAL PRE-NOTICE MODAL (Exact 616px live XM modal — step_46_shot_1.png)
+         ==================================================================== */}
+      {withdrawNoticeOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Please note the following before withdrawing"
+          onClick={() => {
+            setWithdrawNoticeOpen(false);
+            setView('hub');
+          }}
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#070b14]/65 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[616px] rounded-[16px] bg-[#1e2738] border border-white/[0.06] p-[28px] shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-[16px]">
+              <h3 className="m-0 text-[18px] leading-[26px] font-bold text-white">
+                Please note the following:
+              </h3>
+              <button
+                type="button"
+                aria-label="Close withdrawal notice"
+                onClick={() => {
+                  setWithdrawNoticeOpen(false);
+                  setView('hub');
+                }}
+                className="w-[24px] h-[24px] rounded-[6px] text-white hover:text-[#cbd5e1] flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" className="w-[22px] h-[22px] block" fill="none">
+                  <path
+                    d="M18 6L6 18M6 6L18 18"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <ul className="mt-[16px] mb-0 pl-[18px] list-disc space-y-[10px] text-[13.5px] leading-[20px] text-[#94a3b8]">
+              <li>
+                We strongly suggest that you submit withdrawal requests after closing your
+                positions.
+              </li>
+              <li>
+                Please note that XM does accept withdrawal requests for trading accounts with open
+                positions; however, to ensure the safety of our clients&rsquo; trades the following
+                restrictions apply:
+                <div className="mt-[2px]">
+                  a) Requests which would cause the margin level to drop below 150% will not be
+                  accepted from Monday 01:00 to Friday 23:50 GMT+2 (DST applies).
+                </div>
+                <div>
+                  b) Requests which could cause the margin level to drop below 400% will not be
+                  accepted during weekends, from Friday 23:50 to Monday 01:00 GMT+2 (DST applies).
+                </div>
+              </li>
+              <li>
+                Please note that any withdrawal of funds from your trading account will result in
+                the proportional removal of your trading bonus.
+              </li>
+              <li>
+                You can find additional information regarding withdrawals{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWithdrawNoticeOpen(false);
+                    setRightDrawer(null);
+                    openSupport();
+                  }}
+                  className="text-[#3b82f6] underline hover:text-[#60a5fa] cursor-pointer bg-transparent border-0 p-0 inline"
+                >
+                  here
+                </button>
+                .
+              </li>
+            </ul>
+
+            <button
+              type="button"
+              onClick={() => setWithdrawNoticeOpen(false)}
+              className="mt-[28px] w-full h-[52px] rounded-[10px] bg-[#3b7bf6] hover:bg-[#2f6fed] text-white text-[15px] font-semibold transition-colors cursor-pointer"
+            >
+              Acknowledge
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          INTERNAL TRANSFER PRE-NOTICE MODAL (Exact 616px live XM modal — step_54_shot_1.png)
+         ==================================================================== */}
+      {transferNoticeOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Please note the following before internal transfer"
+          onClick={() => {
+            setTransferNoticeOpen(false);
+            setView('hub');
+          }}
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#070b14]/65 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[616px] rounded-[16px] bg-[#1e2738] border border-white/[0.06] p-[28px] shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-[16px]">
+              <h3 className="m-0 text-[18px] leading-[26px] font-bold text-white">
+                Please note the following:
+              </h3>
+              <button
+                type="button"
+                aria-label="Close internal transfer notice"
+                onClick={() => {
+                  setTransferNoticeOpen(false);
+                  setView('hub');
+                }}
+                className="w-[24px] h-[24px] rounded-[6px] text-white hover:text-[#cbd5e1] flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" className="w-[22px] h-[22px] block" fill="none">
+                  <path
+                    d="M18 6L6 18M6 6L18 18"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <ul className="mt-[16px] mb-0 pl-[18px] list-disc space-y-[10px] text-[13.5px] leading-[20px] text-[#94a3b8]">
+              <li>
+                We strongly suggest that before you submit an internal transfer you close any open
+                positions on the source account.
+              </li>
+              <li>
+                In cases of transfers between accounts with different base currencies, the specified
+                amount will be automatically converted according to current ECB ratios and an
+                additional fee of 0.3% will be applied.
+              </li>
+              <li>
+                Please note that any fund transfers from your current trading account to your XM
+                Zero and XM Ultra Low accounts, or to any NBC (no-bonus) trading accounts, will
+                result in the proportional removal of your trading bonus.
+              </li>
+            </ul>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTransferNoticeOpen(false);
+                if (withdrawableUsd <= 0) {
+                  setView('hub');
+                  setZeroBalanceErrorOpen(true);
+                }
+              }}
+              className="mt-[28px] w-full h-[52px] rounded-[10px] bg-[#0b7eff] hover:bg-[#1d88ff] text-white text-[15px] font-semibold transition-colors cursor-pointer"
+            >
+              Acknowledge
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          ZERO-BALANCE FAILURE MODAL (Exact 560px live XM modal — step_56_shot_1.png)
+         ==================================================================== */}
+      {zeroBalanceErrorOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Account balance of zero or less"
+          onClick={() => setZeroBalanceErrorOpen(false)}
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#070b14]/65 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[560px] rounded-[16px] bg-[#1e2738] border border-white/[0.06] p-[24px] shadow-2xl"
+          >
+            <div className="flex items-start justify-between">
+              <div className="w-[44px] h-[44px] rounded-[10px] border border-[#334155] bg-[#1e2738] flex items-center justify-center text-[#ef4444]">
+                <svg viewBox="0 0 20 20" className="w-[16px] h-[16px] block" fill="none">
+                  <path
+                    d="M14.5 5.5L5.5 14.5M5.5 5.5L14.5 14.5"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+              <button
+                type="button"
+                aria-label="Close error modal"
+                onClick={() => setZeroBalanceErrorOpen(false)}
+                className="w-[24px] h-[24px] rounded-[6px] text-white hover:text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" className="w-[22px] h-[22px] block" fill="none">
+                  <path
+                    d="M18 6L6 18M6 6L18 18"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <p className="mt-[18px] mb-0 text-[16px] leading-[24px] font-semibold text-white">
+              Your request has failed because your account has a balance of zero or less.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setZeroBalanceErrorOpen(false);
+                setView('methods');
+              }}
+              className="mt-[28px] w-full h-[52px] rounded-[10px] bg-[#0b7eff] hover:bg-[#1d88ff] text-white text-[15px] font-semibold transition-colors cursor-pointer"
+            >
+              Deposit
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ====================================================================
           UPI PRE-DEPOSIT NOTICE MODAL ("funding_guard" — Exact 664x356 live XM modal)

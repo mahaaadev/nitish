@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useAppState } from '../../context/AppStateContext';
-import { XClose24Icon } from '../Icons';
+import { DepositBonusArtwork, XClose24Icon } from '../Icons';
 import { VerbatimMoreTileIcon, type MoreTileIconKey } from './MoreDrawerIcons';
 import {
   CALCULATOR_INSTRUMENTS,
@@ -47,6 +47,22 @@ export const MoreDrawer: React.FC = () => {
   );
 
   const sectionRefs = useRef<Partial<Record<MoreSectionId, HTMLElement | null>>>({});
+  const pillsRef = useRef<HTMLDivElement | null>(null);
+  const [pillThumb, setPillThumb] = useState({ leftPct: 0, widthPct: 38 });
+
+  const handlePillsScroll = () => {
+    const el = pillsRef.current;
+    if (!el) return;
+    const { scrollLeft, scrollWidth, clientWidth } = el;
+    if (scrollWidth <= clientWidth) {
+      setPillThumb({ leftPct: 0, widthPct: 100 });
+      return;
+    }
+    const widthPct = Math.max(24, (clientWidth / scrollWidth) * 100);
+    const maxScroll = scrollWidth - clientWidth;
+    const leftPct = (scrollLeft / maxScroll) * (100 - widthPct);
+    setPillThumb({ leftPct, widthPct });
+  };
 
   const scrollToSection = (id: MoreSectionId) => {
     setActiveCategory(id);
@@ -85,6 +101,15 @@ export const MoreDrawer: React.FC = () => {
       id: 'rewards',
       title: 'Rewards',
       tiles: [
+        {
+          id: 'bonuses',
+          label: 'Bonuses',
+          iconKey: 'rewards_bonuses',
+          onClick: () => {
+            openFundingDrawer('methods');
+            showToast('100% Deposit Bonus up to $100 active on eligible Real deposits');
+          },
+        },
         {
           id: 'refer-friend',
           label: 'Refer a Friend',
@@ -163,7 +188,8 @@ export const MoreDrawer: React.FC = () => {
           id: 'vps',
           label: 'VPS',
           iconKey: 'tools_vps',
-          onClick: () => showToast('XM Virtual Private Server (VPS) — ultra-low latency execution'),
+          onClick: () =>
+            showToast('XM Virtual Private Server (VPS) — ultra-low latency execution'),
         },
         {
           id: 'corporate-events',
@@ -205,7 +231,8 @@ export const MoreDrawer: React.FC = () => {
           id: 'webinars',
           label: 'Webinars',
           iconKey: 'education_webinars',
-          onClick: () => showToast('XM Webinars — multilingual daily sessions with market instructors'),
+          onClick: () =>
+            showToast('XM Webinars — multilingual daily sessions with market instructors'),
         },
         {
           id: 'live-education',
@@ -336,10 +363,10 @@ export const MoreDrawer: React.FC = () => {
   return (
     <aside
       aria-label="More navigation drawer"
-      className="w-full desktop:w-[320px] h-full shrink-0 bg-[#101729] border-r border-[#1d263a] flex flex-col overflow-hidden"
+      className="w-full desktop:w-[312px] h-full shrink-0 bg-[#0f172a] border-r border-[#253048] flex flex-col overflow-hidden"
     >
-      {/* Header (h-[56px]) */}
-      <div className="h-[56px] px-[16px] flex items-center justify-between shrink-0">
+      {/* Header (h-[58px]) */}
+      <div className="h-[58px] pl-[22px] pr-[18px] flex items-center justify-between shrink-0">
         {inlineTool ? (
           <button
             type="button"
@@ -358,29 +385,31 @@ export const MoreDrawer: React.FC = () => {
             <span>{inlineTool === 'calculator' ? 'Pip & Margin Calculator' : 'Quick Start'}</span>
           </button>
         ) : (
-          <h2 className="text-[18px] font-bold text-white tracking-[-0.01em] m-0">More</h2>
+          <h2 className="text-[18px] leading-[26px] font-bold text-white tracking-[-0.01em] m-0">
+            More
+          </h2>
         )}
 
         <button
           type="button"
           aria-label="Close More drawer"
           onClick={() => setLeftDrawer(null)}
-          className="w-[32px] h-[32px] rounded-full flex items-center justify-center text-[#cbd5e1] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          className="w-[28px] h-[28px] rounded-full flex items-center justify-center text-[#cbd5e1] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
         >
-          <XClose24Icon className="w-[24px] h-[24px]" />
+          <XClose24Icon className="w-[22px] h-[22px]" />
         </button>
       </div>
 
       {/* Inline Tool Sub-View (Pip & Margin Calculator OR Quick Start) */}
       {inlineTool === 'calculator' && (
-        <div className="flex-1 overflow-y-auto xm-scroll-container px-[16px] pb-[24px] flex flex-col gap-[14px]">
-          <div className="rounded-[14px] bg-[#171f33] border border-[#232d45] p-[14px] flex flex-col gap-[12px]">
+        <div className="flex-1 overflow-y-auto xm-scroll-container px-[22px] pb-[24px] flex flex-col gap-[14px]">
+          <div className="rounded-[12px] bg-[#182135] border border-[#253048] p-[14px] flex flex-col gap-[12px]">
             <div>
               <label className="block text-[11.5px] text-[#94a3b8] mb-[6px]">Instrument</label>
               <select
                 value={calcSymbol}
                 onChange={(e) => setCalcSymbol(e.target.value)}
-                className="w-full h-[38px] rounded-[10px] bg-[#101729] border border-[#28344d] px-[10px] text-[13px] text-white focus:outline-none focus:border-[#2e90fa]"
+                className="w-full h-[38px] rounded-[10px] bg-[#0f172a] border border-[#28344d] px-[10px] text-[13px] text-white focus:outline-none focus:border-[#2e90fa]"
               >
                 {CALCULATOR_INSTRUMENTS.map((inst) => (
                   <option key={inst.symbol} value={inst.symbol}>
@@ -399,7 +428,7 @@ export const MoreDrawer: React.FC = () => {
                   step="0.01"
                   value={lotSize}
                   onChange={(e) => setLotSize(e.target.value)}
-                  className="w-full h-[38px] rounded-[10px] bg-[#101729] border border-[#28344d] px-[10px] text-[13px] text-white tabular-nums focus:outline-none focus:border-[#2e90fa]"
+                  className="w-full h-[38px] rounded-[10px] bg-[#0f172a] border border-[#28344d] px-[10px] text-[13px] text-white tabular-nums focus:outline-none focus:border-[#2e90fa]"
                 />
               </div>
               <div>
@@ -407,7 +436,7 @@ export const MoreDrawer: React.FC = () => {
                 <select
                   value={leverage}
                   onChange={(e) => setLeverage(Number(e.target.value))}
-                  className="w-full h-[38px] rounded-[10px] bg-[#101729] border border-[#28344d] px-[10px] text-[13px] text-white tabular-nums focus:outline-none focus:border-[#2e90fa]"
+                  className="w-full h-[38px] rounded-[10px] bg-[#0f172a] border border-[#28344d] px-[10px] text-[13px] text-white tabular-nums focus:outline-none focus:border-[#2e90fa]"
                 >
                   {LEVERAGE_OPTIONS.map((lev) => (
                     <option key={lev} value={lev}>
@@ -418,9 +447,11 @@ export const MoreDrawer: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-[12px] bg-[#101729] border border-[#1d263a] p-[12px] grid grid-cols-2 gap-[10px] tabular-nums">
+            <div className="rounded-[10px] bg-[#0f172a] border border-[#253048] p-[12px] grid grid-cols-2 gap-[10px] tabular-nums">
               <div>
-                <div className="text-[11px] text-[#8e9bb0]">Pip Value ({calcInstrument.pipLabel})</div>
+                <div className="text-[11px] text-[#8e9bb0]">
+                  Pip Value ({calcInstrument.pipLabel})
+                </div>
                 <div className="text-[16px] font-bold text-[#47cd89] mt-[2px]">${pipValue}</div>
               </div>
               <div>
@@ -435,7 +466,7 @@ export const MoreDrawer: React.FC = () => {
                 navigate('markets', { symbol: calcSymbol });
                 setLeftDrawer(null);
               }}
-              className="w-full h-[38px] rounded-[10px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[13px] font-semibold cursor-pointer"
+              className="w-full h-[40px] rounded-[10px] bg-[#0b7eff] hover:bg-[#1f8bff] text-white text-[13.5px] font-semibold cursor-pointer"
             >
               Trade {calcSymbol}
             </button>
@@ -444,7 +475,7 @@ export const MoreDrawer: React.FC = () => {
       )}
 
       {inlineTool === 'quick-start' && (
-        <div className="flex-1 overflow-y-auto xm-scroll-container px-[16px] pb-[24px] flex flex-col gap-[10px]">
+        <div className="flex-1 overflow-y-auto xm-scroll-container px-[22px] pb-[24px] flex flex-col gap-[10px]">
           <div className="text-[12px] text-[#94a3b8] mb-[2px]">
             {completedSteps.length} of {QUICK_START_STEPS.length} onboarding milestones complete
           </div>
@@ -453,7 +484,7 @@ export const MoreDrawer: React.FC = () => {
             return (
               <div
                 key={step.id}
-                className="rounded-[14px] bg-[#171f33] border border-[#232d45] p-[12px] flex flex-col gap-[8px]"
+                className="rounded-[12px] bg-[#182135] border border-[#253048] p-[12px] flex flex-col gap-[8px]"
               >
                 <div className="flex items-start justify-between gap-[8px]">
                   <button
@@ -513,113 +544,133 @@ export const MoreDrawer: React.FC = () => {
         </div>
       )}
 
-      {/* Main More Drawer Feed (matches step_126_shot_2_more.png pixel-for-pixel) */}
+      {/* Main 312px More Drawer Feed (1:1 match to step_77_shot_1.png & step_77_shot_2.png) */}
       {!inlineTool && (
-        <>
-          {/* Mini Horizontal Promo Cards (Exact live XM .small 258x88 full-bleed 3D WebP cards) */}
-          <div className="px-[16px] pb-[14px] shrink-0">
+        <div className="flex-1 overflow-y-auto xm-scroll-container pb-[28px]">
+          {/* Horizontal Promo Cards (scrolls away when scrolling down, matching step_77_shot_2.png) */}
+          <div className="px-[22px] pb-[16px]">
             <div className="flex items-center gap-[12px] overflow-x-auto no-scrollbar">
-              {[
-                {
-                  id: 'more-eoy',
-                  title: 'End-of-Year Deposit Bonus',
-                  desc: 'Claim your 100% Deposit Bonus up to $500 before 4 January',
-                  img: 'https://apigw.tp-serv.com/pubapi/trading/v1/xm-bonus/assets/landing-page-images/pwa/brand/seasonal-promos/nrc-db-dec2026-v1.webp',
-                  bg: 'linear-gradient(102deg, #11151d 0%, #1f2631 58%, #2e3644 100%)',
-                  onClick: () => {
-                    openFundingDrawer('methods');
-                  },
-                },
-                {
-                  id: 'more-comp',
-                  title: 'XM Competitions',
-                  desc: '100 winners each week. $25,000 guaranteed prize pool.',
-                  img: 'https://apigw.tp-serv.com/pubapi/trading/v1/xm-bonus/assets/landing-page-images/pwa/global/ongoing-promos/xm_competitions_v5.webp',
-                  bg: 'linear-gradient(68deg, #110247 0%, #240c68 48%, #481c96 100%)',
-                  onClick: () => {
-                    navigate('competitions');
-                    setLeftDrawer(null);
-                  },
-                },
-                {
-                  id: 'more-copy',
-                  title: 'Copy Proven Trading Strategies',
-                  desc: 'Earn when they do.',
-                  img: 'https://apigw.tp-serv.com/pubapi/trading/v1/xm-bonus/assets/landing-page-images/pwa/brand/ongoing-promos/global-promo-copy-trading-v5.webp',
-                  bg: 'linear-gradient(102deg, #0b1320 0%, #142238 60%, #1d3557 100%)',
-                  onClick: () => {
-                    navigate('copy-trading');
-                    setLeftDrawer(null);
-                  },
-                },
-                {
-                  id: 'more-raf',
-                  title: 'Refer a Friend',
-                  desc: 'Earn $80 for every successful referral',
-                  img: 'https://apigw.tp-serv.com/pubapi/trading/v1/xm-bonus/assets/landing-page-images/pwa/global/ongoing-promos/global-promo-raf-v1.webp',
-                  bg: 'linear-gradient(102deg, #0b3c9c 0%, #155eef 58%, #2e90fa 100%)',
-                  onClick: () => {
-                    setLeftDrawer(null);
-                    showToast('Refer a Friend — Earn $80 for every successful referral');
-                  },
-                },
-              ].map((card) => (
-                <button
-                  key={card.id}
-                  type="button"
-                  onClick={card.onClick}
-                  className="w-[258px] h-[88px] shrink-0 rounded-[20px] overflow-hidden p-[12px] inline-flex items-start text-left relative group cursor-pointer"
-                  style={{ background: card.bg }}
-                >
-                  <img
-                    src={card.img}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-0 group-hover:scale-[1.02] transition-transform duration-300"
-                  />
-                  <div className="relative z-10 w-[158px] shrink-0 flex flex-col gap-[4px]">
-                    <div className="text-[12.5px] font-semibold leading-[16px] text-white line-clamp-2">
-                      {card.title}
-                    </div>
-                    <div className="text-[11px] leading-[14px] text-white font-normal line-clamp-2">
-                      {card.desc}
-                    </div>
+              {/* Card 1: XM Competitions */}
+              <button
+                type="button"
+                onClick={() => {
+                  navigate('competitions');
+                  setLeftDrawer(null);
+                }}
+                style={{
+                  background: 'linear-gradient(68deg, #160452 0%, #2c107a 48%, #4c1d95 100%)',
+                }}
+                className="w-[248px] h-[94px] shrink-0 rounded-[16px] overflow-hidden p-[14px] inline-flex items-start text-left relative group cursor-pointer"
+              >
+                <img
+                  src="https://apigw.tp-serv.com/pubapi/trading/v1/xm-bonus/assets/landing-page-images/pwa/global/ongoing-promos/xm_competitions_v5.webp"
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-0 group-hover:scale-[1.02] transition-transform duration-300"
+                />
+                <div className="relative z-10 w-[156px] shrink-0 flex flex-col gap-[6px]">
+                  <div className="text-[13px] font-bold leading-[17px] text-white">
+                    XM Competitions
                   </div>
-                </button>
-              ))}
+                  <div className="text-[11px] leading-[15px] text-white/90 font-normal line-clamp-2">
+                    100 winners each week. $25,000 guaranteed prize pool.
+                  </div>
+                </div>
+              </button>
+
+              {/* Card 2: Get a 100% Deposit Bonus (Vibrant coral-red + 3D Gift Box matching step_77_shot_1.png) */}
+              <button
+                type="button"
+                onClick={() => openFundingDrawer('methods')}
+                style={{
+                  background: 'linear-gradient(108deg, #f04438 0%, #d92d20 55%, #7a1c18 100%)',
+                }}
+                className="w-[248px] h-[94px] shrink-0 rounded-[16px] overflow-hidden p-[14px] inline-flex items-center justify-between text-left relative group cursor-pointer"
+              >
+                <div className="relative z-10 w-[152px] shrink-0 flex flex-col gap-[6px]">
+                  <div className="text-[13px] font-bold leading-[17px] text-white">
+                    Get a 100% Deposit Bonus
+                  </div>
+                  <div className="text-[11px] leading-[15px] text-white/90 font-normal line-clamp-2">
+                    Claim up to $100 in extra trading capital
+                  </div>
+                </div>
+                <div className="relative z-10 -mr-[10px] scale-[0.82] origin-right">
+                  <DepositBonusArtwork />
+                </div>
+              </button>
+
+              {/* Card 3: Copy Proven Trading Strategies */}
+              <button
+                type="button"
+                onClick={() => {
+                  navigate('copy-trading');
+                  setLeftDrawer(null);
+                }}
+                style={{
+                  background: 'linear-gradient(102deg, #0b1320 0%, #142238 60%, #1d3557 100%)',
+                }}
+                className="w-[248px] h-[94px] shrink-0 rounded-[16px] overflow-hidden p-[14px] inline-flex items-start text-left relative group cursor-pointer"
+              >
+                <img
+                  src="https://apigw.tp-serv.com/pubapi/trading/v1/xm-bonus/assets/landing-page-images/pwa/brand/ongoing-promos/global-promo-copy-trading-v5.webp"
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-0 group-hover:scale-[1.02] transition-transform duration-300"
+                />
+                <div className="relative z-10 w-[156px] shrink-0 flex flex-col gap-[6px]">
+                  <div className="text-[13px] font-bold leading-[17px] text-white">
+                    Copy Proven Trading Strategies
+                  </div>
+                  <div className="text-[11px] leading-[15px] text-white/90 font-normal">
+                    Earn when they do.
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
 
-          {/* Horizontal Category Filter Pills */}
-          <div className="px-[16px] pb-[10px] shrink-0">
-            <div className="flex items-center gap-[8px] overflow-x-auto no-scrollbar">
-              {sections.map((sec) => {
-                const active = activeCategory === sec.id;
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    onClick={() => scrollToSection(sec.id)}
-                    className={`shrink-0 h-[32px] px-[14px] rounded-full text-[12.5px] transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-white text-[#0f172a] font-semibold'
-                        : 'bg-[#1a2236] hover:bg-[#232e47] text-[#cbd5e1] font-medium'
-                    }`}
-                  >
-                    {sec.title}
-                  </button>
-                );
-              })}
+          {/* Sticky Category Filter Pills + 4px Horizontal Scrollbar (matches step_77_shot_1 & step_77_shot_2) */}
+          <div className="sticky top-0 z-20 bg-[#0f172a] pt-[2px]">
+            <div className="px-[22px] pb-[10px]">
+              <div
+                ref={pillsRef}
+                onScroll={handlePillsScroll}
+                className="flex items-center gap-[8px] overflow-x-auto no-scrollbar"
+              >
+                {sections.map((sec) => {
+                  const active = activeCategory === sec.id;
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => scrollToSection(sec.id)}
+                      className={`shrink-0 h-[32px] px-[14px] rounded-full text-[13px] transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-white text-[#0f172a] font-semibold'
+                          : 'bg-[#182135] hover:bg-[#222e47] text-[#94a3b8] font-medium'
+                      }`}
+                    >
+                      {sec.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="h-[4px] w-full bg-[#1a2338] relative overflow-hidden">
+              <div
+                className="h-full bg-[#52607a] rounded-full transition-all duration-100"
+                style={{
+                  width: `${pillThumb.widthPct}%`,
+                  marginLeft: `${pillThumb.leftPct}%`,
+                }}
+              />
             </div>
           </div>
 
-          {/* Subtle horizontal scroll-track bar matching step_126_shot_2_more.png */}
-          <div className="h-[4px] w-full bg-[#1a2338] shrink-0 relative overflow-hidden">
-            <div className="h-full w-[112px] bg-[#52607a] rounded-full" />
-          </div>
-
-          {/* Scrollable Grouped 2-Column Square Tile Cards */}
-          <div className="flex-1 overflow-y-auto xm-scroll-container px-[16px] pt-[14px] pb-[28px] space-y-[20px]">
+          {/* Grouped 2-Column 125x106 Tile Cards with 16px Gap */}
+          <div className="px-[22px] pt-[16px] space-y-[24px]">
             {sections.map((section) => (
               <section
                 key={section.id}
@@ -628,21 +679,21 @@ export const MoreDrawer: React.FC = () => {
                 }}
                 aria-label={section.title}
               >
-                <h3 className="text-[14px] font-semibold text-white mb-[10px] mt-0">
+                <h3 className="text-[15px] leading-[22px] font-bold text-white mb-[12px] mt-0">
                   {section.title}
                 </h3>
-                <div className="grid grid-cols-2 gap-[10px]">
+                <div className="grid grid-cols-2 gap-[16px]">
                   {section.tiles.map((tile) => (
                     <button
                       key={tile.id}
                       type="button"
                       onClick={tile.onClick}
-                      className="rounded-[14px] bg-[#171f33] hover:bg-[#1f2942] border border-white/[0.03] px-[10px] py-[14px] h-[106px] flex flex-col items-center justify-center gap-[10px] transition-colors cursor-pointer group"
+                      className="w-full h-[106px] rounded-[12px] bg-[#182135] hover:bg-[#202c46] px-[8px] py-[14px] flex flex-col items-center justify-center gap-[10px] transition-colors cursor-pointer group"
                     >
-                      <div className="w-[40px] h-[40px] rounded-[10px] bg-[#0f1626] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <div className="w-[40px] h-[40px] rounded-[10px] bg-[#070b14] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                         <VerbatimMoreTileIcon iconKey={tile.iconKey} />
                       </div>
-                      <span className="text-[11.5px] font-medium text-[#e2e8f0] text-center leading-[15px]">
+                      <span className="text-[12px] font-medium text-[#e2e8f0] text-center leading-[15px]">
                         {tile.label}
                       </span>
                     </button>
@@ -651,7 +702,7 @@ export const MoreDrawer: React.FC = () => {
               </section>
             ))}
           </div>
-        </>
+        </div>
       )}
     </aside>
   );
