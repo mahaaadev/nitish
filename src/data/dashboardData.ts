@@ -32,6 +32,10 @@ export interface PortfolioPosition {
   pnl: string;
   pnlPositive: boolean;
   tpSl: string;
+  entryPrice?: number;
+  units?: number;
+  tpPrice?: number;
+  slPrice?: number;
 }
 
 export interface TopMoverItem {
@@ -76,7 +80,17 @@ export type InstrumentIconKey =
   | 'ethgbp'
   | 'etheur'
   | 'algousd'
-  | 'crvusd';
+  | 'crvusd'
+  | 'uniusd'
+  | 'batusd'
+  | 'dotusd'
+  | 'icpusd'
+  | 'ldousd'
+  | 'shibusd'
+  | 'btcgbp'
+  | 'maticusd'
+  | 'bac'
+  | 'jpm';
 
 export interface MarketInstrumentCard {
   id: string;
@@ -96,6 +110,8 @@ export interface MarketInstrumentCard {
 export interface NewsStory {
   id: string;
   source: string;
+  date?: string;
+  time?: string;
   timestamp: string;
   title: string;
   symbols: { name: string; iconKey: InstrumentIconKey }[];
@@ -104,24 +120,24 @@ export interface NewsStory {
 
 export const ACCOUNTS: TradingAccount[] = [
   {
-    id: '92800828',
-    shortLabel: 'Standard',
-    fullLabel: 'Standard',
+    id: '450535804',
+    shortLabel: 'Ultra Lo...',
+    fullLabel: 'Ultra Low Standard',
     accountType: 'Real',
-    platform: 'MT5 Standard',
-    accountSubtitle: 'Standard, MT5',
+    platform: 'MT5 Ultra Low Standard',
+    accountSubtitle: 'Ultra Low Standard, MT5',
     currency: 'USD',
-    equityInt: '$200',
+    equityInt: '$0',
     equityDec: '.00',
     pnlDisplay: '$0.00',
     pnlState: 'zero',
     pnlPositive: true,
     unrealizedPnl: '$0.00',
-    balance: '$100.00',
+    balance: '$0.00',
     margin: '$0.00',
-    freeMargin: '$200.00',
+    freeMargin: '$0.00',
     marginLevel: '-',
-    credit: '$100.00',
+    credit: '$0.00',
     leverage: '1000:1',
   },
   {
@@ -193,22 +209,22 @@ export const ACCOUNTS: TradingAccount[] = [
 export const PORTFOLIO_POSITIONS: PortfolioPosition[] = [];
 
 export const TOP_MOVERS_GAINERS: TopMoverItem[] = [
-  { id: 'mv-apt', symbol: 'APTUSD', marketSymbol: 'BTCUSD#', iconKey: 'aptusd', changePercent: '13.66%', isPositive: true },
-  { id: 'mv-bch', symbol: 'BCHUSD', marketSymbol: 'BTCUSD#', iconKey: 'bchusd', changePercent: '13.52%', isPositive: true },
-  { id: 'mv-doge', symbol: 'DOGEUSD', marketSymbol: 'BTCUSD#', iconKey: 'dogeusd', changePercent: '9.63%', isPositive: true },
-  { id: 'mv-aave', symbol: 'AAVEUSD', marketSymbol: 'ETHUSD#', iconKey: 'aaveusd', changePercent: '9.28%', isPositive: true },
-  { id: 'mv-mana', symbol: 'MANAUSD', marketSymbol: 'ETHUSD#', iconKey: 'manausd', changePercent: '8.52%', isPositive: true },
-  { id: 'mv-arb', symbol: 'ARBUSD', marketSymbol: 'ETHUSD#', iconKey: 'arbusd', changePercent: '8.27%', isPositive: true },
-  { id: 'mv-ethgbp', symbol: 'ETHGBP', marketSymbol: 'ETHUSD#', iconKey: 'ethgbp', changePercent: '8.05%', isPositive: true },
-  { id: 'mv-etheur', symbol: 'ETHEUR', marketSymbol: 'ETHUSD#', iconKey: 'etheur', changePercent: '7.84%', isPositive: true },
-  { id: 'mv-ethusd', symbol: 'ETHUSD', marketSymbol: 'ETHUSD#', iconKey: 'ethusd', changePercent: '7.81%', isPositive: true },
-  { id: 'mv-solusd', symbol: 'SOLUSD', marketSymbol: 'BTCUSD#', iconKey: 'solusd', changePercent: '7.75%', isPositive: true },
+  { id: 'mv-uni', symbol: 'UNIUSD#', marketSymbol: 'UNIUSD#', iconKey: 'uniusd', changePercent: '2.51%', isPositive: true },
+  { id: 'mv-bat', symbol: 'BATUSD#', marketSymbol: 'BATUSD#', iconKey: 'batusd', changePercent: '2.13%', isPositive: true },
+  { id: 'mv-ldo', symbol: 'LDOUSD#', marketSymbol: 'ETHUSD#', iconKey: 'ldousd', changePercent: '2.13%', isPositive: true },
+  { id: 'mv-bch', symbol: 'BCHUSD#', marketSymbol: 'BCHUSD#', iconKey: 'bchusd', changePercent: '2.24%', isPositive: true },
+  { id: 'mv-ethgbp', symbol: 'ETHGBP#', marketSymbol: 'ETHGBP#', iconKey: 'ethgbp', changePercent: '1.92%', isPositive: true },
+  { id: 'mv-shib', symbol: 'SHIBUSD#', marketSymbol: 'ETHUSD#', iconKey: 'shibusd', changePercent: '1.90%', isPositive: true },
+  { id: 'mv-etheur', symbol: 'ETHEUR#', marketSymbol: 'ETHEUR#', iconKey: 'etheur', changePercent: '1.76%', isPositive: true },
+  { id: 'mv-ethusd', symbol: 'ETHUSD#', marketSymbol: 'ETHUSD#', iconKey: 'ethusd', changePercent: '1.77%', isPositive: true },
+  { id: 'mv-btcgbp', symbol: 'BTCGBP#', marketSymbol: 'BTCUSD#', iconKey: 'btcgbp', changePercent: '1.73%', isPositive: true },
+  { id: 'mv-matic', symbol: 'MATICUSD#', marketSymbol: 'MATICUSD#', iconKey: 'maticusd', changePercent: '1.54%', isPositive: true },
 ];
 
 export const TOP_MOVERS_LOSERS: TopMoverItem[] = [
-  { id: 'mv-zec', symbol: 'ZECUSD', marketSymbol: 'BTCUSD#', iconKey: 'zecusd', changePercent: '-1.56%', isPositive: false },
-  { id: 'mv-algo', symbol: 'ALGOUSD', marketSymbol: 'ETHUSD#', iconKey: 'algousd', changePercent: '-1.46%', isPositive: false },
-  { id: 'mv-crv', symbol: 'CRVUSD', marketSymbol: 'ETHUSD#', iconKey: 'crvusd', changePercent: '-1.10%', isPositive: false },
+  { id: 'mv-zec', symbol: 'ZECUSD#', marketSymbol: 'BTCUSD#', iconKey: 'zecusd', changePercent: '1.56%', isPositive: false },
+  { id: 'mv-algo', symbol: 'ALGOUSD#', marketSymbol: 'ETHUSD#', iconKey: 'algousd', changePercent: '1.46%', isPositive: false },
+  { id: 'mv-crv', symbol: 'CRVUSD#', marketSymbol: 'ETHUSD#', iconKey: 'crvusd', changePercent: '1.10%', isPositive: false },
 ];
 
 export const TOP_GAINERS: MarketInstrumentCard[] = [
@@ -527,49 +543,67 @@ export const TOP_STORIES: NewsStory[] = [
   {
     id: 'story-1',
     source: 'REUTERS',
-    timestamp: '27/11/26  00:39',
-    title: 'Gold drifts lower as Fed rate-hike fears loom',
-    symbols: [
-      { name: 'HSBC', iconKey: 'hsbc' },
-      { name: 'GOLD#', iconKey: 'gold' },
-      { name: 'SILVER#', iconKey: 'silver' },
-      { name: 'Precious Metals Index', iconKey: 'metals' },
-      { name: 'GOLD24/7', iconKey: 'gold247' },
-    ],
+    date: '27/12/26',
+    time: '20:03',
+    timestamp: '27/12/26  20:03',
+    title: 'At least 21 killed in Cameroon stadium crush ahead of concert',
+    symbols: [],
     aiSummary: [
-      'Spot gold edged down 0.4% in early Asian trade as Treasury yields climbed on hawkish Federal Reserve commentary.',
-      'Precious metals traders trimmed long exposure ahead of upcoming U.S. PCE inflation data.',
-      'Silver and platinum followed gold lower while USD strength pressured non-yielding bullion assets.',
+      'Local officials reported at least 21 fatalities and dozens of injuries following a crowd surge outside a stadium ahead of a scheduled concert in Cameroon.',
+      'Emergency medical services deployed across surrounding hospitals as authorities opened an investigation into venue access controls.',
+      'Regional event organizers announced temporary safety reviews for upcoming large-capacity gatherings.',
     ],
   },
   {
     id: 'story-2',
     source: 'REUTERS',
-    timestamp: '27/11/26  00:32',
-    title: 'Binance lifts withdrawal suspension after $6.3 billion crypto heist',
-    symbols: [],
+    date: '27/12/26',
+    time: '19:43',
+    timestamp: '27/12/26  19:43',
+    title: "Japan's SMFG plans to buy India's Yes Bank, sources say",
+    symbols: [
+      { name: 'BAC', iconKey: 'bac' },
+      { name: 'JPM', iconKey: 'jpm' },
+    ],
     aiSummary: [
-      'Crypto exchange withdrawals resumed in staged batches following emergency hot-wallet security audits.',
-      'BTCUSD volatility spiked intraday before stabilizing near key short-term support levels.',
-      'Industry liquidity providers reported widening spreads across major altcoin pairs.',
+      'Sumitomo Mitsui Financial Group (SMFG) is advancing talks to acquire a controlling stake in India’s Yes Bank, according to people familiar with the matter.',
+      'Global Wall Street advisers including Bank of America and JPMorgan are monitoring cross-border M&A deal flow into Indian private banking.',
+      'A transaction would mark one of the largest foreign investments in India’s financial services sector.',
     ],
   },
   {
     id: 'story-3',
     source: 'REUTERS',
-    timestamp: '27/11/26  00:26',
-    title: "Mexico's central bank raises 2026 growth forecast",
+    date: '27/12/26',
+    time: '17:16',
+    timestamp: '27/12/26  17:16',
+    title: 'Iran prioritises military spending as war squeezes finances',
     symbols: [],
     aiSummary: [
-      'Banxico revised its 2026 GDP growth projection upward, citing resilient manufacturing exports and nearshoring inflows.',
-      'USDMXN traders increased short positioning (80% Sell sentiment) following the upbeat domestic outlook.',
-      'Policymakers reiterated a data-dependent path for benchmark rate adjustments into Q1.',
+      'Draft budget allocations point to increased defense expenditure even as energy export revenues and fiscal balances face mounting strain.',
+      'Crude oil benchmarks remained sensitive to Middle East geopolitical headlines during thin year-end liquidity.',
+      'Analysts noted tighter domestic spending caps across non-defense ministries.',
     ],
   },
   {
     id: 'story-4',
     source: 'REUTERS',
-    timestamp: '26/11/26  23:54',
+    date: '27/12/26',
+    time: '15:40',
+    timestamp: '27/12/26  15:40',
+    title: 'Gold holds steady as traders weigh Fed rate outlook for 2027',
+    symbols: [{ name: 'GOLD#', iconKey: 'gold' }],
+    aiSummary: [
+      'Spot gold traded within a tight range as U.S. Treasury yields stabilized ahead of final year-end economic releases.',
+      'Precious metals desks reported balanced institutional positioning going into January.',
+    ],
+  },
+  {
+    id: 'story-5',
+    source: 'REUTERS',
+    date: '27/12/26',
+    time: '13:54',
+    timestamp: '27/12/26  13:54',
     title: 'Wall Street tech shares rally as AI chip demand beats quarterly estimates',
     symbols: [
       { name: 'Nvidia', iconKey: 'nvidia' },

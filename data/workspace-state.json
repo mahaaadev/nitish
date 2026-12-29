@@ -1,31 +1,31 @@
 {
-  "version": 1,
-  "updatedAt": 1797601728311,
+  "version": 2,
+  "updatedAt": 1798542928030,
   "selectedSymbol": "GOLD.i#",
-  "selectedAccountId": "92800828",
+  "selectedAccountId": "450535804",
   "masked": false,
-  "hasSeenMarketsTour": false,
+  "hasSeenMarketsTour": true,
   "accountCounter": 1,
   "accounts": [
     {
-      "id": "92800828",
-      "shortLabel": "Standard",
-      "fullLabel": "Standard",
+      "id": "450535804",
+      "shortLabel": "Ultra Lo...",
+      "fullLabel": "Ultra Low Standard",
       "accountType": "Real",
-      "platform": "MT5 Standard",
-      "accountSubtitle": "Standard, MT5",
+      "platform": "MT5 Ultra Low Standard",
+      "accountSubtitle": "Ultra Low Standard, MT5",
       "currency": "USD",
-      "equityInt": "$10,200",
-      "equityDec": ".00",
-      "pnlDisplay": "$0.00",
-      "pnlState": "zero",
+      "equityInt": "$72",
+      "equityDec": ".61",
+      "pnlDisplay": "+$17.97",
+      "pnlState": "positive",
       "pnlPositive": true,
-      "unrealizedPnl": "$0.00",
-      "balance": "$10,100.00",
-      "margin": "$0.00",
-      "freeMargin": "$10,200.00",
-      "marginLevel": "-",
-      "credit": "$100.00",
+      "unrealizedPnl": "+$17.97",
+      "balance": "$54.64",
+      "margin": "$3.61",
+      "freeMargin": "$69.00",
+      "marginLevel": "2,011.36%",
+      "credit": "$0.00",
       "leverage": "1000:1"
     },
     {
@@ -93,32 +93,114 @@
       "leverage": "1000:1"
     }
   ],
-  "allPositions": [],
+  "allPositions": [
+    {
+      "id": "pos-1798490481014-840",
+      "accountId": "450535804",
+      "symbol": "GOLD.i#",
+      "iconKey": "gold",
+      "quantityShort": "1 Troy O...",
+      "quantityFull": "1 Troy Ounce(s)",
+      "direction": "buy",
+      "pnl": "-$0.19",
+      "pnlPositive": false,
+      "tpSl": "",
+      "entryPrice": 3605.02,
+      "units": 1
+    }
+  ],
   "allPendingOrders": [],
   "closedPositions": [
     {
-      "id": "closed-1",
+      "id": "closed-pos-1798490761679-494-1798541192015",
+      "accountId": "450535804",
       "symbol": "GOLD.i#",
       "iconKey": "gold",
       "direction": "buy",
-      "quantity": "1 Troy Ounce(s)",
-      "openPrice": "3,618.40",
-      "closePrice": "3,624.10",
-      "pnl": "+$5.70",
-      "pnlPositive": true,
-      "closedAt": "16/12/26 18:14"
+      "quantity": "1.00 Lot(s)",
+      "openPrice": "3,604.90",
+      "closePrice": "3,601.00",
+      "pnl": "-$390.00",
+      "pnlPositive": false,
+      "closedAt": "29/12/26 16:16"
     },
     {
-      "id": "closed-2",
-      "symbol": "EURUSD#",
-      "iconKey": "eurusd",
-      "direction": "sell",
-      "quantity": "0.10 Lots",
-      "openPrice": "1.0715",
-      "closePrice": "1.0669",
-      "pnl": "+$46.00",
-      "pnlPositive": true,
-      "closedAt": "15/12/26 16:42"
+      "id": "closed-pos-1798490764873-911-1798541192007",
+      "accountId": "450535804",
+      "symbol": "GOLD.i#",
+      "iconKey": "gold",
+      "direction": "buy",
+      "quantity": "1.00 Lot(s)",
+      "openPrice": "3,604.91",
+      "closePrice": "3,601.00",
+      "pnl": "-$391.00",
+      "pnlPositive": false,
+      "closedAt": "29/12/26 16:16"
+    },
+    {
+      "id": "closed-pos-1798490765726-598-1798541192000",
+      "accountId": "450535804",
+      "symbol": "GOLD.i#",
+      "iconKey": "gold",
+      "direction": "buy",
+      "quantity": "1.00 Lot(s)",
+      "openPrice": "3,604.96",
+      "closePrice": "3,601.00",
+      "pnl": "-$396.00",
+      "pnlPositive": false,
+      "closedAt": "29/12/26 16:16"
+    },
+    {
+      "id": "closed-pos-1798490711551-527-1798490746263",
+      "accountId": "450535804",
+      "symbol": "BTCUSD#",
+      "iconKey": "btcusd",
+      "direction": "buy",
+      "quantity": "0.01 Token(s)",
+      "openPrice": "60,757.11",
+      "closePrice": "60,747.10",
+      "pnl": "-$0.10",
+      "pnlPositive": false,
+      "closedAt": "29/12/26 02:15"
+    },
+    {
+      "id": "closed-pos-1798490714016-398-1798490745812",
+      "accountId": "450535804",
+      "symbol": "US100Cash#",
+      "iconKey": "vix",
+      "direction": "buy",
+      "quantity": "0.1 Contract(s)",
+      "openPrice": "28,174.34",
+      "closePrice": "28,168.25",
+      "pnl": "-$0.61",
+      "pnlPositive": false,
+      "closedAt": "29/12/26 02:15"
+    },
+    {
+      "id": "closed-pos-1798490716315-485-1798490745378",
+      "accountId": "450535804",
+      "symbol": "OILCash#",
+      "iconKey": "metals",
+      "direction": "buy",
+      "quantity": "0.1 Barrel(s)",
+      "openPrice": "80.34",
+      "closePrice": "80.28",
+      "pnl": "-$0.01",
+      "pnlPositive": false,
+      "closedAt": "29/12/26 02:15"
+    },
+    {
+      "id": "closed-pos-1798490718874-652-1798490744879",
+      "accountId": "450535804",
+      "symbol": "GBPJPY#",
+      "iconKey": "gbpusd",
+      "direction": "buy",
+      "quantity": "1000 Units",
+      "openPrice": "207.85",
+      "closePrice": "207.84",
+      "pnl": "-$0.07",
+      "pnlPositive": false,
+      "closedAt": "29/12/26 02:15"
     }
   ],
   "priceAlerts": [],
@@ -126,96 +208,94 @@
   "transactions": [
     {
       "type": "Deposit",
-      "method": "USDT",
-      "amount": "+$10,000.00",
-      "status": "Completed",
-      "accountId": "92800828",
-      "id": "tx-682015",
-      "date": "18/12/26 19:18"
-    },
-    {
-      "id": "tx-1004",
-      "type": "Deposit",
-      "method": "Cryptocurrencies",
+      "method": "Cryptocurrencies (USDT · Tron)",
       "amount": "+$100.00",
       "status": "Completed",
-      "date": "16/12/26 14:20",
-      "accountId": "92800828"
+      "accountId": "450535804",
+      "id": "tx-623118",
+      "date": "29/12/26 01:40"
     },
     {
-      "id": "tx-1003",
       "type": "Deposit",
-      "method": "Visa / Mastercard",
+      "method": "Cryptocurrencies (USDT · Tron)",
       "amount": "+$1,000.00",
       "status": "Completed",
-      "date": "14/12/26 09:15",
-      "accountId": "89147415"
+      "accountId": "450535804",
+      "id": "tx-424150",
+      "date": "29/12/26 01:03"
+    },
+    {
+      "type": "Deposit",
+      "method": "UPI",
+      "amount": "+$82.43",
+      "status": "Completed",
+      "accountId": "450535804",
+      "id": "tx-107231",
+      "date": "28/12/26 23:18"
+    },
+    {
+      "type": "Deposit",
+      "method": "USDT",
+      "amount": "+$50.00",
+      "status": "Completed",
+      "accountId": "450535804",
+      "id": "tx-591251",
+      "date": "28/12/26 22:53"
     }
   ],
   "notifications": [
     {
-      "id": "notif-3",
+      "id": "notif-pinned-welcome",
       "category": "Promotions",
-      "title": "End-of-Year Deposit Bonus",
-      "body": "Claim your 100% Deposit Bonus up to $500 on eligible Standard accounts.",
-      "time": "4h ago",
-      "read": true
+      "title": "Welcome to your inbox!",
+      "body": "Stay updated with important account notifications, trading updates, and exclusive offers.",
+      "time": "Pinned",
+      "read": false,
+      "pinned": true
     },
     {
-      "id": "notif-4",
-      "category": "Promotions",
-      "title": "XM Competitions: $25,000 Weekly Pool",
-      "body": "100 winners each week. Join the weekly competition directly from Competitions.",
-      "time": "Yesterday",
-      "read": true
+      "category": "Trading",
+      "title": "Margin Stop-Out (<20%)",
+      "body": "Margin Stop-Out (<20%): Closed GOLD.i# (1.00 Lot(s)) @ 3,601.00 · Realized -$390.00",
+      "id": "notif-1798541192015-231",
+      "time": "29/12/26 16:16",
+      "read": false
     },
     {
-      "id": "notif-5",
+      "category": "Trading",
+      "title": "Margin Stop-Out (<20%)",
+      "body": "Margin Stop-Out (<20%): Closed GOLD.i# (1.00 Lot(s)) @ 3,601.00 · Realized -$391.00",
+      "id": "notif-1798541192007-652",
+      "time": "29/12/26 16:16",
+      "read": false
+    },
+    {
+      "category": "Trading",
+      "title": "Margin Stop-Out (<20%)",
+      "body": "Margin Stop-Out (<20%): Closed GOLD.i# (1.00 Lot(s)) @ 3,601.00 · Realized -$396.00",
+      "id": "notif-1798541192000-260",
+      "time": "29/12/26 16:16",
+      "read": false
+    },
+    {
       "category": "Account",
-      "title": "Deposit of $100.00 Completed",
-      "body": "Funds + $100.00 Credit have been credited to Standard #92800828.",
-      "time": "16/12/26",
-      "read": true
+      "title": "Deposit Credited",
+      "body": "+$100.00 via Cryptocurrencies (USDT · Tron) on account #450535804.",
+      "id": "notif-1798488623118-479",
+      "time": "29/12/26 01:40",
+      "read": false
     }
   ],
-  "copiedStrategies": [
-    {
-      "id": "copy-seed-1",
-      "strategyId": "goldminer-ai",
-      "allocatedAmount": 500,
-      "stopLossPercent": 15,
-      "copyMode": "Proportional",
-      "status": "Active",
-      "currentPnl": 46.8,
-      "currentPnlPercent": 9.36,
-      "copiedSince": "12 Dec 2026",
-      "accountId": "92800828"
-    },
-    {
-      "id": "copy-seed-2",
-      "strategyId": "steady-harbor",
-      "allocatedAmount": 750,
-      "stopLossPercent": 20,
-      "copyMode": "Proportional",
-      "status": "Active",
-      "currentPnl": 128.45,
-      "currentPnlPercent": 17.13,
-      "copiedSince": "15 Dec 2026",
-      "accountId": "92800828"
-    }
-  ],
-  "joinedCompetitions": [
-    {
-      "competitionId": "top-trader-monthly",
-      "joinedAt": "14 Nov 2026",
-      "rank": 84,
-      "returnPercent": 24.6,
-      "trades": 18,
-      "prizeEstimate": "Top 50 share $50,000"
-    }
-  ],
+  "copiedStrategies": [],
+  "joinedCompetitions": [],
   "remindedCompetitionIds": [],
-  "entryPrices": {},
-  "positionScales": {},
-  "positionMargins": {}
+  "entryPrices": {
+    "pos-1798490481014-840": 3605.02
+  },
+  "positionScales": {
+    "pos-1798490481014-840": 1
+  },
+  "positionMargins": {
+    "pos-1798490481014-840": 3.61
+  }
 }

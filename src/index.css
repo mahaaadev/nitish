@@ -46,6 +46,28 @@
   border-radius: 9999px;
 }
 
+/* Horizontal Slim Scrollbar for Blotter Filter Pill Tabs (matches live XM desktop-container-scrollbar) */
+.xm-tabs-scrollbar {
+  overflow-x: scroll;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) rgba(148, 163, 184, 0.08);
+}
+
+.xm-tabs-scrollbar::-webkit-scrollbar {
+  height: 4px;
+}
+
+.xm-tabs-scrollbar::-webkit-scrollbar-track {
+  background: rgba(148, 163, 184, 0.08);
+  border-radius: 9999px;
+}
+
+.xm-tabs-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -111,3 +133,4 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+

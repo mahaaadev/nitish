@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { NewsStory, MarketInstrumentCard, TradingAccount } from '../data/dashboardData';
+import { XM_LEVERAGE_OPTIONS } from '../utils/accountMath';
 import { InstrumentIcon } from './Icons';
 
 export type ModalState =
@@ -12,8 +13,11 @@ export type ModalState =
 
 interface DashboardModalProps {
   modal: ModalState;
+  liveAccount?: TradingAccount;
   onClose: () => void;
   onUpdateDemoBalance?: (newBalance: number) => void;
+  onUpdateLeverage?: (accountId: string, newLeverage: string) => void;
+  onOpenFundingView?: (view: 'methods' | 'withdraw' | 'transfer' | 'history') => void;
 }
 
 const DEMO_BALANCE_PRESETS = [5000, 10000, 25000, 50000];
@@ -26,16 +30,22 @@ const parseMoney = (raw: string): string => {
 
 export const DashboardModal: React.FC<DashboardModalProps> = ({
   modal,
+  liveAccount,
   onClose,
   onUpdateDemoBalance,
+  onUpdateLeverage,
+  onOpenFundingView,
 }) => {
   const [balanceInput, setBalanceInput] = useState('10000');
+  const [draftLeverage, setDraftLeverage] = useState('1000:1');
 
   useEffect(() => {
     if (modal?.type === 'set-balance') {
       setBalanceInput(parseMoney(modal.account.balance));
+    } else if (modal?.type === 'manage') {
+      setDraftLeverage((liveAccount ?? modal.account).leverage);
     }
-  }, [modal]);
+  }, [modal, liveAccount]);
 
   useEffect(() => {
     if (!modal) return;
@@ -228,50 +238,114 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
           </>
         )}
 
-        {modal.type === 'manage' && (
-          <>
-            <div className="flex items-center justify-between mb-[12px]">
-              <h3 className="text-[16px] font-semibold">Manage Account</h3>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close"
-                className="w-[28px] h-[28px] rounded-full flex items-center justify-center text-[#94a3b8] hover:text-white hover:bg-white/10 text-[16px] leading-none transition-colors cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="space-y-2 text-[13px] mb-4">
-              <div className="flex justify-between py-2 border-b border-white/10">
-                <span className="text-[#94a3b8]">Account ID</span>
-                <span className="font-semibold tabular-nums">#{modal.account.id}</span>
-              </div>
-              <div className="flex justify-between py-2 border-b border-white/10">
-                <span className="text-[#94a3b8]">Account Type</span>
-                <span className="font-semibold">{modal.account.accountType}</span>
-              </div>
-              <div className="flex justify-between py-2 border-b border-white/10">
-                <span className="text-[#94a3b8]">Platform</span>
-                <span className="font-semibold">{modal.account.platform}</span>
-              </div>
-              <div className="flex justify-between py-2 border-b border-white/10">
-                <span className="text-[#94a3b8]">Leverage</span>
-                <span className="font-semibold tabular-nums">{modal.account.leverage}</span>
-              </div>
-              <div className="flex justify-between py-2">
-                <span className="text-[#94a3b8]">Currency</span>
-                <span className="font-semibold">{modal.account.currency}</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full h-[40px] rounded-full bg-white hover:bg-slate-200 text-black text-[13.5px] font-semibold transition-colors cursor-pointer"
-            >
-              Done
-            </button>
-          </>
-        )}
+        {modal.type === 'manage' &&
+          (() => {
+            const acc =
+              liveAccount && liveAccount.id === modal.account.id ? liveAccount : modal.account;
+            const isShares = /\bShares\b/i.test(acc.platform);
+            return (
+              <>
+                <div className="flex items-center justify-between mb-[12px]">
+                  <h3 className="text-[16px] font-semibold">Manage Account</h3>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close"
+                    className="w-[28px] h-[28px] rounded-full flex items-center justify-center text-[#94a3b8] hover:text-white hover:bg-white/10 text-[16px] leading-none transition-colors cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="space-y-1.5 text-[13px] mb-4">
+                  <div className="flex justify-between py-1.5 border-b border-white/10">
+                    <span className="text-[#94a3b8]">Account ID</span>
+                    <span className="font-semibold tabular-nums">#{acc.id}</span>
+                  </div>
+                  <div className="flex justify-between py-1.5 border-b border-white/10">
+                    <span className="text-[#94a3b8]">Platform</span>
+                    <span className="font-semibold">
+                      {acc.accountType} · {acc.platform}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1.5 border-b border-white/10">
+                    <span className="text-[#94a3b8]">Equity / Balance</span>
+                    <span className="font-semibold tabular-nums">
+                      {acc.equityInt}
+                      {acc.equityDec} / {acc.balance}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1.5 border-b border-white/10">
+                    <span className="text-[#94a3b8]">Margin / Free Margin</span>
+                    <span className="font-semibold tabular-nums">
+                      {acc.margin} / {acc.freeMargin}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1.5 border-b border-white/10">
+                    <span className="text-[#94a3b8]">Margin Level / Credit</span>
+                    <span className="font-semibold tabular-nums">
+                      {acc.marginLevel} / {acc.credit}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-1.5">
+                    <span className="text-[#94a3b8]">Leverage</span>
+                    {isShares || !onUpdateLeverage ? (
+                      <span className="font-semibold tabular-nums">{acc.leverage}</span>
+                    ) : (
+                      <select
+                        aria-label="Change Account Leverage"
+                        value={draftLeverage}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setDraftLeverage(next);
+                          onUpdateLeverage(acc.id, next);
+                        }}
+                        className="h-[30px] rounded-lg bg-[#101729] border border-white/15 px-2.5 text-[13px] font-semibold text-white tabular-nums outline-none focus:border-[#2e90fa] cursor-pointer"
+                      >
+                        {XM_LEVERAGE_OPTIONS.map((lev) => (
+                          <option key={lev} value={lev} className="bg-[#182135]">
+                            {lev}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </div>
+
+                {acc.accountType === 'Real' && onOpenFundingView && (
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenFundingView('methods');
+                      }}
+                      className="h-[38px] rounded-full bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      Deposit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenFundingView('withdraw');
+                      }}
+                      className="h-[38px] rounded-full bg-[#273046] hover:bg-[#323e5a] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      Withdraw
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full h-[40px] rounded-full bg-white hover:bg-slate-200 text-black text-[13.5px] font-semibold transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
+              </>
+            );
+          })()}
 
         {modal.type === 'info' && (
           <>

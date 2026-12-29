@@ -1,6 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useAppState } from '../../context/AppStateContext';
-import { AiSummaryIcon, InstrumentIcon, ReutersLogoIcon } from '../Icons';
+import {
+  AiSummaryIcon,
+  InstrumentIcon,
+  ReutersLogoIcon,
+  XClose24Icon,
+  XmCdnInstrumentImg,
+} from '../Icons';
 import {
   NEWS_DRAWER_CATEGORIES,
   NEWS_DRAWER_STORIES,
@@ -23,14 +29,20 @@ const NewsChipIcon: React.FC<{ chip: NewsDrawerSymbolChip }> = ({ chip }) => {
   }
   if (chip.customBadge === 'oil') {
     return (
-      <span className="w-[22px] h-[22px] rounded-full bg-[#1e293b] border border-white/15 flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 18 18" className="w-[12px] h-[12px]" fill="none">
-          <path
-            d="M9 2.5C9 2.5 5 7.4 5 10.5C5 12.8 6.8 14.7 9 14.7C11.2 14.7 13 12.8 13 10.5C13 7.4 9 2.5 9 2.5Z"
-            fill="#f59e0b"
-          />
-        </svg>
-      </span>
+      <XmCdnInstrumentImg
+        slug="oilcash"
+        size={22}
+        fallback={
+          <span className="w-[22px] h-[22px] rounded-full bg-[#1e293b] border border-white/15 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 18 18" className="w-[12px] h-[12px]" fill="none">
+              <path
+                d="M9 2.5C9 2.5 5 7.4 5 10.5C5 12.8 6.8 14.7 9 14.7C11.2 14.7 13 12.8 13 10.5C13 7.4 9 2.5 9 2.5Z"
+                fill="#f59e0b"
+              />
+            </svg>
+          </span>
+        }
+      />
     );
   }
   if (chip.iconKey) {
@@ -69,14 +81,7 @@ export const NewsDrawer: React.FC = () => {
           onClick={() => setLeftDrawer(null)}
           className="w-[30px] h-[30px] rounded-full flex items-center justify-center text-[#cbd5e1] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
         >
-          <svg viewBox="0 0 20 20" className="w-[18px] h-[18px]" fill="none">
-            <path
-              d="M5 5L15 15M15 5L5 15"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
+          <XClose24Icon className="w-[22px] h-[22px]" />
         </button>
       </div>
 

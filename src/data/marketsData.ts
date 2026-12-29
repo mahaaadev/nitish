@@ -8,7 +8,6 @@ export type WatchlistCategory =
   | 'Popular'
   | 'Forex'
   | 'Stocks CFDs'
-  | 'Turbo Stocks'
   | 'Equity Indices'
   | 'Thematic Indices'
   | 'ETFs'
@@ -20,14 +19,13 @@ export type WatchlistCategory =
 
 export type SearchModalCategory =
   | 'All'
-  | 'ETFs'
   | 'Forex'
   | 'Stocks CFDs'
-  | 'Turbo Stocks'
   | 'Cryptocurrencies'
   | 'Commodities'
   | 'Equity Indices'
-  | 'Thematic Indices';
+  | 'Thematic Indices'
+  | 'ETFs';
 
 export type Timeframe = '1m' | '5m' | '15m' | '1H' | '4H' | '1D' | '1W';
 
@@ -93,13 +91,15 @@ export interface MarketInstrument {
   topMover?: boolean;
   marketHours: string;
   subCategory?: 'ETF' | 'Thematic' | 'Turbo';
+  stockCountry?: string;
+  stockSector?: string;
+  liveSource?: 'xm-mt5' | 'binance-ws' | 'binance-rest' | 'yahoo' | 'micro-tick';
 }
 
 export const WATCHLIST_CATEGORIES: WatchlistCategory[] = [
   'Popular',
   'Forex',
   'Stocks CFDs',
-  'Turbo Stocks',
   'Equity Indices',
   'Thematic Indices',
   'ETFs',
@@ -112,30 +112,34 @@ export const WATCHLIST_CATEGORIES: WatchlistCategory[] = [
 
 export const SEARCH_MODAL_CATEGORIES: SearchModalCategory[] = [
   'All',
-  'ETFs',
   'Forex',
   'Stocks CFDs',
-  'Turbo Stocks',
   'Cryptocurrencies',
   'Commodities',
   'Equity Indices',
   'Thematic Indices',
+  'ETFs',
 ];
 
 export function formatDisplaySymbol(
   symbol: string,
-  account?: { accountType?: 'Real' | 'Demo'; platform?: string }
+  _account?: { accountType?: 'Real' | 'Demo'; platform?: string }
 ): string {
-  const clean = symbol.replace(/\.i#$/, '').replace(/#$/, '');
-  if (!account) return clean;
-  const isUltraLow = Boolean(account.platform && /ultra\s*low/i.test(account.platform));
-  if (!isUltraLow) {
-    // Standard / Bonus / Micro accounts show bare symbols (GOLD, BTCUSD, SILVER, EURUSD) matching sec_056
+  const trimmed = symbol.trim();
+  if (!trimmed) return trimmed;
+  const clean = trimmed.replace(/\.i#$/, '').replace(/#$/, '');
+  if (
+    /^(Netflix|Nvidia|SpaceX|Micron|Microsoft|Google|Amazon|Nasdaq|Facebook|Intel|Apple|Tesla|VIX|SPY|QQQ|AI-Tech|CleanEnergy|HSBC|Precious Metals Index|GOLD24\/7)/i.test(
+      clean
+    )
+  ) {
     return clean;
   }
-  // Ultra Low Standard accounts append # (GOLD#, BTCUSD#, SILVER#, EURUSD#) matching sec_173
-  if (/^(Netflix|Nvidia|Intel|Apple|Tesla|VIX|SPY|QQQ|AI-Tech|CleanEnergy)/i.test(clean)) {
-    return clean;
+  if (/^(GOLD|SILVER|GOLD24-7|XAUEUR|GAUUSD|XAUJPY|XAUCNH|GAUCNH|XPTUSD|XPDUSD)$/i.test(clean)) {
+    return `${clean.toUpperCase()}.i#`;
+  }
+  if (trimmed.endsWith('.i#') || trimmed.endsWith('#')) {
+    return trimmed;
   }
   return `${clean}#`;
 }
@@ -144,8 +148,20 @@ export function getInstrumentBadgeCategory(item: MarketInstrument): string {
   if (item.subCategory === 'ETF') return 'ETFS';
   if (item.subCategory === 'Thematic') return 'THEMATIC INDICES';
   if (item.subCategory === 'Turbo') return 'TURBO STOCKS';
-  if (item.symbol === 'GOLD.i#' || item.symbol === 'SILVER.i#') return 'PRECIOUS METALS';
-  if (item.symbol === 'OILCash#' || item.symbol === 'BRENTCash#') return 'ENERGIES';
+  if (
+    /^(GOLD|SILVER|GOLD24-7|XAUEUR|GAUUSD|XAUJPY|XAUCNH|GAUCNH|XPTUSD|XPDUSD)\.i#$/i.test(
+      item.symbol
+    )
+  ) {
+    return 'PRECIOUS METALS';
+  }
+  if (
+    item.symbol === 'OILCash#' ||
+    item.symbol === 'BRENTCash#' ||
+    item.symbol === 'NGASCash#'
+  ) {
+    return 'ENERGIES';
+  }
   if (item.category === 'Crypto') return 'CRYPTOCURRENCIES';
   if (item.category === 'Indices') return 'EQUITY INDICES';
   if (item.category === 'Stocks') return 'STOCKS CFDS';
@@ -165,8 +181,6 @@ export function matchesWatchlistCategory(
       return item.category === 'Forex';
     case 'Stocks CFDs':
       return item.category === 'Stocks' && item.subCategory !== 'ETF';
-    case 'Turbo Stocks':
-      return item.subCategory === 'Turbo' || item.id === 'nvidia' || item.id === 'tesla' || item.id === 'apple';
     case 'Equity Indices':
       return item.category === 'Indices' && item.subCategory !== 'Thematic';
     case 'Thematic Indices':
@@ -190,7 +204,6 @@ export function matchesSearchCategory(item: MarketInstrument, cat: SearchModalCa
   if (cat === 'All') return true;
   if (cat === 'Forex') return item.category === 'Forex';
   if (cat === 'Stocks CFDs') return item.category === 'Stocks' && item.subCategory !== 'ETF';
-  if (cat === 'Turbo Stocks') return item.subCategory === 'Turbo' || item.id === 'nvidia' || item.id === 'tesla' || item.id === 'apple';
   if (cat === 'Cryptocurrencies') return item.category === 'Crypto';
   if (cat === 'Commodities') return item.category === 'Commodities';
   if (cat === 'Equity Indices') return item.category === 'Indices' && item.subCategory !== 'Thematic';
@@ -312,38 +325,6 @@ export const MARKET_INSTRUMENTS: MarketInstrument[] = [
     marketHours: '23/5',
   },
   {
-    id: 'usdjpy',
-    symbol: 'USDJPY#',
-    name: 'US Dollar vs Japanese Yen',
-    chartTitle: 'US Dollar vs Japanese Yen',
-    category: 'Forex',
-    popular: true,
-    iconKey: 'eurusd',
-    customIcon: 'usdjpy',
-    bid: 159.261,
-    ask: 159.27,
-    decimals: 3,
-    spreadInt: '9',
-    spreadLabel: '0.9 pips',
-    spreadCostPerLot: 5.82,
-    contractSize: 100000,
-    unitLabel: 'Units',
-    defaultQty: 0.01,
-    requiredMarginLabel: '$1.00',
-    leverageNum: 1000,
-    changePercent: 0.06,
-    changeLabel: '+0.06%',
-    hourChangeAbs: '+0.084',
-    hourChangePct: '0.05%',
-    hourPositive: true,
-    high24h: 159.58,
-    low24h: 158.92,
-    marketClosed: false,
-    sparkline: [42, 43, 44, 43, 45, 46, 48, 47, 49, 51, 50, 52, 54, 53, 55, 56, 55, 58, 59, 60, 59, 61, 63, 64],
-    sentiment: { buyPercent: 64, sellPercent: 36, shift24h: '+2.1% Long' },
-    marketHours: '24/5',
-  },
-  {
     id: 'us100cash',
     symbol: 'US100Cash#',
     name: 'US 100 Index Cash',
@@ -352,31 +333,63 @@ export const MARKET_INSTRUMENTS: MarketInstrument[] = [
     popular: true,
     iconKey: 'vix',
     customIcon: 'us100',
-    bid: 26169.89,
-    ask: 26171.89,
+    bid: 28006.14,
+    ask: 28008.14,
     decimals: 2,
-    spreadInt: '20',
+    spreadInt: '2',
     spreadLabel: '2.0',
     spreadCostPerLot: 2.0,
     contractSize: 1,
     unitLabel: 'Contract(s)',
     defaultQty: 0.1,
-    requiredMarginLabel: '$5.23',
+    requiredMarginLabel: '$5.60',
     leverageNum: 500,
-    changePercent: 0.88,
-    changeLabel: '+0.88%',
+    changePercent: 0.33,
+    changeLabel: '+0.33%',
     hourChangeAbs: '+48.60',
     hourChangePct: '0.19%',
     hourPositive: true,
-    high24h: 26245.5,
-    low24h: 25920.0,
+    high24h: 28145.5,
+    low24h: 27820.0,
     marketClosed: true,
-    closedUntil: 'Nov 27, 04:32',
-    opensIn: '2h 13m',
+    closedUntil: 'Dec 28, 04:32',
+    opensIn: '7h 14m',
     sparkline: [40, 42, 41, 44, 46, 48, 47, 50, 52, 53, 55, 54, 57, 59, 58, 61, 62, 64, 63, 65, 67, 68, 69, 71],
     sentiment: { buyPercent: 73, sellPercent: 27, shift24h: '+2.4% Long' },
     topMover: true,
     marketHours: '23/5',
+  },
+  {
+    id: 'usdjpy',
+    symbol: 'USDJPY#',
+    name: 'US Dollar vs Japanese Yen',
+    chartTitle: 'US Dollar vs Japanese Yen',
+    category: 'Forex',
+    popular: true,
+    iconKey: 'eurusd',
+    customIcon: 'usdjpy',
+    bid: 161.873,
+    ask: 161.883,
+    decimals: 3,
+    spreadInt: '1',
+    spreadLabel: '1.0 pips',
+    spreadCostPerLot: 5.82,
+    contractSize: 100000,
+    unitLabel: 'Units',
+    defaultQty: 0.01,
+    requiredMarginLabel: '$1.00',
+    leverageNum: 1000,
+    changePercent: 0.04,
+    changeLabel: '+0.04%',
+    hourChangeAbs: '+0.064',
+    hourChangePct: '0.04%',
+    hourPositive: true,
+    high24h: 162.18,
+    low24h: 161.42,
+    marketClosed: false,
+    sparkline: [42, 43, 44, 43, 45, 46, 48, 47, 49, 51, 50, 52, 54, 53, 55, 56, 55, 58, 59, 60, 59, 61, 63, 64],
+    sentiment: { buyPercent: 64, sellPercent: 36, shift24h: '+2.1% Long' },
+    marketHours: '24/5',
   },
   {
     id: 'eurusd',
@@ -1322,6 +1335,452 @@ export const MARKET_INSTRUMENTS: MarketInstrument[] = [
     marketHours: '14:30–21:00 GMT',
     subCategory: 'Thematic',
   },
+  {
+    id: 'gold24-7',
+    symbol: 'GOLD24-7.i#',
+    name: 'GOLD24-7.i#',
+    chartTitle: 'GOLD24-7',
+    category: 'Commodities',
+    popular: false,
+    iconKey: 'gold247',
+    bid: 3643.87,
+    ask: 3644.67,
+    decimals: 2,
+    spreadInt: '0.8',
+    spreadLabel: '0.80',
+    spreadCostPerLot: 80.0,
+    contractSize: 100,
+    unitLabel: 'Troy Ounce(s)',
+    defaultQty: 0.01,
+    requiredMarginLabel: '$0.36',
+    leverageNum: 1000,
+    changePercent: 0.08,
+    changeLabel: '+0.08%',
+    hourChangeAbs: '+2.90',
+    hourChangePct: '0.08%',
+    hourPositive: true,
+    high24h: 3654.0,
+    low24h: 3628.0,
+    marketClosed: false,
+    sparkline: [48, 49, 50, 51, 50, 52, 53, 52, 54, 55, 54, 56, 57, 56, 58, 59, 58, 60, 61, 60, 62, 63, 62, 64],
+    sentiment: { buyPercent: 71, sellPercent: 29, shift24h: '+1.2% Long' },
+    marketHours: '24/7',
+  },
+  {
+    id: 'xaueur',
+    symbol: 'XAUEUR.i#',
+    name: 'Gold vs Euro',
+    chartTitle: 'XAUEUR',
+    category: 'Commodities',
+    popular: false,
+    iconKey: 'gold',
+    bid: 3389.32,
+    ask: 3390.12,
+    decimals: 2,
+    spreadInt: '0.8',
+    spreadLabel: '0.80',
+    spreadCostPerLot: 80.0,
+    contractSize: 100,
+    unitLabel: 'Troy Ounce(s)',
+    defaultQty: 0.01,
+    requiredMarginLabel: '$0.34',
+    leverageNum: 1000,
+    changePercent: -0.19,
+    changeLabel: '-0.19%',
+    hourChangeAbs: '-6.40',
+    hourChangePct: '-0.19%',
+    hourPositive: false,
+    high24h: 3402.0,
+    low24h: 3375.0,
+    marketClosed: true,
+    sparkline: [58, 57, 56, 57, 55, 54, 55, 53, 52, 53, 51, 50, 51, 49, 48, 49, 47, 46, 47, 45, 44, 45, 43, 42],
+    sentiment: { buyPercent: 66, sellPercent: 34, shift24h: '-0.8% Short' },
+    marketHours: '23/5',
+  },
+  {
+    id: 'ngascash',
+    symbol: 'NGASCash#',
+    name: 'Natural Gas Cash',
+    chartTitle: 'NGASCash',
+    category: 'Commodities',
+    popular: false,
+    iconKey: 'metals',
+    bid: 3.382,
+    ask: 3.388,
+    decimals: 3,
+    spreadInt: '0.006',
+    spreadLabel: '0.006',
+    spreadCostPerLot: 6.0,
+    contractSize: 1000,
+    unitLabel: 'MMBtu',
+    defaultQty: 0.1,
+    requiredMarginLabel: '$1.69',
+    leverageNum: 200,
+    changePercent: -1.91,
+    changeLabel: '-1.91%',
+    hourChangeAbs: '-0.066',
+    hourChangePct: '-1.91%',
+    hourPositive: false,
+    high24h: 3.48,
+    low24h: 3.35,
+    marketClosed: true,
+    sparkline: [64, 63, 61, 62, 59, 58, 57, 55, 56, 53, 52, 50, 51, 48, 47, 45, 46, 44, 43, 41, 42, 40, 39, 38],
+    sentiment: { buyPercent: 59, sellPercent: 41, shift24h: '-1.5% Short' },
+    marketHours: '23/5',
+  },
+  {
+    id: 'audcad',
+    symbol: 'AUDCAD#',
+    name: 'Australian Dollar vs Canadian Dollar',
+    chartTitle: 'AUD vs CAD',
+    category: 'Forex',
+    popular: false,
+    iconKey: 'eurusd',
+    bid: 0.93476,
+    ask: 0.93492,
+    decimals: 5,
+    spreadInt: '1.6',
+    spreadLabel: '1.6 pips',
+    spreadCostPerLot: 11.4,
+    contractSize: 100000,
+    unitLabel: 'Units',
+    defaultQty: 0.01,
+    requiredMarginLabel: '$0.93',
+    leverageNum: 1000,
+    changePercent: 0.05,
+    changeLabel: '+0.05%',
+    hourChangeAbs: '+0.00046',
+    hourChangePct: '0.05%',
+    hourPositive: true,
+    high24h: 0.9368,
+    low24h: 0.9324,
+    marketClosed: false,
+    sparkline: [45, 46, 45, 47, 48, 47, 49, 50, 49, 51, 50, 52, 51, 53, 52, 54, 53, 55, 54, 56, 55, 57, 56, 58],
+    sentiment: { buyPercent: 54, sellPercent: 46, shift24h: '+0.6% Long' },
+    marketHours: '24/5',
+  },
+  {
+    id: 'audusd',
+    symbol: 'AUDUSD#',
+    name: 'Australian Dollar vs US Dollar',
+    chartTitle: 'AUD vs USD',
+    category: 'Forex',
+    popular: false,
+    iconKey: 'eurusd',
+    bid: 0.65177,
+    ask: 0.65189,
+    decimals: 5,
+    spreadInt: '1.2',
+    spreadLabel: '1.2 pips',
+    spreadCostPerLot: 12.0,
+    contractSize: 100000,
+    unitLabel: 'Units',
+    defaultQty: 0.01,
+    requiredMarginLabel: '$0.65',
+    leverageNum: 1000,
+    changePercent: 0.2,
+    changeLabel: '+0.20%',
+    hourChangeAbs: '+0.00130',
+    hourChangePct: '0.20%',
+    hourPositive: true,
+    high24h: 0.6538,
+    low24h: 0.6498,
+    marketClosed: false,
+    sparkline: [42, 43, 44, 43, 45, 46, 47, 46, 48, 49, 50, 49, 51, 52, 53, 52, 54, 55, 56, 55, 57, 58, 59, 60],
+    sentiment: { buyPercent: 61, sellPercent: 39, shift24h: '+1.4% Long' },
+    marketHours: '24/5',
+  },
+  {
+    id: 'eurjpy',
+    symbol: 'EURJPY#',
+    name: 'Euro vs Japanese Yen',
+    chartTitle: 'EUR vs JPY',
+    category: 'Forex',
+    popular: false,
+    iconKey: 'eurusd',
+    bid: 173.326,
+    ask: 173.344,
+    decimals: 3,
+    spreadInt: '1.8',
+    spreadLabel: '1.8 pips',
+    spreadCostPerLot: 11.1,
+    contractSize: 100000,
+    unitLabel: 'Units',
+    defaultQty: 0.01,
+    requiredMarginLabel: '$1.07',
+    leverageNum: 1000,
+    changePercent: 0.34,
+    changeLabel: '+0.34%',
+    hourChangeAbs: '+0.588',
+    hourChangePct: '0.34%',
+    hourPositive: true,
+    high24h: 173.85,
+    low24h: 172.64,
+    marketClosed: false,
+    sparkline: [40, 42, 41, 44, 45, 44, 47, 48, 49, 48, 51, 52, 54, 53, 55, 57, 56, 58, 60, 59, 62, 63, 64, 66],
+    sentiment: { buyPercent: 48, sellPercent: 52, shift24h: '+0.9% Long' },
+    marketHours: '24/5',
+  },
+  {
+    id: 'usdcad',
+    symbol: 'USDCAD#',
+    name: 'US Dollar vs Canadian Dollar',
+    chartTitle: 'USD vs CAD',
+    category: 'Forex',
+    popular: false,
+    iconKey: 'eurusd',
+    bid: 1.43421,
+    ask: 1.43436,
+    decimals: 5,
+    spreadInt: '1.5',
+    spreadLabel: '1.5 pips',
+    spreadCostPerLot: 10.5,
+    contractSize: 100000,
+    unitLabel: 'Units',
+    defaultQty: 0.01,
+    requiredMarginLabel: '$1.00',
+    leverageNum: 1000,
+    changePercent: -0.16,
+    changeLabel: '-0.16%',
+    hourChangeAbs: '-0.00230',
+    hourChangePct: '-0.16%',
+    hourPositive: false,
+    high24h: 1.4378,
+    low24h: 1.4312,
+    marketClosed: false,
+    sparkline: [58, 57, 58, 56, 55, 56, 54, 53, 54, 52, 51, 52, 50, 49, 50, 48, 47, 48, 46, 45, 46, 44, 43, 42],
+    sentiment: { buyPercent: 41, sellPercent: 59, shift24h: '-1.3% Short' },
+    marketHours: '24/5',
+  },
+  {
+    id: 'usdchf',
+    symbol: 'USDCHF#',
+    name: 'US Dollar vs Swiss Franc',
+    chartTitle: 'USD vs CHF',
+    category: 'Forex',
+    popular: false,
+    iconKey: 'eurusd',
+    bid: 0.86189,
+    ask: 0.86204,
+    decimals: 5,
+    spreadInt: '1.5',
+    spreadLabel: '1.5 pips',
+    spreadCostPerLot: 17.4,
+    contractSize: 100000,
+    unitLabel: 'Units',
+    defaultQty: 0.01,
+    requiredMarginLabel: '$1.00',
+    leverageNum: 1000,
+    changePercent: -0.36,
+    changeLabel: '-0.36%',
+    hourChangeAbs: '-0.00311',
+    hourChangePct: '-0.36%',
+    hourPositive: false,
+    high24h: 0.8662,
+    low24h: 0.8601,
+    marketClosed: false,
+    sparkline: [60, 59, 58, 57, 58, 56, 55, 54, 55, 53, 52, 51, 52, 50, 49, 48, 49, 47, 46, 45, 46, 44, 43, 41],
+    sentiment: { buyPercent: 57, sellPercent: 43, shift24h: '-0.7% Short' },
+    marketHours: '24/5',
+  },
+  {
+    id: 'spacex',
+    symbol: 'SpaceX',
+    name: 'SpaceX Pre-IPO Valuation CFD',
+    chartTitle: 'SpaceX',
+    category: 'Stocks',
+    popular: false,
+    iconKey: 'tesla',
+    bid: 184.5,
+    ask: 184.9,
+    decimals: 2,
+    spreadInt: '0.4',
+    spreadLabel: '0.40',
+    spreadCostPerLot: 4.0,
+    contractSize: 10,
+    unitLabel: 'Share(s)',
+    defaultQty: 1,
+    requiredMarginLabel: '$9.23',
+    leverageNum: 20,
+    changePercent: 2.14,
+    changeLabel: '+2.14%',
+    hourChangeAbs: '+1.20',
+    hourChangePct: '0.65%',
+    hourPositive: true,
+    high24h: 186.2,
+    low24h: 180.1,
+    marketClosed: true,
+    sparkline: [40, 42, 43, 44, 46, 45, 48, 49, 51, 50, 53, 55, 54, 57, 58, 60, 59, 62, 64, 63, 66, 67, 69, 71],
+    sentiment: { buyPercent: 85, sellPercent: 15, shift24h: '+2.8% Long' },
+    marketHours: '14:30–21:00 GMT',
+    stockCountry: 'United States',
+    stockSector: 'Aerospace & Technology',
+  },
+  {
+    id: 'micron',
+    symbol: 'Micron',
+    name: 'Micron Technology Inc (MU.OQ)',
+    chartTitle: 'Micron Technology',
+    category: 'Stocks',
+    popular: false,
+    iconKey: 'intel',
+    bid: 104.25,
+    ask: 104.35,
+    decimals: 2,
+    spreadInt: '0.1',
+    spreadLabel: '0.10',
+    spreadCostPerLot: 1.0,
+    contractSize: 10,
+    unitLabel: 'Share(s)',
+    defaultQty: 1,
+    requiredMarginLabel: '$5.21',
+    leverageNum: 20,
+    changePercent: 1.86,
+    changeLabel: '+1.86%',
+    hourChangeAbs: '+0.74',
+    hourChangePct: '0.71%',
+    hourPositive: true,
+    high24h: 105.8,
+    low24h: 101.9,
+    marketClosed: true,
+    sparkline: [42, 43, 45, 44, 46, 48, 47, 50, 51, 53, 52, 54, 56, 55, 58, 59, 61, 60, 62, 64, 63, 65, 67, 68],
+    sentiment: { buyPercent: 77, sellPercent: 23, shift24h: '+1.7% Long' },
+    marketHours: '14:30–21:00 GMT',
+    stockCountry: 'United States',
+    stockSector: 'Technology',
+  },
+  {
+    id: 'microsoft',
+    symbol: 'Microsoft',
+    name: 'Microsoft Corp (MSFT.OQ)',
+    chartTitle: 'Microsoft Corp',
+    category: 'Stocks',
+    popular: false,
+    iconKey: 'apple',
+    bid: 438.6,
+    ask: 438.76,
+    decimals: 2,
+    spreadInt: '0.16',
+    spreadLabel: '0.16',
+    spreadCostPerLot: 1.6,
+    contractSize: 10,
+    unitLabel: 'Share(s)',
+    defaultQty: 1,
+    requiredMarginLabel: '$21.93',
+    leverageNum: 20,
+    changePercent: 0.92,
+    changeLabel: '+0.92%',
+    hourChangeAbs: '+1.45',
+    hourChangePct: '0.33%',
+    hourPositive: true,
+    high24h: 441.2,
+    low24h: 434.1,
+    marketClosed: true,
+    sparkline: [46, 47, 46, 48, 49, 50, 49, 51, 52, 53, 52, 54, 55, 56, 55, 57, 58, 59, 58, 60, 61, 62, 63, 64],
+    sentiment: { buyPercent: 82, sellPercent: 18, shift24h: '+1.5% Long' },
+    marketHours: '14:30–21:00 GMT',
+    stockCountry: 'United States',
+    stockSector: 'Technology',
+  },
+  {
+    id: 'google',
+    symbol: 'Google',
+    name: 'Alphabet Inc (GOOGL.OQ)',
+    chartTitle: 'Alphabet Inc',
+    category: 'Stocks',
+    popular: false,
+    iconKey: 'apple',
+    bid: 192.4,
+    ask: 192.52,
+    decimals: 2,
+    spreadInt: '0.12',
+    spreadLabel: '0.12',
+    spreadCostPerLot: 1.2,
+    contractSize: 10,
+    unitLabel: 'Share(s)',
+    defaultQty: 1,
+    requiredMarginLabel: '$9.62',
+    leverageNum: 20,
+    changePercent: 1.15,
+    changeLabel: '+1.15%',
+    hourChangeAbs: '+0.82',
+    hourChangePct: '0.43%',
+    hourPositive: true,
+    high24h: 194.1,
+    low24h: 189.8,
+    marketClosed: true,
+    sparkline: [44, 45, 46, 45, 47, 48, 49, 48, 50, 52, 51, 53, 54, 55, 54, 56, 57, 58, 59, 60, 61, 62, 63, 65],
+    sentiment: { buyPercent: 80, sellPercent: 20, shift24h: '+1.9% Long' },
+    marketHours: '14:30–21:00 GMT',
+    stockCountry: 'United States',
+    stockSector: 'Technology',
+  },
+  {
+    id: 'amazon',
+    symbol: 'Amazon',
+    name: 'Amazon.com Inc (AMZN.OQ)',
+    chartTitle: 'Amazon.com Inc',
+    category: 'Stocks',
+    popular: false,
+    iconKey: 'apple',
+    bid: 224.9,
+    ask: 225.04,
+    decimals: 2,
+    spreadInt: '0.14',
+    spreadLabel: '0.14',
+    spreadCostPerLot: 1.4,
+    contractSize: 10,
+    unitLabel: 'Share(s)',
+    defaultQty: 1,
+    requiredMarginLabel: '$11.25',
+    leverageNum: 20,
+    changePercent: 0.78,
+    changeLabel: '+0.78%',
+    hourChangeAbs: '+0.64',
+    hourChangePct: '0.29%',
+    hourPositive: true,
+    high24h: 226.8,
+    low24h: 222.3,
+    marketClosed: true,
+    sparkline: [45, 46, 47, 46, 48, 49, 48, 50, 51, 52, 51, 53, 54, 53, 55, 56, 57, 56, 58, 59, 60, 61, 62, 63],
+    sentiment: { buyPercent: 83, sellPercent: 17, shift24h: '+2.1% Long' },
+    marketHours: '14:30–21:00 GMT',
+    stockCountry: 'United States',
+    stockSector: 'Consumer',
+  },
+  {
+    id: 'facebook',
+    symbol: 'Facebook',
+    name: 'Meta Platforms Inc (META.OQ)',
+    chartTitle: 'Meta Platforms',
+    category: 'Stocks',
+    popular: false,
+    iconKey: 'apple',
+    bid: 598.4,
+    ask: 598.65,
+    decimals: 2,
+    spreadInt: '0.25',
+    spreadLabel: '0.25',
+    spreadCostPerLot: 2.5,
+    contractSize: 10,
+    unitLabel: 'Share(s)',
+    defaultQty: 1,
+    requiredMarginLabel: '$29.92',
+    leverageNum: 20,
+    changePercent: -0.44,
+    changeLabel: '-0.44%',
+    hourChangeAbs: '-1.10',
+    hourChangePct: '-0.18%',
+    hourPositive: false,
+    high24h: 604.2,
+    low24h: 594.8,
+    marketClosed: true,
+    sparkline: [56, 55, 56, 54, 53, 54, 52, 51, 52, 50, 49, 50, 48, 47, 48, 46, 47, 45, 46, 44, 45, 43, 44, 43],
+    sentiment: { buyPercent: 74, sellPercent: 26, shift24h: '-0.6% Short' },
+    marketHours: '14:30–21:00 GMT',
+    stockCountry: 'United States',
+    stockSector: 'Technology',
+  },
 ];
 
 export function formatPrice(value: number, decimals: number): string {
@@ -1365,13 +1824,13 @@ const TIMEFRAME_META: Record<
   Timeframe,
   { count: number; stepMinutes: number; tvCode: string; ampScale: number }
 > = {
-  '1m': { count: 78, stepMinutes: 1, tvCode: '1', ampScale: 1.0 },
-  '5m': { count: 76, stepMinutes: 5, tvCode: '5', ampScale: 1.8 },
-  '15m': { count: 74, stepMinutes: 15, tvCode: '15', ampScale: 2.8 },
-  '1H': { count: 74, stepMinutes: 60, tvCode: '60', ampScale: 4.5 },
-  '4H': { count: 72, stepMinutes: 240, tvCode: '240', ampScale: 7.2 },
-  '1D': { count: 72, stepMinutes: 1440, tvCode: 'D', ampScale: 12.0 },
-  '1W': { count: 68, stepMinutes: 10080, tvCode: 'W', ampScale: 20.0 },
+  '1m': { count: 600, stepMinutes: 1, tvCode: '1', ampScale: 1.0 },
+  '5m': { count: 600, stepMinutes: 5, tvCode: '5', ampScale: 1.8 },
+  '15m': { count: 600, stepMinutes: 15, tvCode: '15', ampScale: 2.8 },
+  '1H': { count: 600, stepMinutes: 60, tvCode: '60', ampScale: 4.5 },
+  '4H': { count: 600, stepMinutes: 240, tvCode: '240', ampScale: 7.2 },
+  '1D': { count: 600, stepMinutes: 1440, tvCode: 'D', ampScale: 12.0 },
+  '1W': { count: 520, stepMinutes: 10080, tvCode: 'W', ampScale: 20.0 },
 };
 
 export function getTimeframeTvCode(tf: Timeframe): string {
@@ -1440,17 +1899,49 @@ export function generateOhlcSeries(
   const stepMs = meta.stepMinutes * 60_000;
   const anchorMs = Math.floor(Date.now() / stepMs) * stepMs;
 
-  // Special exact sculpted 1m series for BTCUSD# and GOLD.i# — rebased cleanly to instrument.bid (0.00 cliff!)
+  // Special exact sculpted 1m series for BTCUSD# and GOLD.i# — with 522 deep historical bars prepended seamlessly!
   if (instrument.symbol === 'BTCUSD#' && timeframe === '1m') {
     const candles: OhlcCandle[] = [];
-    const total = BTC_1M_WAYPOINTS.length;
+    const tailLen = BTC_1M_WAYPOINTS.length;
+    const preLen = 600 - tailLen;
+    const total = preLen + tailLen;
     const targetBid = Number.isFinite(instrument.bid) && instrument.bid > 0 ? instrument.bid : 60746.95;
     const baseEnd = 60746.95;
     const shift = targetBid - baseEnd;
-    for (let i = 0; i < total; i++) {
+    const tailFirstOpen = 60572.0 + shift;
+
+    // Build smooth seeded pre-history ending right at tailFirstOpen
+    const preSteps: number[] = [0];
+    for (let i = 1; i < preLen; i++) {
+      const wave = Math.sin(i * 0.14) * 9.5;
+      const noise = (rand() - 0.495) * 28;
+      preSteps.push(preSteps[i - 1] + noise + wave * 0.25);
+    }
+    const preShift = tailFirstOpen - preSteps[preLen - 1];
+    for (let i = 0; i < preLen; i++) {
       const ts = anchorMs - (total - 1 - i) * 60_000;
       const { label, isMajor } = formatAxisTime(ts, timeframe);
-      const isLast = i === total - 1;
+      const close = Math.max(100, preSteps[i] + preShift);
+      const open = i === 0 ? close - 8 : candles[i - 1].close;
+      const bodyTop = Math.max(open, close);
+      const bodyBot = Math.min(open, close);
+      const wickUp = 3 + rand() * (i % 7 === 0 ? 24 : 12);
+      const wickDn = 3 + rand() * (i % 9 === 0 ? 22 : 11);
+      candles.push({
+        time: label,
+        timestampMs: ts,
+        open: round(open),
+        high: round(bodyTop + wickUp),
+        low: round(Math.max(0.01, bodyBot - wickDn)),
+        close: round(close),
+        isMajorTick: isMajor,
+      });
+    }
+
+    for (let i = 0; i < tailLen; i++) {
+      const ts = anchorMs - (tailLen - 1 - i) * 60_000;
+      const { label, isMajor } = formatAxisTime(ts, timeframe);
+      const isLast = i === tailLen - 1;
       const open = (i === 0 ? 60572.0 : BTC_1M_WAYPOINTS[i - 1]) + shift;
       const close = (isLast ? baseEnd : BTC_1M_WAYPOINTS[i]) + shift;
       const bodyTop = Math.max(open, close);
@@ -1472,15 +1963,46 @@ export function generateOhlcSeries(
 
   if (instrument.symbol === 'GOLD.i#' && timeframe === '1m') {
     const candles: OhlcCandle[] = [];
-    const total = GOLD_1M_WAYPOINTS.length;
+    const tailLen = GOLD_1M_WAYPOINTS.length;
+    const preLen = 600 - tailLen;
+    const total = preLen + tailLen;
     const targetBid = Number.isFinite(instrument.bid) && instrument.bid > 0 ? instrument.bid : 3622.22;
     const baseEnd = 3565.71;
     const amp = 2.6; // Authentic ~$14 intraday Gold swing matching live XM video
     const mapPt = (v: number) => targetBid + (v - baseEnd) * amp;
-    for (let i = 0; i < total; i++) {
+    const tailFirstOpen = mapPt(3567.85);
+
+    const preSteps: number[] = [0];
+    for (let i = 1; i < preLen; i++) {
+      const wave = Math.sin(i * 0.12) * 0.55;
+      const noise = (rand() - 0.495) * 1.45;
+      preSteps.push(preSteps[i - 1] + noise + wave * 0.25);
+    }
+    const preShift = tailFirstOpen - preSteps[preLen - 1];
+    for (let i = 0; i < preLen; i++) {
       const ts = anchorMs - (total - 1 - i) * 60_000;
       const { label, isMajor } = formatAxisTime(ts, timeframe);
-      const isLast = i === total - 1;
+      const close = Math.max(50, preSteps[i] + preShift);
+      const open = i === 0 ? close - 0.35 : candles[i - 1].close;
+      const bodyTop = Math.max(open, close);
+      const bodyBot = Math.min(open, close);
+      const wickUp = 0.12 + rand() * (i % 6 === 0 ? 1.1 : 0.45);
+      const wickDn = 0.12 + rand() * (i % 8 === 0 ? 1.0 : 0.42);
+      candles.push({
+        time: label,
+        timestampMs: ts,
+        open: round(open),
+        high: round(bodyTop + wickUp),
+        low: round(Math.max(0.01, bodyBot - wickDn)),
+        close: round(close),
+        isMajorTick: isMajor,
+      });
+    }
+
+    for (let i = 0; i < tailLen; i++) {
+      const ts = anchorMs - (tailLen - 1 - i) * 60_000;
+      const { label, isMajor } = formatAxisTime(ts, timeframe);
+      const isLast = i === tailLen - 1;
       const open = mapPt(i === 0 ? 3567.85 : GOLD_1M_WAYPOINTS[i - 1]);
       const close = isLast ? targetBid : mapPt(GOLD_1M_WAYPOINTS[i]);
       const bodyTop = Math.max(open, close);
@@ -1565,7 +2087,7 @@ export function generateTimeframeSeries(
   instrument: MarketInstrument,
   timeframe: Timeframe
 ): ChartSeriesData {
-  const candles = generateOhlcSeries(instrument, timeframe);
+  const candles = generateOhlcSeries(instrument, timeframe).slice(-80);
   const labels = candles.map((c) => c.time);
   const prices = candles.map((c) => c.close);
   const open = candles[0]?.open ?? instrument.bid;

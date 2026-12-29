@@ -21,7 +21,7 @@ export interface LiveQuotePatch {
   low24h?: number;
   hourChangeAbs?: number;
   hourChangePct?: number;
-  source: 'binance-ws' | 'binance-rest' | 'yahoo' | 'micro-tick';
+  source: 'xm-mt5' | 'binance-ws' | 'binance-rest' | 'yahoo' | 'micro-tick';
   updatedAt: number;
 }
 
@@ -32,6 +32,8 @@ interface LiveMarketFeedContextValue {
   getInstrument: (symbolOrId: string) => MarketInstrument;
   tickDirections: Record<string, TickDirection>;
   isLiveConnected: boolean;
+  feedMode: 'xm-mt5' | 'hybrid-fallback';
+  setFocusedSymbolId: (id: string) => void;
   isInstrumentSynced: (id: string) => boolean;
   syncCandleClose: (id: string, closePrice: number) => void;
   lastUpdatedAt: number | null;
@@ -142,6 +144,22 @@ export function applyAccountSpread(
   instrument: MarketInstrument,
   account?: { accountType?: 'Real' | 'Demo'; platform?: string }
 ): MarketInstrument {
+  // When streaming genuine XM MT5 server quotes, preserve XM's exact Bid, Ask, & Spread verbatim
+  if (instrument.liveSource === 'xm-mt5') {
+    const spreadInt = formatSpreadBadge(
+      instrument.bid,
+      instrument.ask,
+      instrument.decimals,
+      instrument.id,
+      instrument.category
+    );
+    return {
+      ...instrument,
+      spreadInt,
+      spreadLabel: `${spreadInt} ${instrument.category === 'Forex' ? 'pips' : 'pts'}`,
+    };
+  }
+
   const isUltraLow = Boolean(account?.platform && /ultra\s*low/i.test(account.platform));
   const spec = SPREAD_SPECS[instrument.id];
   if (!spec) {
@@ -199,14 +217,41 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
   const [patches, setPatches] = useState<Record<string, LiveQuotePatch>>({});
   const [tickDirections, setTickDirections] = useState<Record<string, TickDirection>>({});
   const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
+  const [feedMode, setFeedMode] = useState<'xm-mt5' | 'hybrid-fallback'>('hybrid-fallback');
+  const [focusedSymbolId, setFocusedSymbolIdState] = useState<string>('btcusd');
+  const [xmConfigured, setXmConfigured] = useState<boolean>(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
 
   const prevBidsRef = useRef<Record<string, number>>({});
   const baseMapRef = useRef<Record<string, MarketInstrument>>({});
   const patchesRef = useRef<Record<string, LiveQuotePatch>>({});
   const pendingPatchesRef = useRef<Record<string, LiveQuotePatch>>({});
+  const pendingTickDirsRef = useRef<Record<string, { dir: TickDirection; expiresAt: number }>>({});
+  const instMemoCacheRef = useRef<
+    Record<string, { patch: LiveQuotePatch | undefined; weekendKey: string; inst: MarketInstrument }>
+  >({});
   const hourAnchorRef = useRef<Record<string, number>>({});
-  const flashTimersRef = useRef<Record<string, number>>({});
+
+  const setFocusedSymbolId = useCallback((id: string) => {
+    if (id) {
+      setFocusedSymbolIdState((prev) => (prev === id ? prev : id));
+    }
+  }, []);
+
+  const hasFreshXmPatch = useCallback((id: string): boolean => {
+    const p = pendingPatchesRef.current[id] ?? patchesRef.current[id];
+    return Boolean(p && p.source === 'xm-mt5' && Date.now() - p.updatedAt < 45_000);
+  }, []);
+
+  const hasFreshRealtimeStream = useCallback((id: string): boolean => {
+    const p = pendingPatchesRef.current[id] ?? patchesRef.current[id];
+    if (!p) return false;
+    const age = Date.now() - p.updatedAt;
+    return (
+      (p.source === 'xm-mt5' && age < 45_000) ||
+      (p.source === 'binance-ws' && age < 15_000)
+    );
+  }, []);
 
   if (Object.keys(baseMapRef.current).length === 0) {
     for (const inst of MARKET_INSTRUMENTS) {
@@ -220,47 +265,206 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
     if (typeof prevBid === 'number' && Math.abs(next.bid - prevBid) > 1e-9) {
       const dir: TickDirection = next.bid > prevBid ? 'up' : 'down';
       prevBidsRef.current[id] = next.bid;
-      setTickDirections((prev) => (prev[id] === dir ? prev : { ...prev, [id]: dir }));
-      if (flashTimersRef.current[id]) {
-        window.clearTimeout(flashTimersRef.current[id]);
-      }
-      flashTimersRef.current[id] = window.setTimeout(() => {
-        setTickDirections((prev) => {
-          if (!(id in prev)) return prev;
-          const copy = { ...prev };
-          delete copy[id];
-          return copy;
-        });
-      }, 500);
-    } else {
+      pendingTickDirsRef.current[id] = {
+        dir,
+        expiresAt: Date.now() + 550,
+      };
+    } else if (typeof prevBid !== 'number') {
       prevBidsRef.current[id] = next.bid;
     }
 
     const existing = pendingPatchesRef.current[id] ?? patchesRef.current[id];
+    if (
+      existing &&
+      Math.abs(existing.bid - next.bid) <= 1e-9 &&
+      Math.abs(existing.ask - next.ask) <= 1e-9 &&
+      existing.changePercent === next.changePercent &&
+      existing.hourChangeAbs === next.hourChangeAbs
+    ) {
+      existing.updatedAt = next.updatedAt;
+      return;
+    }
     pendingPatchesRef.current[id] = {
       ...existing,
       ...next,
     };
   }, []);
 
-  // Flush throttled WS/REST updates at 4 Hz for silky-smooth rendering
+  // Flush throttled WS/REST updates + tick directions cleanly at 4 Hz (0 unthrottled WS state updates)
   useEffect(() => {
     const flushTimer = window.setInterval(() => {
+      const now = Date.now();
       const pending = pendingPatchesRef.current;
       const keys = Object.keys(pending);
-      if (keys.length === 0) return;
+      if (keys.length > 0) {
+        pendingPatchesRef.current = {};
+        setPatches((prev) => {
+          let changed = false;
+          const nextMap = { ...prev };
+          for (const k of keys) {
+            const incoming = pending[k];
+            const cur = prev[k];
+            if (
+              !cur ||
+              Math.abs(cur.bid - incoming.bid) > 1e-9 ||
+              Math.abs(cur.ask - incoming.ask) > 1e-9 ||
+              cur.changePercent !== incoming.changePercent ||
+              cur.hourChangeAbs !== incoming.hourChangeAbs ||
+              cur.source !== incoming.source
+            ) {
+              nextMap[k] = incoming;
+              changed = true;
+            }
+          }
+          if (!changed) return prev;
+          patchesRef.current = nextMap;
+          return nextMap;
+        });
+        setLastUpdatedAt(now);
+      }
 
-      pendingPatchesRef.current = {};
-      setPatches((prev) => {
-        const merged = { ...prev, ...pending };
-        patchesRef.current = merged;
-        return merged;
-      });
-      setLastUpdatedAt(Date.now());
+      const dirMap = pendingTickDirsRef.current;
+      const dirKeys = Object.keys(dirMap);
+      if (dirKeys.length > 0) {
+        const activeDirs: Record<string, TickDirection> = {};
+        for (const k of dirKeys) {
+          if (dirMap[k].expiresAt > now) {
+            activeDirs[k] = dirMap[k].dir;
+          } else {
+            delete dirMap[k];
+          }
+        }
+        setTickDirections((prev) => {
+          const prevKeys = Object.keys(prev);
+          const nextKeys = Object.keys(activeDirs);
+          if (
+            prevKeys.length === nextKeys.length &&
+            nextKeys.every((k) => prev[k] === activeDirs[k])
+          ) {
+            return prev;
+          }
+          return activeDirs;
+        });
+      } else {
+        setTickDirections((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+      }
     }, 250);
 
     return () => window.clearInterval(flushTimer);
   }, []);
+
+  // 0. Check /api/xm-status (hot-detects .env.local MetaApi XM MT5 credentials without page reload)
+  useEffect(() => {
+    let active = true;
+
+    const checkXmStatus = async () => {
+      try {
+        const res = await fetch('/api/xm-status');
+        if (!res.ok || !active) return;
+        const json = (await res.json()) as {
+          configured?: boolean;
+          connected?: boolean;
+          mode?: 'xm-mt5' | 'fallback';
+        };
+        if (!active) return;
+        const isCfg = Boolean(json.configured);
+        setXmConfigured(isCfg);
+        setFeedMode(json.connected ? 'xm-mt5' : 'hybrid-fallback');
+      } catch {
+        // Static build without backend API keeps hybrid-fallback seamlessly
+      }
+    };
+
+    checkXmStatus();
+    const statusTimer = window.setInterval(checkXmStatus, 12_000);
+    return () => {
+      active = false;
+      window.clearInterval(statusTimer);
+    };
+  }, []);
+
+  // 0b. Real-Time XM MT5 Server-Sent Events Stream (/api/xm-stream) when configured
+  useEffect(() => {
+    if (!xmConfigured) return;
+    let active = true;
+    let es: EventSource | null = null;
+
+    const ingestXmQuotesMap = (
+      quotesMap: Record<
+        string,
+        {
+          bid?: number;
+          ask?: number;
+          price?: number;
+          changePercent?: number;
+          high24h?: number;
+          low24h?: number;
+          hourChangeAbs?: number;
+          hourChangePct?: number;
+          source?: string;
+        }
+      >
+    ) => {
+      const now = Date.now();
+      let count = 0;
+      for (const [id, q] of Object.entries(quotesMap)) {
+        if (q.source !== 'xm-mt5') continue;
+        const base = baseMapRef.current[id];
+        const bid = typeof q.bid === 'number' ? q.bid : q.price;
+        if (!base || typeof bid !== 'number' || !Number.isFinite(bid) || bid <= 0) continue;
+        const ask =
+          typeof q.ask === 'number' && Number.isFinite(q.ask) && q.ask >= bid ? q.ask : bid;
+        queuePatch(id, {
+          bid,
+          ask,
+          changePercent: q.changePercent,
+          high24h: q.high24h,
+          low24h: q.low24h,
+          hourChangeAbs: q.hourChangeAbs,
+          hourChangePct: q.hourChangePct,
+          source: 'xm-mt5',
+          updatedAt: now,
+        });
+        count++;
+      }
+      if (count > 0 && active) {
+        setIsLiveConnected(true);
+        setFeedMode('xm-mt5');
+      }
+    };
+
+    try {
+      es = new EventSource(`/api/xm-stream?focus=${encodeURIComponent(focusedSymbolId)}`);
+      es.onmessage = (ev) => {
+        if (!active || !ev.data) return;
+        try {
+          const msg = JSON.parse(ev.data) as {
+            type?: string;
+            status?: { connected?: boolean };
+            quotes?: Record<string, Record<string, number | string>>;
+          };
+          if (msg.status?.connected && active) {
+            setFeedMode('xm-mt5');
+          }
+          if (msg.quotes && typeof msg.quotes === 'object') {
+            ingestXmQuotesMap(msg.quotes);
+          }
+        } catch {
+          // Ignore malformed SSE line
+        }
+      };
+      es.onerror = () => {
+        // Browser EventSource reconnects automatically
+      };
+    } catch {
+      // EventSource unsupported
+    }
+
+    return () => {
+      active = false;
+      if (es) es.close();
+    };
+  }, [focusedSymbolId, queuePatch, xmConfigured]);
 
   // 1. Binance 24hr + real 1h ticker bootstrap + live Binance WebSocket stream
   useEffect(() => {
@@ -271,21 +475,9 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
     const bootstrapBinance = async () => {
       try {
         const symsParam = encodeURIComponent(JSON.stringify(Object.keys(BINANCE_TO_ID)));
-        const [res24h, res1h] = await Promise.all([
-          fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${symsParam}`),
-          fetch(`https://api.binance.com/api/v3/ticker?symbols=${symsParam}&windowSize=1h`).catch(() => null),
-        ]);
-
-        if (res1h && res1h.ok && active) {
-          const rows1h = (await res1h.json()) as Array<{ symbol: string; openPrice: string }>;
-          for (const r of rows1h) {
-            const id = BINANCE_TO_ID[r.symbol];
-            const op = parseFloat(r.openPrice);
-            if (id && Number.isFinite(op) && op > 0) {
-              hourAnchorRef.current[id] = op;
-            }
-          }
-        }
+        const res24h = await fetch(
+          `https://api.binance.com/api/v3/ticker/24hr?symbols=${symsParam}`
+        );
 
         if (!res24h.ok || !active) return;
         const rows = (await res24h.json()) as Array<{
@@ -301,7 +493,7 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
         const now = Date.now();
         for (const r of rows) {
           const id = BINANCE_TO_ID[r.symbol];
-          if (!id) continue;
+          if (!id || hasFreshXmPatch(id)) continue;
           const base = baseMapRef.current[id];
           if (!base) continue;
           const bid = parseFloat(r.bidPrice) || parseFloat(r.lastPrice);
@@ -311,9 +503,10 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
           const changePercent = parseFloat(r.priceChangePercent);
           const high24h = parseFloat(r.highPrice);
           const low24h = parseFloat(r.lowPrice);
-          const hourOpen = hourAnchorRef.current[id] ?? parseFloat(r.openPrice) ?? bid;
-          const hourChangeAbs = bid - hourOpen;
-          const hourChangePct = hourOpen > 0 ? (hourChangeAbs / hourOpen) * 100 : 0;
+          const dayOpen = parseFloat(r.openPrice) || bid;
+          hourAnchorRef.current[id] = dayOpen;
+          const hourChangeAbs = bid - dayOpen;
+          const hourChangePct = dayOpen > 0 ? (hourChangeAbs / dayOpen) * 100 : 0;
 
           if (Number.isFinite(bid) && bid > 0) {
             queuePatch(id, {
@@ -330,6 +523,40 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
           }
         }
         setIsLiveConnected(true);
+        // Refine BTC/ETH 1-Day session delta anchor using today's 1d candle open (matching XM's "• 1 Day" session readout)
+        for (const [sym, id] of [
+          ['BTCUSDT', 'btcusd'],
+          ['ETHUSDT', 'ethusd'],
+        ] as const) {
+          fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=1d&limit=1`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((klines: [number, string][] | null) => {
+              if (!active || !Array.isArray(klines) || !klines[0]) return;
+              const sessionOpen = parseFloat(klines[0][1]);
+              if (!Number.isFinite(sessionOpen) || sessionOpen <= 0) return;
+              hourAnchorRef.current[id] = sessionOpen;
+              const curBid = prevBidsRef.current[id];
+              if (typeof curBid === 'number' && curBid > 0) {
+                const abs = curBid - sessionOpen;
+                const pct = (abs / sessionOpen) * 100;
+                const base = baseMapRef.current[id];
+                const minSpread = id === 'btcusd' ? 15 : 2.1;
+                if (base) {
+                  queuePatch(id, {
+                    bid: curBid,
+                    ask: Number((curBid + minSpread).toFixed(base.decimals)),
+                    hourChangeAbs: abs,
+                    hourChangePct: pct,
+                    source: 'binance-rest',
+                    updatedAt: Date.now(),
+                  });
+                }
+              }
+            })
+            .catch(() => {
+              // Keep 24hr fallback anchor
+            });
+        }
       } catch {
         // Ignore gracefully
       }
@@ -360,7 +587,7 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
             const d = msg.data;
             if (!d?.s) return;
             const id = BINANCE_TO_ID[d.s];
-            if (!id) return;
+            if (!id || hasFreshXmPatch(id)) return;
             const base = baseMapRef.current[id];
             if (!base) return;
 
@@ -387,12 +614,22 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
               const low = parseFloat(d.l ?? '0');
               if (!Number.isFinite(close) || close <= 0) return;
               const changePercent = open > 0 ? ((close - open) / open) * 100 : 0;
+              const curLive = pendingPatchesRef.current[id] ?? patchesRef.current[id];
+              // Preserve @bookTicker authoritative bid/ask so last-trade close doesn't ping-pong against best bid
+              const authoritativeBid =
+                curLive && curLive.source === 'binance-ws' && curLive.bid > 0
+                  ? curLive.bid
+                  : close;
+              const authoritativeAsk =
+                curLive && curLive.source === 'binance-ws' && curLive.ask >= authoritativeBid
+                  ? curLive.ask
+                  : Number((authoritativeBid + minSpread).toFixed(base.decimals));
               const hourOpen = hourAnchorRef.current[id] ?? open;
-              const hourChangeAbs = close - hourOpen;
+              const hourChangeAbs = authoritativeBid - hourOpen;
               const hourChangePct = hourOpen > 0 ? (hourChangeAbs / hourOpen) * 100 : 0;
               queuePatch(id, {
-                bid: close,
-                ask: close + minSpread,
+                bid: authoritativeBid,
+                ask: authoritativeAsk,
                 changePercent,
                 high24h: Number.isFinite(high) && high > 0 ? high : undefined,
                 low24h: Number.isFinite(low) && low > 0 ? low : undefined,
@@ -431,20 +668,25 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
         }
       }
     };
-  }, [queuePatch]);
+  }, [hasFreshXmPatch, queuePatch]);
 
-  // 2. Live Gold, Silver, Forex, Indices, Energies, ETFs & Stocks from Vite /api/live-quotes
+  // 2. Live XM MT5 + Yahoo Fallback Quotes from Vite /api/live-quotes
   useEffect(() => {
     let active = true;
 
-    const pollYahoo = async () => {
+    const pollQuotes = async () => {
       try {
-        const res = await fetch('/api/live-quotes');
+        const res = await fetch(
+          `/api/live-quotes?focus=${encodeURIComponent(focusedSymbolId)}`
+        );
         if (!res.ok || !active) return;
         const payload = (await res.json()) as {
+          mode?: 'xm-mt5' | 'fallback';
           quotes?: Record<
             string,
             {
+              bid?: number;
+              ask?: number;
               price: number;
               prevClose: number;
               changePercent: number;
@@ -452,20 +694,46 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
               low24h: number;
               hourChangeAbs: number;
               hourChangePct: number;
+              source?: 'xm-mt5' | 'yahoo';
             }
           >;
         };
+        if (payload.mode === 'xm-mt5' && active) {
+          setFeedMode('xm-mt5');
+        }
         const quotes = payload.quotes ?? {};
         const now = Date.now();
         for (const [id, q] of Object.entries(quotes)) {
           const base = baseMapRef.current[id];
-          if (!base || !Number.isFinite(q.price) || q.price <= 0) continue;
+          const bid = typeof q.bid === 'number' && q.bid > 0 ? q.bid : q.price;
+          if (!base || !Number.isFinite(bid) || bid <= 0) continue;
+
+          if (q.source === 'xm-mt5') {
+            const ask =
+              typeof q.ask === 'number' && Number.isFinite(q.ask) && q.ask >= bid
+                ? q.ask
+                : bid;
+            queuePatch(id, {
+              bid,
+              ask,
+              changePercent: q.changePercent,
+              high24h: q.high24h,
+              low24h: q.low24h,
+              hourChangeAbs: q.hourChangeAbs,
+              hourChangePct: q.hourChangePct,
+              source: 'xm-mt5',
+              updatedAt: now,
+            });
+            continue;
+          }
+
+          if (hasFreshXmPatch(id)) continue;
           const prev = patchesRef.current[id];
           const prevSpread = prev ? prev.ask - prev.bid : 0;
           const spread = prevSpread > 0 ? prevSpread : getInstrumentSpread(base);
           queuePatch(id, {
-            bid: q.price,
-            ask: Number((q.price + spread).toFixed(base.decimals)),
+            bid,
+            ask: Number((bid + spread).toFixed(base.decimals)),
             changePercent: q.changePercent,
             high24h: q.high24h,
             low24h: q.low24h,
@@ -483,18 +751,23 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
       }
     };
 
-    pollYahoo();
-    const timer = window.setInterval(pollYahoo, 7000);
+    pollQuotes();
+    const timer = window.setInterval(pollQuotes, 7000);
     return () => {
       active = false;
       window.clearInterval(timer);
     };
-  }, [queuePatch]);
+  }, [focusedSymbolId, hasFreshXmPatch, queuePatch]);
 
-  // 3. Live ECN variable spread & micro-tick liquidity stream (Bid & Ask tick independently so spreads breathe live like my.xm.com!)
+  // 3. Live ECN variable spread & micro-tick liquidity stream (Bid & Ask tick independently; 23/5 instruments pause on weekends)
   useEffect(() => {
     const timer = window.setInterval(() => {
+      const day = new Date().getDay();
+      const isWeekend = day === 0 || day === 6;
       const activeIds = [
+        'btcusd',
+        'ethusd',
+        'solusd',
         'gold-i',
         'eurusd',
         'usdjpy',
@@ -509,20 +782,24 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
         'silver-i',
         'brentcash',
       ];
-      // Always include GOLD & EURUSD frequently + 3 random instruments so active tickets visibly breathe every ~1s
-      const batch = [
-        'gold-i',
-        'eurusd',
-        'usdjpy',
-        activeIds[Math.floor(Math.random() * activeIds.length)],
-        activeIds[Math.floor(Math.random() * activeIds.length)],
-      ];
+      const batch = isWeekend
+        ? ['btcusd', 'ethusd', 'solusd']
+        : [
+            'gold-i',
+            'eurusd',
+            'usdjpy',
+            activeIds[Math.floor(Math.random() * activeIds.length)],
+            activeIds[Math.floor(Math.random() * activeIds.length)],
+          ];
       const seen = new Set<string>();
       for (const id of batch) {
         if (seen.has(id)) continue;
         seen.add(id);
+        // Never inject synthetic micro-ticks into genuine XM MT5 or live Binance WebSocket streaming symbols
+        if (hasFreshRealtimeStream(id)) continue;
         const base = baseMapRef.current[id];
         if (!base) continue;
+        if (isWeekend && base.marketHours !== '24/7') continue;
         const current = patchesRef.current[id] ?? {
           bid: base.bid,
           ask: base.ask,
@@ -565,22 +842,47 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
     }, 950);
 
     return () => window.clearInterval(timer);
-  }, [queuePatch]);
-
-  useEffect(() => {
-    return () => {
-      Object.values(flashTimersRef.current).forEach((t) => window.clearTimeout(t));
-    };
-  }, []);
+  }, [hasFreshRealtimeStream, queuePatch]);
 
   const instruments = useMemo<MarketInstrument[]>(() => {
+    const now = new Date();
+    const day = now.getDay();
+    const isWeekend = day === 0 || day === 6;
+    const daysUntilMonday = day === 0 ? 1 : day === 6 ? 2 : 0;
+    const nextOpenDate = new Date(now);
+    nextOpenDate.setDate(now.getDate() + daysUntilMonday);
+    nextOpenDate.setHours(4, 32, 0, 0);
+    if (nextOpenDate.getTime() <= now.getTime()) {
+      nextOpenDate.setDate(nextOpenDate.getDate() + 1);
+    }
+    const nextOpenLabel = `${nextOpenDate.toLocaleString('en-US', {
+      month: 'short',
+    })} ${nextOpenDate.getDate()}, 04:32`;
+    const diffMin = Math.max(1, Math.round((nextOpenDate.getTime() - now.getTime()) / 60000));
+    const opensInHrs = Math.floor(diffMin / 60);
+    const opensInMins = diffMin % 60;
+    const dynamicOpensIn = `${opensInHrs}h ${opensInMins}m`;
+    const weekendKey = isWeekend ? `${nextOpenLabel}:${dynamicOpensIn}` : 'open';
+
     return MARKET_INSTRUMENTS.map((base) => {
       const patch = patches[base.id];
+      const cached = instMemoCacheRef.current[base.id];
+      if (cached && cached.patch === patch && cached.weekendKey === weekendKey) {
+        return cached.inst;
+      }
+
+      const isClosedForWeekend = isWeekend && base.marketHours !== '24/7';
+      const closedUntil = isClosedForWeekend ? nextOpenLabel : base.closedUntil;
+      const opensIn = isClosedForWeekend ? dynamicOpensIn : base.opensIn;
       if (!patch) {
-        return {
+        const built: MarketInstrument = {
           ...base,
-          marketClosed: false,
+          marketClosed: isClosedForWeekend,
+          closedUntil,
+          opensIn,
         };
+        instMemoCacheRef.current[base.id] = { patch, weekendKey, inst: built };
+        return built;
       }
 
       const bid = Number(patch.bid.toFixed(base.decimals));
@@ -608,7 +910,7 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
 
       const spreadInt = formatSpreadBadge(bid, ask, base.decimals, base.id, base.category);
 
-      return {
+      const built: MarketInstrument = {
         ...base,
         bid,
         ask,
@@ -618,10 +920,15 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
         high24h,
         low24h,
         hourChangeAbs: formatSignedDelta(hourAbsVal, base.decimals),
-        hourChangePct: `${Math.abs(hourPctVal).toFixed(2)}%`,
+        hourChangePct: `${hourPctVal < 0 ? '-' : ''}${Math.abs(hourPctVal).toFixed(2)}%`,
         hourPositive: hourAbsVal >= 0,
-        marketClosed: false,
+        marketClosed: isClosedForWeekend,
+        closedUntil,
+        opensIn,
+        liveSource: patch.source,
       };
+      instMemoCacheRef.current[base.id] = { patch, weekendKey, inst: built };
+      return built;
     });
   }, [patches]);
 
@@ -679,11 +986,23 @@ export const LiveMarketFeedProvider: React.FC<{ children: React.ReactNode }> = (
       getInstrument,
       tickDirections,
       isLiveConnected,
+      feedMode,
+      setFocusedSymbolId,
       isInstrumentSynced,
       syncCandleClose,
       lastUpdatedAt,
     }),
-    [instruments, getInstrument, tickDirections, isLiveConnected, isInstrumentSynced, syncCandleClose, lastUpdatedAt]
+    [
+      instruments,
+      getInstrument,
+      tickDirections,
+      isLiveConnected,
+      feedMode,
+      setFocusedSymbolId,
+      isInstrumentSynced,
+      syncCandleClose,
+      lastUpdatedAt,
+    ]
   );
 
   return (

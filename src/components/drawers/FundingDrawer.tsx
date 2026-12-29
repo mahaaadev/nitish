@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppState } from '../../context/AppStateContext';
 import { useLiveMarketFeed } from '../../context/LiveMarketFeedContext';
+import { TxnPaymentLinkPage } from './TxnPaymentLinkPage';
 
 /* ==========================================================================
    Exact Payment Method & Cryptocurrency Definitions (from live my.xm.com)
@@ -18,7 +19,9 @@ interface DepositMethodDef {
   txnLimitUsd: number;
   monthlyLimitUsd: number;
   hasLimitsModal?: boolean;
+  hasPreNotice?: boolean;
   providerName: string;
+  cdnIconUrl?: string;
   logo: React.ReactNode;
 }
 
@@ -32,7 +35,9 @@ interface CryptoOptionDef {
   icon: React.ReactNode;
 }
 
-const INR_PER_USD = 84.5;
+// Measured live my.xm.com UPI / INR reference rate (10,000 INR -> 103.04 USD; 100 USD -> 9,705 INR)
+const INR_PER_USD = 97.05;
+const XM_PAYMENT_ICON_VER = '2fe2187e066a9d90a19ffb681ac36d1aaa4bf004';
 
 const INDIAN_BANKS = [
   'HDFC Bank',
@@ -47,6 +52,57 @@ const INDIAN_BANKS = [
   'IDFC FIRST Bank',
 ];
 
+const CryptoOfficialBadgeFallback: React.FC = () => (
+  <svg viewBox="0 0 68 47" className="w-full h-full block" fill="none">
+    <rect
+      x="0.75"
+      y="0.75"
+      width="66.5"
+      height="45.5"
+      rx="9.25"
+      fill="#ffffff"
+      stroke="#cbd5e1"
+      strokeWidth="1.5"
+    />
+    <circle cx="34" cy="23.5" r="14.5" fill="#000000" />
+    <path
+      d="M38.8 19.6C37.9 17.8 36.1 16.7 34 16.7C30.6 16.7 28 19.6 28 23.5C28 27.4 30.6 30.3 34 30.3C36.1 30.3 37.9 29.2 38.8 27.4"
+      stroke="#ffffff"
+      strokeWidth="2.8"
+      strokeLinecap="round"
+    />
+    <path
+      d="M32.4 13.8V16.9M35.6 13.8V16.9M32.4 30.1V33.2M35.6 30.1V33.2"
+      stroke="#ffffff"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+const CryptoOptionCdnBadge: React.FC<{
+  cdnUrl: string;
+  fallback: React.ReactNode;
+}> = ({ cdnUrl, fallback }) => {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="w-[20px] h-[20px] inline-flex items-center justify-center shrink-0">
+      {!failed ? (
+        <img
+          src={cdnUrl}
+          alt=""
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className="w-full h-full object-contain block pointer-events-none select-none"
+        />
+      ) : (
+        fallback
+      )}
+    </span>
+  );
+};
+
 const CRYPTO_OPTIONS: CryptoOptionDef[] = [
   {
     id: 'bnb',
@@ -55,13 +111,14 @@ const CRYPTO_OPTIONS: CryptoOptionDef[] = [
     fallbackUsdPrice: 625,
     networks: [{ id: 'BEP20', label: 'BNB Smart Chain (BEP20)', prefix: '0x71B4...BNB9' }],
     icon: (
-      <svg viewBox="0 0 28 28" className="w-[24px] h-[24px] shrink-0" fill="none">
-        <circle cx="14" cy="14" r="14" fill="#F3BA2F" />
-        <path
-          d="M14 7L17.4 10.4L15.9 11.9L14 10L12.1 11.9L10.6 10.4L14 7ZM8.6 12.4L10.1 13.9L8.6 15.4L7.1 13.9L8.6 12.4ZM14 17.8L15.9 15.9L17.4 17.4L14 20.8L10.6 17.4L12.1 15.9L14 17.8ZM19.4 12.4L20.9 13.9L19.4 15.4L17.9 13.9L19.4 12.4ZM14 12.2L15.7 13.9L14 15.6L12.3 13.9L14 12.2Z"
-          fill="#ffffff"
-        />
-      </svg>
+      <CryptoOptionCdnBadge
+        cdnUrl={`https://cloud.xm-cdn.com/funding/payment-icons/pwa-binance-token.svg?v=${XM_PAYMENT_ICON_VER}`}
+        fallback={
+          <span className="w-[20px] h-[14px] rounded-[3px] bg-white flex items-center justify-center">
+            <span className="w-[9px] h-[9px] rounded-full bg-[#F3BA2F]" />
+          </span>
+        }
+      />
     ),
   },
   {
@@ -72,20 +129,14 @@ const CRYPTO_OPTIONS: CryptoOptionDef[] = [
     feedSymbolId: 'btcusd',
     networks: [{ id: 'BTC', label: 'Bitcoin Mainnet (BTC)', prefix: 'bc1qxm8...btc4' }],
     icon: (
-      <svg viewBox="0 0 28 28" className="w-[24px] h-[24px] shrink-0" fill="none">
-        <circle cx="14" cy="14" r="14" fill="#F7931A" />
-        <text
-          x="14"
-          y="19"
-          textAnchor="middle"
-          fill="#ffffff"
-          fontSize="15"
-          fontWeight="800"
-          fontFamily="Poppins, sans-serif"
-        >
-          ₿
-        </text>
-      </svg>
+      <CryptoOptionCdnBadge
+        cdnUrl={`https://cloud.xm-cdn.com/funding/payment-icons/pwa-cryptocurrencies.svg?v=${XM_PAYMENT_ICON_VER}`}
+        fallback={
+          <span className="w-[20px] h-[14px] rounded-[3px] bg-white flex items-center justify-center text-[8px] font-bold text-[#F7931A]">
+            ₿
+          </span>
+        }
+      />
     ),
   },
   {
@@ -96,11 +147,14 @@ const CRYPTO_OPTIONS: CryptoOptionDef[] = [
     feedSymbolId: 'ethusd',
     networks: [{ id: 'ERC20', label: 'Ethereum (ERC20)', prefix: '0x94E2...ETH8' }],
     icon: (
-      <svg viewBox="0 0 28 28" className="w-[24px] h-[24px] shrink-0" fill="none">
-        <circle cx="14" cy="14" r="14" fill="#627EEA" />
-        <polygon points="14,5.5 19.2,14.2 14,17.2 8.8,14.2" fill="#ffffff" fillOpacity="0.92" />
-        <polygon points="14,18.6 19.2,15.5 14,22.5 8.8,15.5" fill="#ffffff" fillOpacity="0.72" />
-      </svg>
+      <CryptoOptionCdnBadge
+        cdnUrl={`https://cloud.xm-cdn.com/funding/payment-icons/pwa-etherium.svg?v=${XM_PAYMENT_ICON_VER}`}
+        fallback={
+          <span className="w-[20px] h-[14px] rounded-[3px] bg-white flex items-center justify-center text-[8px] font-bold text-[#475569]">
+            ◆
+          </span>
+        }
+      />
     ),
   },
   {
@@ -114,13 +168,14 @@ const CRYPTO_OPTIONS: CryptoOptionDef[] = [
       { id: 'BEP20', label: 'BNB Smart Chain (BEP20)', prefix: '0x82A1...BEP2' },
     ],
     icon: (
-      <svg viewBox="0 0 28 28" className="w-[24px] h-[24px] shrink-0" fill="none">
-        <circle cx="14" cy="14" r="14" fill="#26A17B" />
-        <path
-          d="M9 9H19V11.2H15.2V13C17.8 13.15 19.7 13.75 19.7 14.45C19.7 15.15 17.8 15.75 15.2 15.9V20H12.8V15.9C10.2 15.75 8.3 15.15 8.3 14.45C8.3 13.75 10.2 13.15 12.8 13V11.2H9V9ZM14 15.15C16.2 15.15 17.9 14.8 17.9 14.4C17.9 14 16.2 13.65 14 13.65C11.8 13.65 10.1 14 10.1 14.4C10.1 14.8 11.8 15.15 14 15.15Z"
-          fill="#ffffff"
-        />
-      </svg>
+      <CryptoOptionCdnBadge
+        cdnUrl={`https://cloud.xm-cdn.com/funding/payment-icons/pwa-usdt.svg?v=${XM_PAYMENT_ICON_VER}`}
+        fallback={
+          <span className="w-[20px] h-[14px] rounded-[3px] bg-white flex items-center justify-center text-[8px] font-bold text-[#26A17B]">
+            ₮
+          </span>
+        }
+      />
     ),
   },
   {
@@ -133,21 +188,14 @@ const CRYPTO_OPTIONS: CryptoOptionDef[] = [
       { id: 'SOL', label: 'Solana (SPL)', prefix: '7xKm...SOL9' },
     ],
     icon: (
-      <svg viewBox="0 0 28 28" className="w-[24px] h-[24px] shrink-0" fill="none">
-        <circle cx="14" cy="14" r="14" fill="#2775CA" />
-        <circle cx="14" cy="14" r="9" stroke="#ffffff" strokeWidth="1.5" strokeDasharray="19 6" />
-        <text
-          x="14"
-          y="18.5"
-          textAnchor="middle"
-          fill="#ffffff"
-          fontSize="13"
-          fontWeight="700"
-          fontFamily="Poppins, sans-serif"
-        >
-          $
-        </text>
-      </svg>
+      <CryptoOptionCdnBadge
+        cdnUrl={`https://cloud.xm-cdn.com/funding/payment-icons/pwa-usdc.svg?v=${XM_PAYMENT_ICON_VER}`}
+        fallback={
+          <span className="w-[20px] h-[14px] rounded-[3px] bg-white flex items-center justify-center text-[8px] font-bold text-[#2775CA]">
+            $
+          </span>
+        }
+      />
     ),
   },
   {
@@ -155,17 +203,18 @@ const CRYPTO_OPTIONS: CryptoOptionDef[] = [
     name: 'XRP',
     ticker: 'XRP',
     fallbackUsdPrice: 2.2,
-    networks: [{ id: 'XRP', label: 'XRP Ledger (Tag Required)', prefix: 'rXmDemo...XRP7', tagRequired: true }],
+    networks: [
+      { id: 'XRP', label: 'XRP Ledger (Tag Required)', prefix: 'rXmDemo...XRP7', tagRequired: true },
+    ],
     icon: (
-      <svg viewBox="0 0 28 28" className="w-[24px] h-[24px] shrink-0" fill="none">
-        <circle cx="14" cy="14" r="14" fill="#111827" stroke="#334155" strokeWidth="1" />
-        <path
-          d="M8.5 9L12.6 13.1C13.4 13.9 14.6 13.9 15.4 13.1L19.5 9M8.5 19L12.6 14.9C13.4 14.1 14.6 14.1 15.4 14.9L19.5 19"
-          stroke="#ffffff"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
+      <CryptoOptionCdnBadge
+        cdnUrl={`https://cloud.xm-cdn.com/funding/payment-icons/pwa-xrp.svg?v=${XM_PAYMENT_ICON_VER}`}
+        fallback={
+          <span className="w-[20px] h-[14px] rounded-[3px] bg-white flex items-center justify-center text-[8px] font-bold text-[#0f172a]">
+            ✕
+          </span>
+        }
+      />
     ),
   },
   {
@@ -178,16 +227,83 @@ const CRYPTO_OPTIONS: CryptoOptionDef[] = [
       { id: 'TRX', label: 'Tron (TRX)', prefix: 'TXmAlt...TRX5' },
     ],
     icon: (
-      <div className="w-[24px] h-[24px] rounded-full border border-[#64758b] bg-[#182135] flex items-center justify-center text-[#cbd5e1] shrink-0">
-        <svg viewBox="0 0 20 20" className="w-[13px] h-[13px]" fill="none">
-          <rect x="3.5" y="5" width="13" height="10" rx="2" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M12.5 10H16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          <circle cx="13" cy="10" r="1" fill="currentColor" />
-        </svg>
-      </div>
+      <CryptoOptionCdnBadge
+        cdnUrl={`https://cloud.xm-cdn.com/funding/payment-icons/pwa-cryptocurrencies-other.svg?v=${XM_PAYMENT_ICON_VER}`}
+        fallback={
+          <span className="w-[20px] h-[14px] block">
+            <CryptoOfficialBadgeFallback />
+          </span>
+        }
+      />
     ),
   },
 ];
+
+const UpiOfficialBadgeFallback: React.FC = () => (
+  <svg viewBox="0 0 68 47" className="w-full h-full block" fill="none">
+    <rect x="0.75" y="0.75" width="66.5" height="45.5" rx="9.25" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.5" />
+    <g transform="translate(8, 12)">
+      <path
+        d="M5.2 2.5L2.4 13.8C2.05 15.2 2.8 16.2 4.35 16.2H13.4C14.95 16.2 16.05 15.2 16.4 13.8L19.2 2.5H16.2L13.65 12.8C13.5 13.35 13.05 13.7 12.45 13.7H6.2C5.6 13.7 5.3 13.35 5.45 12.8L8.0 2.5H5.2Z"
+        fill="#575c66"
+      />
+      <path
+        d="M20.8 2.5L17.4 16.2H20.35L21.65 11.0H29.3C31.05 11.0 32.3 10.0 32.75 8.2L33.55 5.0C34.0 3.3 33.1 2.5 31.35 2.5H20.8ZM23.15 4.9H29.85C30.45 4.9 30.7 5.2 30.55 5.8L30.05 7.7C29.9 8.3 29.45 8.6 28.85 8.6H22.25L23.15 4.9Z"
+        fill="#575c66"
+      />
+      <path d="M35.8 2.5L32.4 16.2H35.4L38.8 2.5H35.8Z" fill="#575c66" />
+      <polygon points="44.2,2.2 49.4,9.35 41.3,16.5" fill="#15803d" />
+      <polygon points="41.2,2.2 46.4,9.35 38.3,16.5" fill="#f97316" />
+    </g>
+    <text
+      x="34"
+      y="35.5"
+      textAnchor="middle"
+      fill="#475569"
+      fontSize="3.7"
+      fontWeight="700"
+      fontStyle="italic"
+      letterSpacing="0.18"
+      fontFamily="Poppins, sans-serif"
+    >
+      UNIFIED PAYMENTS INTERFACE
+    </text>
+  </svg>
+);
+
+const PaymentProductLogo: React.FC<{
+  method: DepositMethodDef;
+  size?: 'tile' | 'compact';
+}> = ({ method, size = 'tile' }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  const boxCls =
+    size === 'compact'
+      ? 'w-[32px] h-[22px] inline-flex items-center justify-center shrink-0'
+      : 'w-[68px] h-[47px] inline-flex items-center justify-center shrink-0';
+
+  if (method.cdnIconUrl && !imgFailed) {
+    return (
+      <span className={boxCls}>
+        <img
+          src={method.cdnIconUrl}
+          alt=""
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-contain block pointer-events-none select-none"
+        />
+      </span>
+    );
+  }
+
+  return (
+    <span className={boxCls}>
+      <span className={size === 'compact' ? 'w-full h-full flex items-center justify-center scale-[0.48]' : 'w-full h-full flex items-center justify-center'}>
+        {method.logo}
+      </span>
+    </span>
+  );
+};
 
 const DEPOSIT_METHODS: DepositMethodDef[] = [
   {
@@ -201,19 +317,8 @@ const DEPOSIT_METHODS: DepositMethodDef[] = [
     monthlyLimitUsd: 10000,
     hasLimitsModal: true,
     providerName: 'XM Crypto Gateway',
-    logo: (
-      <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center shadow-sm text-[#0f172a]">
-        <svg viewBox="0 0 24 24" className="w-[21px] h-[21px]" fill="none">
-          <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.9" />
-          <path
-            d="M12 7.2V16.8M9.5 10.3C9.5 9.2 10.6 8.6 12 8.6C13.4 8.6 14.5 9.2 14.5 10.3C14.5 11.4 13.4 12 12 12C10.6 12 9.5 12.6 9.5 13.7C9.5 14.8 10.6 15.4 12 15.4C13.4 15.4 14.5 14.8 14.5 13.7"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          />
-        </svg>
-      </div>
-    ),
+    cdnIconUrl: `https://cloud.xm-cdn.com/funding/payment-icons/pwa-cryptocurrencies-other.svg?v=${XM_PAYMENT_ICON_VER}`,
+    logo: <CryptoOfficialBadgeFallback />,
   },
   {
     id: 'binance-pay',
@@ -226,15 +331,16 @@ const DEPOSIT_METHODS: DepositMethodDef[] = [
     monthlyLimitUsd: 10000,
     hasLimitsModal: true,
     providerName: 'Binance Pay',
+    cdnIconUrl: `https://cloud.xm-cdn.com/funding/payment-icons/pwa-binancepay.svg?v=${XM_PAYMENT_ICON_VER}`,
     logo: (
-      <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center gap-[4px] shadow-sm px-[4px]">
-        <svg viewBox="0 0 20 20" className="w-[15px] h-[15px] shrink-0" fill="none">
+      <div className="w-[68px] h-[47px] rounded-[9px] bg-white flex items-center justify-center gap-[4px] shadow-sm px-[4px]">
+        <svg viewBox="0 0 20 20" className="w-[14px] h-[14px] shrink-0" fill="none">
           <path
             d="M10 3L13 6L11.7 7.3L10 5.6L8.3 7.3L7 6L10 3ZM5.3 7.7L6.6 9L5.3 10.3L4 9L5.3 7.7ZM10 12.4L11.7 10.7L13 12L10 15L7 12L8.3 10.7L10 12.4ZM14.7 7.7L16 9L14.7 10.3L13.4 9L14.7 7.7ZM10 7.6L11.4 9L10 10.4L8.6 9L10 7.6Z"
             fill="#F3BA2F"
           />
         </svg>
-        <span className="text-[9px] font-extrabold text-[#111827] tracking-tight">PAY</span>
+        <span className="text-[8px] font-extrabold text-[#111827] tracking-tight">BINANCE PAY</span>
       </div>
     ),
   },
@@ -249,12 +355,12 @@ const DEPOSIT_METHODS: DepositMethodDef[] = [
     monthlyLimitUsd: 10000,
     hasLimitsModal: true,
     providerName: 'Tether (USDT) Gateway',
+    cdnIconUrl: `https://cloud.xm-cdn.com/funding/payment-icons/pwa-usdt.svg?v=${XM_PAYMENT_ICON_VER}`,
     logo: (
-      <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center gap-[4px] shadow-sm">
-        <span className="w-[20px] h-[20px] rounded-full bg-[#26A17B] text-white text-[12px] font-bold flex items-center justify-center">
+      <div className="w-[68px] h-[47px] rounded-[9px] bg-white flex items-center justify-center shadow-sm">
+        <span className="w-[26px] h-[26px] rounded-full bg-[#26A17B] text-white text-[15px] font-bold flex items-center justify-center">
           ₮
         </span>
-        <span className="text-[9.5px] font-extrabold text-[#0f172a]">USDT</span>
       </div>
     ),
   },
@@ -263,36 +369,43 @@ const DEPOSIT_METHODS: DepositMethodDef[] = [
     label: 'UPI',
     kind: 'upi',
     currency: 'INR',
-    minAmount: 3000,
+    minAmount: 8000,
     maxAmount: 100000,
-    txnLimitUsd: 1200,
+    txnLimitUsd: 1030,
     monthlyLimitUsd: 10000,
-    providerName: 'UPI Instant Checkout',
-    logo: (
-      <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center shadow-sm">
-        <span className="text-[12px] font-black italic tracking-tight text-[#1f2937]">
-          UPI<span className="text-[#f97316]">▸</span>
-          <span className="text-[#16a34a] -ml-[2px]">▸</span>
-        </span>
-      </div>
-    ),
+    hasPreNotice: true,
+    providerName: 'UPI Instant Payment Gateway',
+    cdnIconUrl: `https://cloud.xm-cdn.com/funding/payment-icons/pwa-upi.svg?v=${XM_PAYMENT_ICON_VER}`,
+    logo: <UpiOfficialBadgeFallback />,
+  },
+  {
+    id: 'upi-alt',
+    label: 'UPI',
+    kind: 'upi',
+    currency: 'INR',
+    minAmount: 8000,
+    maxAmount: 100000,
+    txnLimitUsd: 1030,
+    monthlyLimitUsd: 10000,
+    hasPreNotice: true,
+    providerName: 'UPI Express Payment Gateway',
+    cdnIconUrl: `https://cloud.xm-cdn.com/funding/payment-icons/pwa-upi.svg?v=${XM_PAYMENT_ICON_VER}`,
+    logo: <UpiOfficialBadgeFallback />,
   },
   {
     id: 'local-bank',
     label: 'Local Bank Transfer',
     kind: 'bank-inr',
     currency: 'INR',
-    minAmount: 3000,
+    minAmount: 8000,
     maxAmount: 200000,
-    txnLimitUsd: 2400,
+    txnLimitUsd: 2060,
     monthlyLimitUsd: 10000,
     providerName: 'Local Bank Transfer (IMPS/NEFT)',
+    cdnIconUrl: `https://cloud.xm-cdn.com/funding/payment-icons/pwa-local-bank-transfer-in.svg?v=${XM_PAYMENT_ICON_VER}`,
     logo: (
-      <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center shadow-sm text-[#0f172a]">
-        <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-          <path d="M4 9.5L12 5L20 9.5H4Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M7 12V17M12 12V17M17 12V17M4 19H20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
+      <div className="w-[68px] h-[47px] rounded-[9px] bg-white flex items-center justify-center shadow-sm text-[#0f172a]">
+        <span className="text-[11px] font-black italic text-[#1e293b]">IMPS▸</span>
       </div>
     ),
   },
@@ -301,20 +414,18 @@ const DEPOSIT_METHODS: DepositMethodDef[] = [
     label: 'Online Bank Transfer',
     kind: 'bank-inr',
     currency: 'INR',
-    minAmount: 3000,
+    minAmount: 8000,
     maxAmount: 200000,
-    txnLimitUsd: 2400,
+    txnLimitUsd: 2060,
     monthlyLimitUsd: 10000,
     providerName: 'NetBanking Payment Gateway',
+    cdnIconUrl: `https://cloud.xm-cdn.com/funding/payment-icons/pwa-online-bank-transfer.svg?v=${XM_PAYMENT_ICON_VER}`,
     logo: (
-      <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center shadow-sm text-[#0f172a] relative">
-        <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
+      <div className="w-[68px] h-[47px] rounded-full bg-white flex items-center justify-center shadow-sm text-[#0f172a]">
+        <svg viewBox="0 0 24 24" className="w-[22px] h-[22px]" fill="none">
           <path d="M4 9.5L12 5L20 9.5H4Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
           <path d="M7 12V17M12 12V17M17 12V17M4 19H20" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
         </svg>
-        <span className="absolute bottom-[3px] right-[9px] w-[12px] h-[12px] rounded-full bg-[#17b26a] text-white text-[8px] font-bold flex items-center justify-center">
-          ✓
-        </span>
       </div>
     ),
   },
@@ -328,62 +439,12 @@ const DEPOSIT_METHODS: DepositMethodDef[] = [
     txnLimitUsd: 10000,
     monthlyLimitUsd: 10000,
     providerName: 'Volet.com Checkout',
+    cdnIconUrl: `https://cloud.xm-cdn.com/funding/payment-icons/pwa-volet.svg?v=${XM_PAYMENT_ICON_VER}`,
     logo: (
-      <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center shadow-sm">
-        <span className="text-[12.5px] font-black text-[#0f172a] tracking-tight">
+      <div className="w-[68px] h-[47px] rounded-[9px] bg-white flex items-center justify-center shadow-sm">
+        <span className="text-[14px] font-black text-[#0f172a] tracking-tight">
           volet<span className="text-[#17b26a]">.</span>
         </span>
-      </div>
-    ),
-  },
-  {
-    id: 'skrill',
-    label: 'Skrill',
-    kind: 'ewallet',
-    currency: 'USD',
-    minAmount: 5,
-    maxAmount: 10000,
-    txnLimitUsd: 10000,
-    monthlyLimitUsd: 10000,
-    providerName: 'Skrill Digital Wallet',
-    logo: (
-      <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center shadow-sm">
-        <span className="text-[13px] font-extrabold text-[#811e68] tracking-tight">Skrill</span>
-      </div>
-    ),
-  },
-  {
-    id: 'neteller',
-    label: 'Neteller',
-    kind: 'ewallet',
-    currency: 'USD',
-    minAmount: 5,
-    maxAmount: 10000,
-    txnLimitUsd: 10000,
-    monthlyLimitUsd: 10000,
-    providerName: 'Neteller Checkout',
-    logo: (
-      <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center shadow-sm">
-        <span className="text-[9.5px] font-black text-[#69a82f] tracking-tight">NETELLER</span>
-      </div>
-    ),
-  },
-  {
-    id: 'wire',
-    label: 'International Wire Transfer',
-    kind: 'wire',
-    currency: 'USD',
-    minAmount: 200,
-    maxAmount: 50000,
-    txnLimitUsd: 50000,
-    monthlyLimitUsd: 50000,
-    providerName: 'International Bank Wire',
-    logo: (
-      <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center shadow-sm text-[#0f172a]">
-        <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-          <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" />
-          <path d="M3.8 12H20.2M12 3.5C14.4 6 14.4 18 12 20.5M12 3.5C9.6 6 9.6 18 12 20.5" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
       </div>
     ),
   },
@@ -439,20 +500,20 @@ const GreenCheckCheckbox: React.FC<{
   onChange: (next: boolean) => void;
   children: React.ReactNode;
 }> = ({ checked, onChange, children }) => (
-  <label className="flex items-start gap-[10px] text-[12px] leading-[17px] text-[#94a3b8] cursor-pointer select-none">
+  <label className="flex items-start gap-[10px] text-[13.5px] leading-[20px] text-[#94a3b8] cursor-pointer select-none">
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`mt-[2px] w-[18px] h-[18px] rounded-[4px] flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+      className={`mt-[2px] w-[16px] h-[16px] rounded-[4px] flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
         checked
-          ? 'bg-[#17b26a] border border-[#17b26a] text-white'
+          ? 'bg-[#22c55e] border border-[#22c55e] text-white'
           : 'bg-transparent border border-[#475569] hover:border-[#94a3b8]'
       }`}
     >
       {checked && (
-        <svg viewBox="0 0 14 14" className="w-[12px] h-[12px]" fill="none">
+        <svg viewBox="0 0 14 14" className="w-[11px] h-[11px]" fill="none">
           <path
             d="M2.8 7.3L5.6 10.1L11.2 4.2"
             stroke="currentColor"
@@ -467,25 +528,182 @@ const GreenCheckCheckbox: React.FC<{
   </label>
 );
 
-type DrawerView = 'methods' | 'form' | 'select-account';
+const FloatingCurrencyInput: React.FC<{
+  label: string;
+  value: string;
+  onChange: (cleanVal: string) => void;
+  onBlur?: () => void;
+  hasError?: boolean;
+}> = ({ label, value, onChange, onBlur, hasError = false }) => {
+  const [focused, setFocused] = useState(false);
+  const floated = focused || value.trim().length > 0;
+
+  return (
+    <label
+      className={`relative w-full h-[48px] rounded-[10px] border bg-[#0f172a] px-[14px] flex flex-col justify-center transition-colors cursor-text ${
+        hasError
+          ? 'border-[#ef4444]'
+          : focused
+            ? 'border-[#3b82f6] ring-1 ring-[#3b82f6]/35'
+            : 'border-[#334155] hover:border-[#475569]'
+      }`}
+    >
+      <span
+        className={`pointer-events-none transition-all duration-150 ${
+          floated
+            ? 'text-[11px] leading-[14px] text-[#94a3b8] -mt-[1px]'
+            : 'text-[14px] leading-[20px] text-[#94a3b8]'
+        }`}
+      >
+        {label}
+      </span>
+      <input
+        type="text"
+        inputMode="decimal"
+        dir="ltr"
+        value={value}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          onBlur?.();
+        }}
+        onChange={(e) => {
+          const clean = e.target.value.replace(/[^0-9.]/g, '');
+          onChange(clean);
+        }}
+        className={`w-full bg-transparent border-0 outline-none text-[15px] leading-[20px] font-medium text-white tabular-nums ${
+          floated ? 'mt-[1px] opacity-100 h-[20px]' : 'opacity-0 h-0'
+        }`}
+      />
+    </label>
+  );
+};
+
+type DrawerView =
+  | 'hub'
+  | 'methods'
+  | 'form'
+  | 'withdraw'
+  | 'transfer'
+  | 'history'
+  | 'select-account';
 type InfoModalKind = null | 'limits' | 'important';
 type GatewayStage = null | 'redirecting' | 'checkout' | 'confirmed';
+type HistoryFilterTab = 'All' | 'Deposit' | 'Withdrawal' | 'Transfer';
+
+/* Verbatim 24x24 SVGs extracted directly from live my.xm.com Funding Right Drawer */
+const FundingClose24Svg: React.FC = () => (
+  <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block shrink-0" fill="none">
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M5.29289 5.29289C5.68342 4.90237 6.31658 4.90237 6.70711 5.29289L12 10.5858L17.2929 5.29289C17.6834 4.90237 18.3166 4.90237 18.7071 5.29289C19.0976 5.68342 19.0976 6.31658 18.7071 6.70711L13.4142 12L18.7071 17.2929C19.0976 17.6834 19.0976 18.3166 18.7071 18.7071C18.3166 19.0976 17.6834 19.0976 17.2929 18.7071L12 13.4142L6.70711 18.7071C6.31658 19.0976 5.68342 19.0976 5.29289 18.7071C4.90237 18.3166 4.90237 17.6834 5.29289 17.2929L10.5858 12L5.29289 6.70711C4.90237 6.31658 4.90237 5.68342 5.29289 5.29289Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const FundingDeposit24Svg: React.FC = () => (
+  <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block shrink-0" fill="none">
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M11.2929 4.29289C11.6834 3.90237 12.3166 3.90237 12.7071 4.29289L19.7071 11.2929C20.0976 11.6834 20.0976 12.3166 19.7071 12.7071C19.3166 13.0976 18.6834 13.0976 18.2929 12.7071L13 7.41421V19C13 19.5523 12.5523 20 12 20C11.4477 20 11 19.5523 11 19V7.41421L5.70711 12.7071C5.31658 13.0976 4.68342 13.0976 4.29289 12.7071C3.90237 12.3166 3.90237 11.6834 4.29289 11.2929L11.2929 4.29289Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const FundingWithdraw24Svg: React.FC = () => (
+  <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block shrink-0" fill="none">
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 4C12.5523 4 13 4.44772 13 5V16.5858L18.2929 11.2929C18.6834 10.9024 19.3166 10.9024 19.7071 11.2929C20.0976 11.6834 20.0976 12.3166 19.7071 12.7071L12.7071 19.7071C12.3166 20.0976 11.6834 20.0976 11.2929 19.7071L4.29289 12.7071C3.90237 12.3166 3.90237 11.6834 4.29289 11.2929C4.68342 10.9024 5.31658 10.9024 5.70711 11.2929L11 16.5858V5C11 4.44772 11.4477 4 12 4Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const FundingTransfer24Svg: React.FC = () => (
+  <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block shrink-0" fill="none">
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M15.2929 2.29289C15.6834 1.90237 16.3166 1.90237 16.7071 2.29289L20.7071 6.29289C21.0976 6.68342 21.0976 7.31658 20.7071 7.70711L16.7071 11.7071C16.3166 12.0976 15.6834 12.0976 15.2929 11.7071C14.9024 11.3166 14.9024 10.6834 15.2929 10.2929L17.5858 8H4C3.44772 8 3 7.55228 3 7C3 6.44772 3.44772 6 4 6H17.5858L15.2929 3.70711C14.9024 3.31658 14.9024 2.68342 15.2929 2.29289ZM8.70711 12.2929C9.09763 12.6834 9.09763 13.3166 8.70711 13.7071L6.41421 16H20C20.5523 16 21 16.4477 21 17C21 17.5523 20.5523 18 20 18H6.41421L8.70711 20.2929C9.09763 20.6834 9.09763 21.3166 8.70711 21.7071C8.31658 22.0976 7.68342 22.0976 7.29289 21.7071L3.29289 17.7071C2.90237 17.3166 2.90237 16.6834 3.29289 16.2929L7.29289 12.2929C7.68342 11.9024 8.31658 11.9024 8.70711 12.2929Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const FundingHistory24Svg: React.FC = () => (
+  <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block shrink-0" fill="none">
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3ZM1 12C1 5.92487 5.92487 1 12 1C18.0751 1 23 5.92487 23 12C23 18.0751 18.0751 23 12 23C5.92487 23 1 18.0751 1 12ZM12 5C12.5523 5 13 5.44772 13 6V11.382L16.4472 13.1056C16.9412 13.3526 17.1414 13.9532 16.8944 14.4472C16.6474 14.9412 16.0468 15.1414 15.5528 14.8944L11.5528 12.8944C11.214 12.725 11 12.3788 11 12V6C11 5.44772 11.4477 5 12 5Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const FundingChevronRight24Svg: React.FC = () => (
+  <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block shrink-0" fill="none">
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M8.29289 5.29289C8.68342 4.90237 9.31658 4.90237 9.70711 5.29289L15.7071 11.2929C16.0976 11.6834 16.0976 12.3166 15.7071 12.7071L9.70711 18.7071C9.31658 19.0976 8.68342 19.0976 8.29289 18.7071C7.90237 18.3166 7.90237 17.6834 8.29289 17.2929L13.5858 12L8.29289 6.70711C7.90237 6.31658 7.90237 5.68342 8.29289 5.29289Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const WITHDRAW_METHODS = [
+  { id: 'usdt-trc20', label: 'USDT (TRC20 / ERC20)', destPlaceholder: 'USDT Wallet Address (TRC20 or ERC20)' },
+  { id: 'btc', label: 'Bitcoin (BTC)', destPlaceholder: 'Bitcoin Mainnet Wallet Address' },
+  { id: 'online-bank', label: 'Online Bank Transfer', destPlaceholder: 'Beneficiary Bank Account / IBAN' },
+  { id: 'upi', label: 'UPI', destPlaceholder: 'Verified UPI ID (e.g. name@okhdfcbank)' },
+] as const;
 
 export const FundingDrawer: React.FC = () => {
   const {
     setRightDrawer,
+    fundingInitialView,
     navigate,
     selectedAccount,
     accounts,
     setSelectedAccountId,
+    transactions,
     addTransaction,
+    transferBetweenAccounts,
+    getWithdrawableAmount,
+    openSupport,
     showToast,
   } = useAppState();
   const { getInstrument } = useLiveMarketFeed();
 
-  const [view, setView] = useState<DrawerView>('methods');
+  const [view, setView] = useState<DrawerView>(fundingInitialView);
+  const [accountSelectReturnView, setAccountSelectReturnView] = useState<DrawerView>('methods');
   const [selectedMethod, setSelectedMethod] = useState<DepositMethodDef>(DEPOSIT_METHODS[0]);
   const [isScrolled, setIsScrolled] = useState(false);
+
+  // Withdraw sub-view state
+  const [withdrawMethodId, setWithdrawMethodId] = useState<string>(WITHDRAW_METHODS[0].id);
+  const [withdrawDest, setWithdrawDest] = useState<string>('');
+  const [withdrawAmount, setWithdrawAmount] = useState<string>('');
+  const [withdrawAck, setWithdrawAck] = useState<boolean>(false);
+
+  // Internal Transfer sub-view state
+  const [transferToId, setTransferToId] = useState<string>('');
+  const [transferAmount, setTransferAmount] = useState<string>('');
+
+  // Transactions History sub-view state
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilterTab>('All');
+
+  useEffect(() => {
+    setView(fundingInitialView);
+    setIsScrolled(false);
+  }, [fundingInitialView]);
 
   // Cryptocurrency searchable combobox state
   const [selectedCrypto, setSelectedCrypto] = useState<CryptoOptionDef | null>(null);
@@ -500,11 +718,18 @@ export const FundingDrawer: React.FC = () => {
   // Volet / E-wallet / UPI extra field
   const [walletIdInput, setWalletIdInput] = useState('');
 
-  // Amount & live validation state
+  // Amount, 2-way USD reference & live validation state
   const [amountInput, setAmountInput] = useState('');
+  const [usdRefInput, setUsdRefInput] = useState('');
   const [amountTouched, setAmountTouched] = useState(false);
   const [ack1, setAck1] = useState(false);
   const [ack2, setAck2] = useState(false);
+
+  // UPI Pre-Deposit Notice ("funding_guard") modal, Crypto pre-submit confirmation modal, txn.io full-page checkout & local preview UTR input
+  const [upiPreNoticeOpen, setUpiPreNoticeOpen] = useState(false);
+  const [cryptoConfirmOpen, setCryptoConfirmOpen] = useState(false);
+  const [txnPageOpen, setTxnPageOpen] = useState(false);
+  const [utrInput, setUtrInput] = useState('');
 
   // Center info modals ("How limits are defined" & "Important Info")
   const [infoModal, setInfoModal] = useState<InfoModalKind>(null);
@@ -539,7 +764,15 @@ export const FundingDrawer: React.FC = () => {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (infoModal) setInfoModal(null);
+        if (txnPageOpen) {
+          return;
+        }
+        if (cryptoConfirmOpen) {
+          setCryptoConfirmOpen(false);
+        } else if (upiPreNoticeOpen) {
+          setUpiPreNoticeOpen(false);
+          setView('methods');
+        } else if (infoModal) setInfoModal(null);
         else if (gatewayStage) setGatewayStage(null);
         else if (cryptoOpen) setCryptoOpen(false);
         else if (bankOpen) setBankOpen(false);
@@ -552,7 +785,16 @@ export const FundingDrawer: React.FC = () => {
       document.removeEventListener('mousedown', onDown);
       window.removeEventListener('keydown', onKey);
     };
-  }, [infoModal, gatewayStage, cryptoOpen, bankOpen, setRightDrawer]);
+  }, [
+    txnPageOpen,
+    cryptoConfirmOpen,
+    upiPreNoticeOpen,
+    infoModal,
+    gatewayStage,
+    cryptoOpen,
+    bankOpen,
+    setRightDrawer,
+  ]);
 
   // Live 15:00 invoice countdown while in gateway checkout
   useEffect(() => {
@@ -579,16 +821,39 @@ export const FundingDrawer: React.FC = () => {
 
   const numericAmount = parseFloat(amountInput);
   const hasValidNumber = amountInput.trim().length > 0 && Number.isFinite(numericAmount);
-  const amountError = useMemo(() => {
-    if (!amountTouched || !hasValidNumber) return '';
+  const amountErrorNode = useMemo<React.ReactNode>(() => {
+    if (!amountTouched) return null;
+    if (amountInput.trim().length === 0 || !Number.isFinite(numericAmount)) {
+      return (
+        <>
+          The <strong className="font-semibold">Deposit Amount</strong> field is required
+        </>
+      );
+    }
     if (numericAmount < selectedMethod.minAmount) {
-      return `The minimum deposit amount is ${selectedMethod.minAmount} ${selectedMethod.currency}`;
+      return (
+        <>
+          The minimum deposit amount is{' '}
+          <strong className="font-semibold">
+            {selectedMethod.minAmount} {selectedMethod.currency}
+          </strong>
+        </>
+      );
     }
     if (numericAmount > selectedMethod.maxAmount) {
-      return `The maximum deposit amount is ${selectedMethod.maxAmount} ${selectedMethod.currency}`;
+      return (
+        <>
+          Please note that the maximum deposit amount{' '}
+          <span className="underline">per transaction</span> is{' '}
+          <strong className="font-semibold">
+            {selectedMethod.maxAmount} {selectedMethod.currency}
+          </strong>
+          .
+        </>
+      );
     }
-    return '';
-  }, [amountTouched, hasValidNumber, numericAmount, selectedMethod]);
+    return null;
+  }, [amountTouched, amountInput, numericAmount, selectedMethod]);
 
   const usdEquivalent = useMemo(() => {
     if (!hasValidNumber || numericAmount <= 0) return 0;
@@ -669,16 +934,48 @@ export const FundingDrawer: React.FC = () => {
     setBankQuery('');
     setWalletIdInput('');
     setAmountInput('');
+    setUsdRefInput('');
     setAmountTouched(false);
     setAck1(false);
     setAck2(false);
+    setUtrInput('');
     setSelectedNetworkIdx(0);
+    setCryptoConfirmOpen(false);
+    setTxnPageOpen(false);
+    setUpiPreNoticeOpen(Boolean(method.hasPreNotice));
     setView('form');
+  };
+
+  const handlePrimaryAmountChange = (clean: string) => {
+    setAmountInput(clean);
+    if (selectedMethod.currency === 'INR') {
+      if (!clean.trim()) {
+        setUsdRefInput('');
+      } else {
+        const parsed = parseFloat(clean);
+        if (Number.isFinite(parsed)) {
+          setUsdRefInput((parsed / INR_PER_USD).toFixed(2));
+        }
+      }
+    }
+  };
+
+  const handleUsdRefChange = (clean: string) => {
+    setUsdRefInput(clean);
+    if (!clean.trim()) {
+      setAmountInput('');
+      return;
+    }
+    const parsedUsd = parseFloat(clean);
+    if (Number.isFinite(parsedUsd)) {
+      const computedInr = Number((parsedUsd * INR_PER_USD).toFixed(2));
+      setAmountInput(String(computedInr));
+    }
   };
 
   const handleAmountBlur = () => {
     setAmountTouched(true);
-    if (amountInput.trim().length > 0) {
+    if (selectedMethod.currency === 'USD' && amountInput.trim().length > 0) {
       const parsed = parseFloat(amountInput);
       if (Number.isFinite(parsed)) {
         setAmountInput(parsed.toFixed(2));
@@ -686,11 +983,7 @@ export const FundingDrawer: React.FC = () => {
     }
   };
 
-  const handleStartGatewayRedirect = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAmountTouched(true);
-    if (!canSubmit) return;
-
+  const launchGatewayRedirect = () => {
     const newInv = `XM-${Math.floor(100000 + Math.random() * 900000)}`;
     setInvoiceId(newInv);
     setCountdownSec(900);
@@ -700,6 +993,23 @@ export const FundingDrawer: React.FC = () => {
     window.setTimeout(() => {
       setGatewayStage((curr) => (curr === 'redirecting' ? 'checkout' : curr));
     }, 1250);
+  };
+
+  const handleStartGatewayRedirect = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAmountTouched(true);
+    if (!canSubmit) return;
+
+    // Show live XM Cryptocurrency pre-redirect confirmation popup first (e.g. Cryptocurrencies -> USDT)
+    if (selectedMethod.kind === 'crypto' || selectedMethod.kind === 'usdt') {
+      if (amountInput.trim().length > 0 && Number.isFinite(numericAmount)) {
+        setAmountInput(numericAmount.toFixed(2));
+      }
+      setCryptoConfirmOpen(true);
+      return;
+    }
+
+    launchGatewayRedirect();
   };
 
   const handleCompleteSimulatedPayment = () => {
@@ -722,6 +1032,7 @@ export const FundingDrawer: React.FC = () => {
       status: 'Completed',
       accountId: depositAccount.id,
     });
+    setSelectedAccountId(depositAccount.id);
 
     window.setTimeout(() => {
       setGatewayStage(null);
@@ -746,51 +1057,145 @@ export const FundingDrawer: React.FC = () => {
     selectedMethod.kind === 'usdt' ||
     selectedMethod.kind === 'binance-pay';
 
+  const depositBalanceUsd = useMemo(() => {
+    const num = parseFloat(depositAccount.balance.replace(/[^0-9.-]/g, ''));
+    return Number.isFinite(num) && num > 0 ? num : 0;
+  }, [depositAccount.balance]);
+
+  const withdrawableUsd = useMemo(
+    () => getWithdrawableAmount(depositAccount.id),
+    [getWithdrawableAmount, depositAccount.id, depositAccount.balance, depositAccount.freeMargin]
+  );
+
+  const otherRealAccounts = useMemo(
+    () => realAccounts.filter((a) => a.id !== depositAccount.id),
+    [realAccounts, depositAccount.id]
+  );
+
+  const effectiveTransferToAcc = useMemo(
+    () => otherRealAccounts.find((a) => a.id === transferToId) ?? otherRealAccounts[0] ?? null,
+    [otherRealAccounts, transferToId]
+  );
+
+  const accountTransactions = useMemo(() => {
+    return transactions.filter((tx) => {
+      const cleanTxAcc = tx.accountId.replace(/^#/, '');
+      const matchesAccount =
+        cleanTxAcc === depositAccount.id || tx.method.includes(`#${depositAccount.id}`);
+      if (!matchesAccount) return false;
+      if (historyFilter === 'All') return true;
+      return tx.type === historyFilter;
+    });
+  }, [transactions, depositAccount.id, historyFilter]);
+
+  const openAccountPicker = (returnTo: DrawerView) => {
+    setAccountSelectReturnView(returnTo);
+    setView('select-account');
+  };
+
+  const handleWithdrawSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = parseFloat(withdrawAmount);
+    if (!Number.isFinite(amt) || amt < 5 || amt > withdrawableUsd + 0.005) return;
+    if (!withdrawDest.trim() || !withdrawAck) return;
+    const methodObj =
+      WITHDRAW_METHODS.find((m) => m.id === withdrawMethodId) ?? WITHDRAW_METHODS[0];
+    addTransaction({
+      type: 'Withdrawal',
+      method: methodObj.label,
+      amount: `-$${amt.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`,
+      status: 'Completed',
+      accountId: depositAccount.id,
+    });
+    setWithdrawAmount('');
+    setWithdrawDest('');
+    setWithdrawAck(false);
+    setView('history');
+    showToast(
+      `Withdrawal of $${amt.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+      })} via ${methodObj.label} processed from #${depositAccount.id}`
+    );
+  };
+
+  const handleTransferSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!effectiveTransferToAcc) return;
+    const amt = parseFloat(transferAmount);
+    if (!Number.isFinite(amt) || amt <= 0 || amt > withdrawableUsd + 0.005) return;
+    const ok = transferBetweenAccounts(depositAccount.id, effectiveTransferToAcc.id, amt);
+    if (ok) {
+      setTransferAmount('');
+      setView('history');
+      showToast(
+        `Transferred $${amt.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+        })} from #${depositAccount.id} to #${effectiveTransferToAcc.id}`
+      );
+    }
+  };
+
+  const scrolledHeaderTitle =
+    view === 'hub'
+      ? 'Funding'
+      : view === 'methods'
+        ? 'Deposit Methods'
+        : view === 'select-account'
+          ? 'Select Account'
+          : view === 'withdraw'
+            ? 'Withdraw'
+            : view === 'transfer'
+              ? 'Internal Transfer'
+              : view === 'history'
+                ? 'Transactions History'
+                : 'Deposit';
+
   return (
     <>
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Deposit"
+        aria-label="Funding"
         onClick={(e) => e.stopPropagation()}
-        className="fixed top-0 right-0 bottom-0 w-full max-w-[388px] h-full bg-[#101729] border-l border-[#1d263a] flex flex-col z-[80] shadow-2xl"
+        className="fixed top-0 right-0 bottom-0 w-full max-w-[375px] h-full bg-[#0f172a] border-l border-[#253048] flex flex-col z-[80] shadow-2xl"
       >
-        {/* Top Sticky Header (shows title centered when scrolled matching live my.xm.com) */}
-        <div
-          className={`h-[56px] px-[24px] flex items-center justify-between shrink-0 transition-colors ${
-            isScrolled ? 'border-b border-[#1d263a] bg-[#101729]' : ''
-          }`}
-        >
-          <button
-            type="button"
-            aria-label="Back"
-            onClick={() => {
-              if (view === 'form' || view === 'select-account') {
-                setView('methods');
-              } else {
-                setRightDrawer(null);
-              }
-            }}
-            className="w-[28px] h-[28px] -ml-[4px] rounded-lg hover:bg-white/10 text-white flex items-center justify-center cursor-pointer"
-          >
-            <svg viewBox="0 0 20 20" className="w-[19px] h-[19px]" fill="none">
-              <path
-                d="M12.5 4.5L7 10L12.5 15.5M7.5 10H16"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+        {/* Top 58px Sticky Toolbar (NO left back button on root Funding hub, matching live my.xm.com) */}
+        <div className="h-[58px] pl-[27px] pr-[24px] py-[13px] flex items-center justify-between shrink-0 bg-[#0f172a]">
+          {view === 'hub' ? (
+            <span className="w-[24px] h-[24px] shrink-0" />
+          ) : (
+            <button
+              type="button"
+              aria-label="Back"
+              onClick={() => {
+                if (view === 'form') {
+                  setUpiPreNoticeOpen(false);
+                  setView('methods');
+                } else if (view === 'select-account') {
+                  setView(accountSelectReturnView);
+                } else {
+                  setView('hub');
+                }
+              }}
+              className="w-[24px] h-[24px] rounded-[6px] text-white hover:text-[#cbd5e1] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block" fill="none">
+                <path
+                  fillRule="evenodd"
+                  clipRule="evenodd"
+                  d="M12.7071 4.29289C13.0976 4.68342 13.0976 5.31658 12.7071 5.70711L7.41421 11H19C19.5523 11 20 11.4477 20 12C20 12.5523 19.5523 13 19 13H7.41421L12.7071 18.2929C13.0976 18.6834 13.0976 19.3166 12.7071 19.7071C12.3166 20.0976 11.6834 20.0976 11.2929 19.7071L4.29289 12.7071C3.90237 12.3166 3.90237 11.6834 4.29289 11.2929L11.2929 4.29289C11.6834 3.90237 12.3166 3.90237 12.7071 4.29289Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </button>
+          )}
 
           {isScrolled ? (
-            <span className="text-[15px] font-semibold text-white">
-              {view === 'methods'
-                ? 'Deposit Methods'
-                : view === 'select-account'
-                  ? 'Select Account'
-                  : 'Deposit'}
+            <span className="text-[18px] leading-[24px] font-bold text-white">
+              {scrolledHeaderTitle}
             </span>
           ) : (
             <span />
@@ -798,32 +1203,141 @@ export const FundingDrawer: React.FC = () => {
 
           <button
             type="button"
-            aria-label="Close Deposit drawer"
+            aria-label="Close Funding drawer"
             onClick={() => setRightDrawer(null)}
-            className="w-[28px] h-[28px] -mr-[4px] rounded-lg hover:bg-white/10 text-white flex items-center justify-center cursor-pointer"
+            className="w-[24px] h-[24px] rounded-[6px] text-[#cbd5e1] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
           >
-            <svg viewBox="0 0 16 16" className="w-[16px] h-[16px]" fill="none">
-              <path
-                d="M4 4L12 12M12 4L4 12"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
+            <FundingClose24Svg />
           </button>
         </div>
 
-        {/* Scrollable Content */}
+        {/* Scrollable Content (375 - 1 border - 46 padding = 328px exact inner card column) */}
         <div
           onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 28)}
-          className="flex-1 min-h-0 overflow-y-auto xm-scroll-container px-[24px] pb-[28px]"
+          className="flex-1 min-h-0 overflow-y-auto xm-scroll-container px-[23px] pt-0 pb-[28px]"
         >
+          {/* ==============================================================
+              VIEW 0: ROOT FUNDING HUB (Exact 1:1 match to live my.xm.com Wallet Drawer)
+             ============================================================== */}
+          {view === 'hub' && (
+            <div className="flex flex-col">
+              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0 mb-[16px]">
+                Funding
+              </h2>
+
+              {/* 328x88 Active Account Card (#182135, rounded-12px, px-16 py-10) */}
+              <div
+                role={realAccounts.length > 1 ? 'button' : undefined}
+                tabIndex={realAccounts.length > 1 ? 0 : undefined}
+                onClick={
+                  realAccounts.length > 1 ? () => openAccountPicker('hub') : undefined
+                }
+                onKeyDown={
+                  realAccounts.length > 1
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openAccountPicker('hub');
+                        }
+                      }
+                    : undefined
+                }
+                className={`w-full min-h-[88px] rounded-[12px] bg-[#182135] px-[16px] py-[10px] flex flex-col justify-center text-left ${
+                  realAccounts.length > 1
+                    ? 'hover:bg-[#1e2940] transition-colors cursor-pointer'
+                    : ''
+                }`}
+              >
+                <div className="flex items-center gap-[8px]">
+                  <span className="text-[14px] leading-[20px] font-medium text-white">
+                    {depositAccount.fullLabel}
+                  </span>
+                  <span
+                    className={`h-[16px] px-[6px] py-[2px] rounded-[4px] text-[11px] leading-[14px] font-semibold inline-flex items-center ${
+                      depositAccount.accountType === 'Demo'
+                        ? 'bg-[#523718] text-[#fdb022]'
+                        : 'bg-[#065f46] text-[#6ce9a6]'
+                    }`}
+                  >
+                    {depositAccount.accountType}
+                  </span>
+                </div>
+                <div className="text-[18px] leading-[28px] font-semibold text-white tabular-nums mt-[1px]">
+                  {depositAccount.balance.replace('$', '')} {depositAccount.currency}
+                </div>
+                <div className="text-[14px] leading-[20px] font-semibold text-[#64758b] tabular-nums">
+                  #{depositAccount.id}
+                </div>
+              </div>
+
+              {/* Funding Options Section Heading */}
+              <h3 className="text-[16px] leading-[24px] font-semibold text-white m-0 mt-[24px] mb-[16px]">
+                Funding Options
+              </h3>
+
+              {/* 328x232 .funding-menu Container (4 x 56px rows + 4px top/bottom padding) */}
+              <div className="w-full rounded-[12px] bg-[#182135] py-[4px] overflow-hidden">
+                {(
+                  [
+                    {
+                      id: 'deposit',
+                      label: 'Deposit',
+                      icon: <FundingDeposit24Svg />,
+                      onClick: () => setView('methods'),
+                    },
+                    {
+                      id: 'withdraw',
+                      label: 'Withdraw',
+                      icon: <FundingWithdraw24Svg />,
+                      onClick: () => setView('withdraw'),
+                    },
+                    {
+                      id: 'transfer',
+                      label: 'Internal Transfer',
+                      icon: <FundingTransfer24Svg />,
+                      onClick: () => setView('transfer'),
+                    },
+                    {
+                      id: 'history',
+                      label: 'Transactions History',
+                      icon: <FundingHistory24Svg />,
+                      onClick: () => setView('history'),
+                    },
+                  ] as const
+                ).map((item, idx) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    className="group w-full min-h-[56px] pl-[24px] flex items-center text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+                  >
+                    <span className="w-[24px] h-[24px] mr-[12px] text-white shrink-0 flex items-center justify-center">
+                      {item.icon}
+                    </span>
+                    <span
+                      className={`flex-1 min-h-[56px] pr-[24px] flex items-center justify-between ${
+                        idx < 3 ? 'border-b border-[#253048]' : ''
+                      }`}
+                    >
+                      <span className="text-[14px] leading-[20px] font-medium text-white">
+                        {item.label}
+                      </span>
+                      <span className="w-[24px] h-[24px] text-[#cbd5e1] group-hover:text-white shrink-0 flex items-center justify-center transition-colors">
+                        <FundingChevronRight24Svg />
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* ==============================================================
               VIEW 1: SELECT ACCOUNT (matches live my.xm.com blue-bordered active card)
              ============================================================== */}
           {view === 'select-account' && (
             <div className="flex flex-col gap-[16px]">
-              <h2 className="text-[22px] font-bold text-white leading-[30px] m-0">
+              <h2 className="text-[20px] font-bold text-white leading-[28px] m-0">
                 Select Account
               </h2>
 
@@ -838,12 +1352,12 @@ export const FundingDrawer: React.FC = () => {
                       aria-checked={active}
                       onClick={() => {
                         setSelectedAccountId(acc.id);
-                        setView('methods');
+                        setView(accountSelectReturnView);
                       }}
                       className={`w-full rounded-[12px] p-[16px] text-left flex items-start justify-between transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#1a2233] border-[1.5px] border-[#3d7eff]'
-                          : 'bg-[#1a2233] hover:bg-[#202a40] border border-transparent'
+                          ? 'bg-[#182135] border-[1.5px] border-[#3d7eff]'
+                          : 'bg-[#182135] hover:bg-[#1e2940] border border-transparent'
                       }`}
                     >
                       <div>
@@ -874,50 +1388,52 @@ export const FundingDrawer: React.FC = () => {
           )}
 
           {/* ==============================================================
-              VIEW 2: DEPOSIT METHODS (matches live my.xm.com 2-col 160x167 grid)
+              VIEW 2: DEPOSIT METHODS (Exact live my.xm.com 2-col 160x167 grid & official CDN logos)
              ============================================================== */}
           {view === 'methods' && (
-            <div className="flex flex-col gap-[18px]">
-              <h2 className="text-[22px] font-bold text-white leading-[30px] m-0">
+            <div className="flex flex-col">
+              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0 mb-[16px]">
                 Deposit Methods
               </h2>
 
-              {/* Account Selector Card */}
+              {/* 328x88 Account Switcher Card */}
               <button
                 type="button"
-                onClick={() => setView('select-account')}
-                className="w-full min-h-[88px] rounded-[12px] bg-[#1a2233] hover:bg-[#202a40] border border-white/[0.06] px-[16px] py-[14px] flex items-center justify-between text-left transition-colors cursor-pointer"
+                onClick={() => openAccountPicker('methods')}
+                className="w-full min-h-[88px] rounded-[12px] bg-[#182135] hover:bg-[#1e2940] px-[16px] py-[10px] flex items-center justify-between text-left transition-colors cursor-pointer"
               >
                 <div>
                   <div className="flex items-center gap-[8px]">
-                    <span className="text-[13.5px] font-semibold text-white">
+                    <span className="text-[14px] leading-[20px] font-medium text-white">
                       {depositAccount.fullLabel}
                     </span>
-                    <span className="px-[7px] py-[1.5px] rounded-[5px] bg-[#123828] text-[#47cd89] text-[10.5px] font-semibold">
-                      Real
+                    <span className="h-[16px] px-[6px] py-[2px] rounded-[4px] bg-[#065f46] text-[#6ce9a6] text-[11px] leading-[14px] font-semibold inline-flex items-center">
+                      {depositAccount.accountType}
                     </span>
                   </div>
-                  <div className="text-[15px] font-bold text-white tabular-nums mt-[4px]">
+                  <div className="text-[18px] leading-[28px] font-semibold text-white tabular-nums mt-[1px]">
                     {depositAccount.balance.replace('$', '')} {depositAccount.currency}
                   </div>
-                  <div className="text-[12px] text-[#64758b] mt-[2px] tabular-nums">
+                  <div className="text-[14px] leading-[20px] font-semibold text-[#64758b] tabular-nums">
                     #{depositAccount.id}
                   </div>
                 </div>
-                <svg viewBox="0 0 16 16" className="w-[16px] h-[16px] text-[#cbd5e1]" fill="none">
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] text-white shrink-0" fill="none">
                   <path
-                    d="M4.2 6.2L8 10L11.8 6.2"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M5.29289 8.29289C5.68342 7.90237 6.31658 7.90237 6.70711 8.29289L12 13.5858L17.2929 8.29289C17.6834 7.90237 18.3166 7.90237 18.7071 8.29289C19.0976 8.68342 19.0976 9.31658 18.7071 9.70711L12.7071 15.7071C12.3166 16.0976 11.6834 16.0976 11.2929 15.7071L5.29289 9.70711C4.90237 9.31658 4.90237 8.68342 5.29289 8.29289Z"
+                    fill="currentColor"
                   />
                 </svg>
               </button>
 
+              {/* Verbatim 1px horizontal divider below Account Switcher */}
+              <div className="h-[1px] my-[16px] bg-[#253048]" />
+
               {/* Section 1: AVAILABLE METHODS */}
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64758b] mb-[12px]">
+                <div className="text-[12px] leading-[16px] font-medium uppercase text-[#94a3b8] mb-[12px]">
                   AVAILABLE METHODS
                 </div>
                 <div className="grid grid-cols-2 gap-[8px]">
@@ -926,515 +1442,1062 @@ export const FundingDrawer: React.FC = () => {
                       key={method.id}
                       type="button"
                       onClick={() => openMethodForm(method)}
-                      className="h-[152px] rounded-[12px] bg-[#172034] hover:bg-[#1f2a44] border border-white/[0.05] hover:border-white/[0.15] px-[12px] py-[16px] flex flex-col items-center justify-center gap-[14px] text-center transition-all cursor-pointer"
+                      className="w-full h-[167px] rounded-[10px] bg-[#94a3b8]/[0.12] hover:bg-[#94a3b8]/[0.18] active:outline active:outline-1 active:outline-[#475569] px-[16px] py-[10px] flex flex-col items-center justify-center gap-[12px] text-center text-[14px] leading-[20px] font-normal text-white transition-colors cursor-pointer"
                     >
-                      {method.logo}
-                      <span className="text-[13px] font-medium leading-[17px] text-[#e2e8f0]">
-                        {method.label}
-                      </span>
+                      <PaymentProductLogo method={method} size="tile" />
+                      <span>{method.label}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Section 2: DISABLED METHODS -> Under maintenance (Credit/Debit Cards with padlock) */}
-              <div className="pt-[4px]">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64758b]">
+              {/* Section 2: DISABLED METHODS -> Under maintenance (Exact Credit/Debit Cards tile) */}
+              <div className="mt-[20px] pt-[16px] border-t border-[#253048]">
+                <div className="text-[12px] leading-[16px] font-medium uppercase text-[#94a3b8]">
                   DISABLED METHODS
                 </div>
-                <div className="text-[11.5px] text-[#64758b] mt-[2px] mb-[10px]">
+                <div className="text-[12px] leading-[16px] text-[#94a3b8] mt-[8px] mb-[12px]">
                   Under maintenance
                 </div>
                 <div className="grid grid-cols-2 gap-[8px]">
-                  <div
-                    aria-disabled="true"
-                    className="relative h-[152px] rounded-[12px] bg-[#151c2e] border border-white/[0.04] px-[12px] py-[16px] flex flex-col items-center justify-center gap-[14px] text-center opacity-55 cursor-not-allowed select-none"
+                  <button
+                    type="button"
+                    disabled
+                    className="relative w-full h-[167px] rounded-[10px] bg-[#94a3b8]/[0.12] px-[16px] py-[10px] flex flex-col items-center justify-center gap-[12px] text-center text-[14px] leading-[20px] font-normal text-[#64758b] cursor-not-allowed select-none"
                   >
-                    <span className="absolute top-[10px] right-[10px] text-[#94a3b8]">
-                      <svg viewBox="0 0 16 16" className="w-[14px] h-[14px]" fill="none">
-                        <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.4" />
-                        <path d="M5.5 7V5.2C5.5 3.8 6.6 2.8 8 2.8C9.4 2.8 10.5 3.8 10.5 5.2V7" stroke="currentColor" strokeWidth="1.4" />
+                    <span className="absolute top-[12px] right-[12px] text-[#64758b]">
+                      <svg viewBox="0 0 24 24" className="w-[16px] h-[16px] block" fill="none">
+                        <path
+                          fillRule="evenodd"
+                          clipRule="evenodd"
+                          d="M6 8C6 4.68629 8.68629 2 12 2C15.3137 2 18 4.68629 18 8V10.1503C18.2826 10.2123 18.5539 10.3024 18.816 10.436C19.5686 10.8195 20.1805 11.4314 20.564 12.184C20.8113 12.6694 20.9099 13.1861 20.9558 13.7482C21 14.2894 21 14.9537 21 15.7587V16.2413C21 17.0463 21 17.7106 20.9558 18.2518C20.9099 18.8139 20.8113 19.3306 20.564 19.816C20.1805 20.5686 19.5686 21.1805 18.816 21.564C18.3306 21.8113 17.8139 21.9099 17.2518 21.9558C16.7106 22 16.0463 22 15.2413 22H8.75868C7.95372 22 7.28936 22 6.74817 21.9558C6.18608 21.9099 5.66937 21.8113 5.18404 21.564C4.43139 21.1805 3.81947 20.5686 3.43597 19.816C3.18868 19.3306 3.09012 18.8139 3.04419 18.2518C2.99998 17.7106 2.99999 17.0463 3 16.2413V15.7587C2.99999 14.9537 2.99998 14.2894 3.04419 13.7482C3.09012 13.1861 3.18868 12.6694 3.43597 12.184C3.81947 11.4314 4.43139 10.8195 5.18404 10.436C5.44614 10.3024 5.71739 10.2123 6 10.1503V8ZM8 10.0016C8.23771 9.99999 8.4904 10 8.7587 10H15.2413C15.5096 10 15.7623 9.99999 16 10.0016V8C16 5.79086 14.2091 4 12 4C9.79086 4 8 5.79086 8 8V10.0016ZM6.91104 12.0376C6.47262 12.0734 6.24842 12.1383 6.09202 12.218C5.7157 12.4097 5.40973 12.7157 5.21799 13.092C5.1383 13.2484 5.07337 13.4726 5.03755 13.911C5.00078 14.3611 5 14.9434 5 15.8V16.2C5 17.0566 5.00078 17.6389 5.03755 18.089C5.07337 18.5274 5.1383 18.7516 5.21799 18.908C5.40973 19.2843 5.7157 19.5903 6.09202 19.782C6.24842 19.8617 6.47262 19.9266 6.91104 19.9624C7.36113 19.9992 7.94342 20 8.8 20H15.2C16.0566 20 16.6389 19.9992 17.089 19.9624C17.5274 19.9266 17.7516 19.8617 17.908 19.782C18.2843 19.5903 18.5903 19.2843 18.782 18.908C18.8617 18.7516 18.9266 18.5274 18.9624 18.089C18.9992 17.6389 19 17.0566 19 16.2V15.8C19 14.9434 18.9992 14.3611 18.9624 13.911C18.9266 13.4726 18.8617 13.2484 18.782 13.092C18.5903 12.7157 18.2843 12.4097 17.908 12.218C17.7516 12.1383 17.5274 12.0734 17.089 12.0376C16.6389 12.0008 16.0566 12 15.2 12H8.8C7.94342 12 7.36113 12.0008 6.91104 12.0376Z"
+                          fill="currentColor"
+                        />
                       </svg>
                     </span>
-                    <div className="w-[56px] h-[36px] rounded-[7px] bg-white flex items-center justify-center gap-[5px] px-[6px]">
-                      <span className="text-[11px] font-extrabold italic text-[#1a1f71] tracking-tighter">
-                        VISA
-                      </span>
-                      <span className="flex items-center">
-                        <span className="w-[10px] h-[10px] rounded-full bg-[#eb001b] inline-block" />
-                        <span className="w-[10px] h-[10px] rounded-full bg-[#f79e1b] -ml-[4px] inline-block opacity-90" />
-                      </span>
-                    </div>
-                    <span className="text-[13px] font-medium leading-[17px] text-[#94a3b8]">
-                      Credit/Debit Cards
-                    </span>
-                  </div>
+                    <span className="w-[68px] h-[47px] rounded-[4px] border border-[#3b475e] bg-transparent shrink-0" />
+                    <span>Credit/Debit Cards</span>
+                  </button>
                 </div>
               </div>
             </div>
           )}
 
           {/* ==============================================================
-              VIEW 3: DEPOSIT FORM (Exact Live XM fields per method)
+              VIEW 3: DEPOSIT FORM (Exact Live XM fields + UPI Pre-Notice Skeleton + 2-Way INR/USD)
              ============================================================== */}
           {view === 'form' && (
-            <form onSubmit={handleStartGatewayRedirect} className="flex flex-col gap-[12px]">
-              <h2 className="text-[22px] font-bold text-white leading-[30px] m-0 mb-[4px]">
+            <form onSubmit={handleStartGatewayRedirect} className="flex flex-col">
+              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0 mb-[16px]">
                 Deposit
               </h2>
 
-              {/* Account Selector Card */}
+              {/* 328x88 Account Switcher Card */}
               <button
                 type="button"
-                onClick={() => setView('select-account')}
-                className="w-full rounded-[12px] bg-[#1a2233] hover:bg-[#202a40] border border-white/[0.06] px-[16px] py-[13px] flex items-center justify-between text-left cursor-pointer"
+                onClick={() => openAccountPicker('form')}
+                className="w-full min-h-[88px] rounded-[12px] bg-[#182135] hover:bg-[#1e2940] px-[16px] py-[10px] flex items-center justify-between text-left transition-colors cursor-pointer"
               >
                 <div>
                   <div className="flex items-center gap-[8px]">
-                    <span className="text-[13.5px] font-semibold text-white">
+                    <span className="text-[14px] leading-[20px] font-medium text-white">
                       {depositAccount.fullLabel}
                     </span>
-                    <span className="px-[7px] py-[1.5px] rounded-[5px] bg-[#123828] text-[#47cd89] text-[10.5px] font-semibold">
-                      Real
+                    <span className="h-[16px] px-[6px] py-[2px] rounded-[4px] bg-[#065f46] text-[#6ce9a6] text-[11px] leading-[14px] font-semibold inline-flex items-center">
+                      {depositAccount.accountType}
                     </span>
                   </div>
-                  <div className="text-[15px] font-bold text-white tabular-nums mt-[3px]">
+                  <div className="text-[18px] leading-[28px] font-semibold text-white tabular-nums mt-[1px]">
                     {depositAccount.balance.replace('$', '')} {depositAccount.currency}
                   </div>
-                  <div className="text-[12px] text-[#64758b] mt-[1px] tabular-nums">
+                  <div className="text-[14px] leading-[20px] font-semibold text-[#64758b] tabular-nums">
                     #{depositAccount.id}
                   </div>
                 </div>
-                <svg viewBox="0 0 16 16" className="w-[16px] h-[16px] text-[#cbd5e1]" fill="none">
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] text-white shrink-0" fill="none">
                   <path
-                    d="M4.2 6.2L8 10L11.8 6.2"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M5.29289 8.29289C5.68342 7.90237 6.31658 7.90237 6.70711 8.29289L12 13.5858L17.2929 8.29289C17.6834 7.90237 18.3166 7.90237 18.7071 8.29289C19.0976 8.68342 19.0976 9.31658 18.7071 9.70711L12.7071 15.7071C12.3166 16.0976 11.6834 16.0976 11.2929 15.7071L5.29289 9.70711C4.90237 9.31658 4.90237 8.68342 5.29289 8.29289Z"
+                    fill="currentColor"
                   />
                 </svg>
               </button>
 
-              {/* Selected Payment Method Row */}
-              <button
-                type="button"
-                onClick={() => setView('methods')}
-                className="mt-[4px] w-full h-[50px] rounded-[10px] border border-[#2d3a54] hover:border-[#42547a] bg-[#141c2f] px-[12px] flex items-center justify-between gap-[10px] text-left cursor-pointer transition-colors"
-              >
-                <div className="flex items-center gap-[10px] min-w-0">
-                  <div className="scale-[0.72] origin-left -mr-[12px] shrink-0">
-                    {selectedMethod.logo}
-                  </div>
-                  <div className="min-w-0 leading-tight">
-                    <div className="text-[10.5px] text-[#64758b]">Payment Method</div>
-                    <div className="text-[13.5px] font-semibold text-white truncate">
-                      {selectedMethod.label}
-                    </div>
-                  </div>
+              {/* Verbatim 1px horizontal divider below Account Switcher */}
+              <div className="h-[1px] my-[16px] bg-[#253048]" />
+
+              {/* Skeletonized Drawer State while UPI Pre-Deposit Notice ("funding_guard") is open */}
+              {upiPreNoticeOpen ? (
+                <div aria-hidden="true" className="flex flex-col gap-[12px]">
+                  {[0, 1, 2, 3, 4].map((idx) => (
+                    <div
+                      key={idx}
+                      className="w-full h-[48px] rounded-[10px] bg-[#182135] animate-pulse"
+                    />
+                  ))}
                 </div>
-                <svg viewBox="0 0 16 16" className="w-[16px] h-[16px] text-[#cbd5e1] shrink-0" fill="none">
-                  <path
-                    d="M6 3.5L10.5 8L6 12.5"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
-
-              {/* CRYPTOCURRENCIES: Exact Searchable 7-Option Combobox */}
-              {selectedMethod.kind === 'crypto' && (
-                <div className="relative" ref={cryptoBoxRef}>
+              ) : (
+                <div className="flex flex-col gap-[10px]">
+                  {/* Selected Payment Method Row (328x48 fun-payment-product-back-button) */}
                   <button
                     type="button"
-                    role="combobox"
-                    aria-expanded={cryptoOpen}
-                    aria-label="Select Cryptocurrency Wallet"
-                    onClick={() => setCryptoOpen((o) => !o)}
-                    className={`w-full h-[50px] rounded-[10px] border bg-[#141c2f] px-[12px] flex items-center justify-between gap-[10px] text-left transition-colors cursor-pointer ${
-                      cryptoOpen
-                        ? 'border-[#3d7eff] ring-2 ring-[#3d7eff]/20'
-                        : 'border-[#2d3a54] hover:border-[#42547a]'
-                    }`}
+                    onClick={() => setView('methods')}
+                    className="w-full h-[48px] rounded-[10px] border border-[#334155] hover:border-[#475569] bg-transparent pl-[16px] pr-[8px] flex items-center justify-between gap-[12px] text-left cursor-pointer transition-colors"
                   >
-                    {selectedCrypto ? (
-                      <div className="flex items-center gap-[10px] min-w-0">
-                        {selectedCrypto.icon}
-                        <div className="min-w-0 leading-tight">
-                          <div className="text-[10.5px] text-[#64758b]">Cryptocurrency</div>
-                          <div className="text-[13.5px] font-semibold text-white truncate">
-                            {selectedCrypto.name}
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <span className="text-[13.5px] text-[#8e9bb0]">
-                        Select Cryptocurrency Wallet
+                    <PaymentProductLogo method={selectedMethod} size="compact" />
+                    <div className="flex-1 min-w-0 flex flex-col justify-center">
+                      <span className="text-[12px] leading-[16px] font-normal text-[#94a3b8] -mb-[2px]">
+                        Payment Method
                       </span>
-                    )}
-                    <svg
-                      viewBox="0 0 16 16"
-                      className={`w-[16px] h-[16px] text-[#cbd5e1] shrink-0 transition-transform ${
-                        cryptoOpen ? 'rotate-180' : ''
-                      }`}
-                      fill="none"
-                    >
-                      <path
-                        d="M4.2 6.2L8 10L11.8 6.2"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
+                      <span className="text-[15px] leading-[20px] font-medium text-white truncate">
+                        {selectedMethod.label}
+                      </span>
+                    </div>
+                    <span className="w-[24px] h-[24px] text-white shrink-0 flex items-center justify-center">
+                      <FundingChevronRight24Svg />
+                    </span>
                   </button>
 
-                  {cryptoOpen && (
-                    <div
-                      role="listbox"
-                      aria-label="Cryptocurrency options"
-                      className="absolute left-0 right-0 top-[54px] rounded-[12px] bg-[#1a2234] border border-[#3d7eff]/60 shadow-2xl overflow-hidden z-40"
-                    >
-                      {/* Inline Search Field */}
-                      <div className="p-[10px] border-b border-white/[0.08]">
-                        <div className="h-[36px] rounded-[8px] bg-[#101729] border border-[#2d3a54] focus-within:border-[#3d7eff] px-[10px] flex items-center gap-[8px]">
-                          <svg viewBox="0 0 18 18" className="w-[15px] h-[15px] text-[#8e9bb0] shrink-0" fill="none">
-                            <circle cx="8" cy="8" r="5.2" stroke="currentColor" strokeWidth="1.6" />
-                            <path d="M12 12L15.2 15.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                          </svg>
-                          <input
-                            type="text"
-                            autoFocus
-                            value={cryptoQuery}
-                            onChange={(e) => setCryptoQuery(e.target.value)}
-                            placeholder="Search"
-                            className="w-full bg-transparent border-0 outline-none text-[13px] text-white placeholder-[#64758b]"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="max-h-[300px] overflow-y-auto xm-scroll-container divide-y divide-white/[0.06]">
-                        {filteredCryptos.length === 0 ? (
-                          <div className="py-[18px] text-center text-[12.5px] text-[#8e9bb0]">
-                            No cryptocurrencies found
+                  {/* CRYPTOCURRENCIES: Exact Searchable 7-Option Combobox (328x48 + 328x320 overlay with 48px search box) */}
+                  {selectedMethod.kind === 'crypto' && (
+                    <div className="relative" ref={cryptoBoxRef}>
+                      <button
+                        type="button"
+                        role="combobox"
+                        aria-expanded={cryptoOpen}
+                        data-testid="deposit-form_bitcoinWallet"
+                        aria-label="Select Cryptocurrency Wallet"
+                        onClick={() => setCryptoOpen((o) => !o)}
+                        className={`w-full h-[48px] rounded-[10px] border bg-[#0f172a] px-[16px] flex items-center justify-between gap-[10px] text-left transition-colors cursor-pointer ${
+                          cryptoOpen
+                            ? 'border-[#3b82f6] ring-2 ring-[#3b82f6]/35'
+                            : 'border-[#334155] hover:border-[#475569]'
+                        }`}
+                      >
+                        {selectedCrypto ? (
+                          <div className="flex items-center gap-[12px] min-w-0">
+                            {selectedCrypto.icon}
+                            <div className="min-w-0 flex flex-col justify-center">
+                              <span className="text-[12px] leading-[18px] text-[#94a3b8] -mb-[2px]">
+                                Cryptocurrency
+                              </span>
+                              <span className="text-[15px] leading-[20px] font-medium text-white truncate">
+                                {selectedCrypto.name}
+                              </span>
+                            </div>
                           </div>
                         ) : (
-                          filteredCryptos.map((coin) => {
-                            const active = selectedCrypto?.id === coin.id;
-                            return (
+                          <span className="text-[14px] leading-[20px] text-[#94a3b8]">
+                            Select Cryptocurrency Wallet
+                          </span>
+                        )}
+                        <svg
+                          viewBox="0 0 24 24"
+                          className={`w-[20px] h-[20px] text-white shrink-0 transition-transform ${
+                            cryptoOpen ? 'rotate-180' : ''
+                          }`}
+                          fill="none"
+                        >
+                          <path
+                            fillRule="evenodd"
+                            clipRule="evenodd"
+                            d="M5.29289 8.29289C5.68342 7.90237 6.31658 7.90237 6.70711 8.29289L12 13.5858L17.2929 8.29289C17.6834 7.90237 18.3166 7.90237 18.7071 8.29289C19.0976 8.68342 19.0976 9.31658 18.7071 9.70711L12.7071 15.7071C12.3166 16.0976 11.6834 16.0976 11.2929 15.7071L5.29289 9.70711C4.90237 9.31658 4.90237 8.68342 5.29289 8.29289Z"
+                            fill="currentColor"
+                          />
+                        </svg>
+                      </button>
+
+                      {cryptoOpen && (
+                        <div
+                          role="listbox"
+                          aria-label="Cryptocurrency options"
+                          className="absolute left-0 right-0 top-[50px] max-h-[320px] rounded-[12px] bg-[#1e2738]/95 backdrop-blur-lg border border-[#334155] shadow-2xl flex flex-col overflow-hidden z-40"
+                        >
+                          {/* Full-width 48px Search Bar with Verbatim 16x16 Search SVG */}
+                          <div className="h-[48px] rounded-[10px] bg-[#0f172a] border border-[#334155] focus-within:border-[#3b82f6] focus-within:ring-2 focus-within:ring-[#3b82f6]/35 px-[14px] flex items-center gap-[10px] shrink-0">
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 16 16"
+                              fill="none"
+                              className="w-[16px] h-[16px] shrink-0 block"
+                            >
+                              <path
+                                fillRule="evenodd"
+                                clipRule="evenodd"
+                                d="M7.66671 2.66668C4.90528 2.66668 2.66671 4.90525 2.66671 7.66668C2.66671 10.4281 4.90528 12.6667 7.66671 12.6667C9.00877 12.6667 10.2273 12.1379 11.1255 11.2774C11.1462 11.2486 11.1695 11.2211 11.1954 11.1953C11.2212 11.1694 11.2487 11.1461 11.2775 11.1254C12.138 10.2273 12.6667 9.00871 12.6667 7.66668C12.6667 4.90525 10.4281 2.66668 7.66671 2.66668ZM12.5917 11.6489C13.4725 10.561 14 9.17543 14 7.66668C14 4.16887 11.1645 1.33334 7.66671 1.33334C4.1689 1.33334 1.33337 4.16887 1.33337 7.66668C1.33337 11.1645 4.1689 14 7.66671 14C9.17549 14 10.561 13.4724 11.6489 12.5917L13.5286 14.4714C13.789 14.7318 14.2111 14.7318 14.4714 14.4714C14.7318 14.2111 14.7318 13.789 14.4715 13.5286L12.5917 11.6489Z"
+                                fill="#64758B"
+                              />
+                            </svg>
+                            <input
+                              type="text"
+                              autoFocus
+                              value={cryptoQuery}
+                              onChange={(e) => setCryptoQuery(e.target.value)}
+                              placeholder="Search"
+                              className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#64758b]"
+                            />
+                          </div>
+
+                          <div className="flex-1 overflow-y-auto xm-scroll-container">
+                            {filteredCryptos.length === 0 ? (
+                              <div className="py-[18px] text-center text-[13px] text-[#94a3b8]">
+                                No cryptocurrencies found
+                              </div>
+                            ) : (
+                              filteredCryptos.map((coin, idx) => {
+                                const active = selectedCrypto?.id === coin.id;
+                                return (
+                                  <button
+                                    key={coin.id}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={active}
+                                    onClick={() => {
+                                      setSelectedCrypto(coin);
+                                      setCryptoOpen(false);
+                                      setCryptoQuery('');
+                                    }}
+                                    className={`w-full h-[50px] px-[16px] flex items-center gap-[12px] text-left transition-colors cursor-pointer ${
+                                      idx < filteredCryptos.length - 1
+                                        ? 'border-b border-[#2b364d]'
+                                        : ''
+                                    } ${
+                                      active
+                                        ? 'bg-white/[0.09] text-white font-medium'
+                                        : 'text-white font-medium hover:bg-white/[0.06]'
+                                    }`}
+                                  >
+                                    {coin.icon}
+                                    <span className="text-[14px] leading-[20px] truncate">
+                                      {coin.name}
+                                    </span>
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ONLINE / LOCAL BANK TRANSFER: Exact Searchable Select Bank Combobox */}
+                  {selectedMethod.kind === 'bank-inr' && (
+                    <div className="relative" ref={bankBoxRef}>
+                      <button
+                        type="button"
+                        role="combobox"
+                        aria-expanded={bankOpen}
+                        aria-label="Select Bank"
+                        onClick={() => setBankOpen((o) => !o)}
+                        className={`w-full h-[48px] rounded-[10px] border bg-[#0f172a] px-[14px] flex items-center justify-between gap-[10px] text-left transition-colors cursor-pointer ${
+                          bankOpen
+                            ? 'border-[#3b82f6] ring-1 ring-[#3b82f6]/35'
+                            : 'border-[#334155] hover:border-[#475569]'
+                        }`}
+                      >
+                        {selectedBank ? (
+                          <div className="min-w-0 leading-tight">
+                            <div className="text-[11px] text-[#94a3b8]">Bank Name</div>
+                            <div className="text-[14px] font-medium text-white truncate">
+                              {selectedBank}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-[14px] text-[#94a3b8]">Select Bank</span>
+                        )}
+                        <svg
+                          viewBox="0 0 16 16"
+                          className={`w-[16px] h-[16px] text-[#cbd5e1] shrink-0 transition-transform ${
+                            bankOpen ? 'rotate-180' : ''
+                          }`}
+                          fill="none"
+                        >
+                          <path
+                            d="M4.2 6.2L8 10L11.8 6.2"
+                            stroke="currentColor"
+                            strokeWidth="1.75"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </button>
+
+                      {bankOpen && (
+                        <div
+                          role="listbox"
+                          className="absolute left-0 right-0 top-[52px] rounded-[12px] bg-[#1a2234] border border-[#3b82f6]/60 shadow-2xl overflow-hidden z-40"
+                        >
+                          <div className="p-[10px] border-b border-white/[0.08]">
+                            <div className="h-[36px] rounded-[8px] bg-[#0f172a] border border-[#334155] focus-within:border-[#3b82f6] px-[10px] flex items-center gap-[8px]">
+                              <svg viewBox="0 0 18 18" className="w-[15px] h-[15px] text-[#8e9bb0] shrink-0" fill="none">
+                                <circle cx="8" cy="8" r="5.2" stroke="currentColor" strokeWidth="1.6" />
+                                <path d="M12 12L15.2 15.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                              </svg>
+                              <input
+                                type="text"
+                                autoFocus
+                                value={bankQuery}
+                                onChange={(e) => setBankQuery(e.target.value)}
+                                placeholder="Search"
+                                className="w-full bg-transparent border-0 outline-none text-[13px] text-white placeholder-[#64758b]"
+                              />
+                            </div>
+                          </div>
+                          <div className="max-h-[240px] overflow-y-auto xm-scroll-container divide-y divide-white/[0.06]">
+                            {filteredBanks.map((bank) => (
                               <button
-                                key={coin.id}
+                                key={bank}
                                 type="button"
                                 role="option"
-                                aria-selected={active}
+                                aria-selected={selectedBank === bank}
                                 onClick={() => {
-                                  setSelectedCrypto(coin);
-                                  setCryptoOpen(false);
-                                  setCryptoQuery('');
+                                  setSelectedBank(bank);
+                                  setBankOpen(false);
+                                  setBankQuery('');
                                 }}
-                                className={`w-full h-[50px] px-[14px] flex items-center justify-between gap-[10px] text-left transition-colors cursor-pointer ${
-                                  active
+                                className={`w-full h-[46px] px-[14px] text-left text-[13.5px] flex items-center justify-between cursor-pointer transition-colors ${
+                                  selectedBank === bank
                                     ? 'bg-[#25324f] text-white font-semibold'
                                     : 'text-[#e2e8f0] hover:bg-white/[0.05]'
                                 }`}
                               >
-                                <span className="flex items-center gap-[12px] min-w-0">
-                                  {coin.icon}
-                                  <span className="text-[14px] truncate">{coin.name}</span>
-                                </span>
-                                {active && (
-                                  <svg viewBox="0 0 16 16" className="w-[15px] h-[15px] text-[#17b26a] shrink-0" fill="none">
-                                    <path
-                                      d="M3.5 8.5L6.5 11.5L12.5 5"
-                                      stroke="currentColor"
-                                      strokeWidth="2"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    />
-                                  </svg>
-                                )}
+                                <span>{bank}</span>
+                                {selectedBank === bank && <span className="text-[#22c55e]">✓</span>}
                               </button>
-                            );
-                          })
-                        )}
-                      </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
-                </div>
-              )}
 
-              {/* ONLINE / LOCAL BANK TRANSFER: Exact Searchable Select Bank Combobox */}
-              {selectedMethod.kind === 'bank-inr' && (
-                <div className="relative" ref={bankBoxRef}>
+                  {/* VOLET / E-WALLET: Wallet ID / Account Email Input */}
+                  {(selectedMethod.kind === 'volet' || selectedMethod.kind === 'ewallet') && (
+                    <div className="h-[48px] rounded-[10px] border border-[#334155] focus-within:border-[#3b82f6] bg-[#0f172a] px-[14px] flex flex-col justify-center transition-colors">
+                      {walletIdInput && (
+                        <div className="text-[11px] text-[#94a3b8] leading-[14px]">
+                          {selectedMethod.kind === 'volet'
+                            ? 'Wallet ID'
+                            : `${selectedMethod.label} Email`}
+                        </div>
+                      )}
+                      <input
+                        type="text"
+                        value={walletIdInput}
+                        onChange={(e) => setWalletIdInput(e.target.value)}
+                        placeholder={
+                          selectedMethod.kind === 'volet'
+                            ? 'Wallet ID'
+                            : `${selectedMethod.label} Account Email`
+                        }
+                        className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#94a3b8]"
+                      />
+                    </div>
+                  )}
+
+                  {/* PRIMARY DEPOSIT AMOUNT INPUT (48px Floating Label + Verbatim Red Validation) */}
+                  <div>
+                    <FloatingCurrencyInput
+                      label={`Deposit Amount (${selectedMethod.currency})`}
+                      value={amountInput}
+                      onChange={handlePrimaryAmountChange}
+                      onBlur={handleAmountBlur}
+                      hasError={Boolean(amountErrorNode)}
+                    />
+
+                    {amountErrorNode && (
+                      <div className="mt-[6px] text-[12px] leading-[16px] font-medium text-[#ef4444]">
+                        {amountErrorNode}
+                      </div>
+                    )}
+
+                    <div className="mt-[6px] text-right text-[12px] leading-[16px] font-medium text-[#22c55e]">
+                      No fee
+                    </div>
+
+                    {/* TWO-WAY EDITABLE USD REFERENCE CONVERSION FIELD (1 USD = 97.05 INR) */}
+                    {selectedMethod.currency === 'INR' && (
+                      <div className="mt-[6px]">
+                        <FloatingCurrencyInput
+                          label="Deposit Amount (USD)"
+                          value={usdRefInput}
+                          onChange={handleUsdRefChange}
+                        />
+                        <div className="mt-[6px] text-[12px] leading-[16px] font-medium text-[#3b82f6]">
+                          The figure above should only be regarded as reference.
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Non-Interactive Outlined Min / Max Limit Badges (30px height, matches live XM badge-style) */}
+                    <div className="mt-[12px] flex items-center gap-[8px] flex-wrap">
+                      <span className="h-[30px] px-[12px] rounded-full border border-[#334155] bg-transparent text-[13px] leading-[18px] font-medium text-white inline-flex items-center tabular-nums">
+                        Min {selectedMethod.minAmount} {selectedMethod.currency}
+                      </span>
+                      <span className="h-[30px] px-[12px] rounded-full border border-[#334155] bg-transparent text-[13px] leading-[18px] font-medium text-white inline-flex items-center tabular-nums">
+                        Max {selectedMethod.maxAmount} {selectedMethod.currency}
+                      </span>
+                    </div>
+
+                    {/* Info Links opening Exact Live XM Center Modals */}
+                    <div className="mt-[14px] space-y-[8px] text-[12px] text-[#3b82f6] font-medium">
+                      {selectedMethod.hasLimitsModal && (
+                        <button
+                          type="button"
+                          onClick={() => setInfoModal('limits')}
+                          className="inline-flex items-center gap-[5px] hover:underline cursor-pointer"
+                        >
+                          <span>How limits are defined</span>
+                          <span className="w-[14px] h-[14px] rounded-full border border-[#3b82f6]/80 inline-flex items-center justify-center text-[9.5px] leading-none">
+                            i
+                          </span>
+                        </button>
+                      )}
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setInfoModal('important')}
+                          className="inline-flex items-center gap-[5px] hover:underline cursor-pointer"
+                        >
+                          <span>Important Info</span>
+                          <span className="w-[14px] h-[14px] rounded-full border border-[#3b82f6]/80 inline-flex items-center justify-center text-[9.5px] leading-none">
+                            i
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* COMPLIANCE CHECKBOXES (Verbatim from live my.xm.com per payment type) */}
+                  {isCryptoGateway && (
+                    <div className="mt-[10px] flex flex-col gap-[14px]">
+                      <GreenCheckCheckbox checked={ack1} onChange={setAck1}>
+                        XM only accepts and processes cryptocurrency deposits/withdrawals based on
+                        the instructions received by you. The total deposit amount made via
+                        cryptocurrencies needs to be withdrawn/refunded via the same method as per
+                        the company&rsquo;s withdrawal procedure.
+                      </GreenCheckCheckbox>
+
+                      <GreenCheckCheckbox checked={ack2} onChange={setAck2}>
+                        Your trading account credentials should be kept strictly confidential. You
+                        acknowledge and agree that any instruction or communication transmitted via
+                        our online trading facility or through your trading account is made on your
+                        own risk and you hereby expressly authorize us to rely and act upon any
+                        instruction we believe, in good faith, to have been duly given or authorized
+                        by you.
+                      </GreenCheckCheckbox>
+                    </div>
+                  )}
+
+                  {(selectedMethod.kind === 'bank-inr' ||
+                    selectedMethod.kind === 'upi' ||
+                    selectedMethod.kind === 'wire') && (
+                    <div className="mt-[10px]">
+                      <GreenCheckCheckbox checked={ack1} onChange={setAck1}>
+                        I declare that the deposit to be made in my XM trading account will be
+                        funded{' '}
+                        <strong className="font-semibold text-[#cbd5e1]">
+                          from a bank account registered on my name, as depicted on my passport/ID
+                          card, which duly matches the name used to register my XM trading
+                          account(s)
+                        </strong>
+                        . I understand that XM does not accept deposits from bank accounts not
+                        registered/belonging to me.
+                      </GreenCheckCheckbox>
+                    </div>
+                  )}
+
+                  {/* Primary Deposit CTA (Exact 328x48, 16px semibold, #1570ef active / #1a2234 disabled + iOS spinner while confirmation popup is open) */}
                   <button
-                    type="button"
-                    role="combobox"
-                    aria-expanded={bankOpen}
-                    aria-label="Select Bank"
-                    onClick={() => setBankOpen((o) => !o)}
-                    className={`w-full h-[50px] rounded-[10px] border bg-[#141c2f] px-[12px] flex items-center justify-between gap-[10px] text-left transition-colors cursor-pointer ${
-                      bankOpen
-                        ? 'border-[#3d7eff] ring-2 ring-[#3d7eff]/20'
-                        : 'border-[#2d3a54] hover:border-[#42547a]'
+                    type="submit"
+                    disabled={!canSubmit || cryptoConfirmOpen}
+                    className={`mt-[14px] w-full h-[48px] rounded-[10px] text-[16px] font-semibold inline-flex items-center justify-center transition-colors ${
+                      canSubmit && !cryptoConfirmOpen
+                        ? 'bg-[#1570ef] hover:bg-[#1d7dfa] text-white cursor-pointer'
+                        : 'bg-[#1a2234] border border-[#253048] text-[#64758b] cursor-not-allowed'
                     }`}
                   >
-                    {selectedBank ? (
-                      <div className="min-w-0 leading-tight">
-                        <div className="text-[10.5px] text-[#64758b]">Bank Name</div>
-                        <div className="text-[13.5px] font-semibold text-white truncate">
-                          {selectedBank}
-                        </div>
-                      </div>
+                    {cryptoConfirmOpen ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="w-[20px] h-[20px] text-[#64758b] animate-spin"
+                        fill="none"
+                      >
+                        <path
+                          d="M12 3V6M12 18V21M3 12H6M18 12H21M5.64 5.64L7.76 7.76M16.24 16.24L18.36 18.36M18.36 5.64L16.24 7.76M7.76 16.24L5.64 18.36"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                      </svg>
                     ) : (
-                      <span className="text-[13.5px] text-[#8e9bb0]">Select Bank</span>
+                      'Deposit'
                     )}
-                    <svg
-                      viewBox="0 0 16 16"
-                      className={`w-[16px] h-[16px] text-[#cbd5e1] shrink-0 transition-transform ${
-                        bankOpen ? 'rotate-180' : ''
-                      }`}
-                      fill="none"
-                    >
-                      <path
-                        d="M4.2 6.2L8 10L11.8 6.2"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
                   </button>
+                </div>
+              )}
+            </form>
+          )}
 
-                  {bankOpen && (
-                    <div
-                      role="listbox"
-                      className="absolute left-0 right-0 top-[54px] rounded-[12px] bg-[#1a2234] border border-[#3d7eff]/60 shadow-2xl overflow-hidden z-40"
-                    >
-                      <div className="p-[10px] border-b border-white/[0.08]">
-                        <div className="h-[36px] rounded-[8px] bg-[#101729] border border-[#2d3a54] focus-within:border-[#3d7eff] px-[10px] flex items-center gap-[8px]">
-                          <svg viewBox="0 0 18 18" className="w-[15px] h-[15px] text-[#8e9bb0] shrink-0" fill="none">
-                            <circle cx="8" cy="8" r="5.2" stroke="currentColor" strokeWidth="1.6" />
-                            <path d="M12 12L15.2 15.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                          </svg>
-                          <input
-                            type="text"
-                            autoFocus
-                            value={bankQuery}
-                            onChange={(e) => setBankQuery(e.target.value)}
-                            placeholder="Search"
-                            className="w-full bg-transparent border-0 outline-none text-[13px] text-white placeholder-[#64758b]"
-                          />
-                        </div>
-                      </div>
-                      <div className="max-h-[240px] overflow-y-auto xm-scroll-container divide-y divide-white/[0.06]">
-                        {filteredBanks.map((bank) => (
+          {/* ==============================================================
+              VIEW 4: WITHDRAW (Zero-balance Deposit CTA + full withdrawal flow when funded)
+             ============================================================== */}
+          {view === 'withdraw' && (
+            <div className="flex flex-col gap-[16px]">
+              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0">
+                Withdraw
+              </h2>
+
+              {/* Active Account Card */}
+              <div
+                role={realAccounts.length > 1 ? 'button' : undefined}
+                tabIndex={realAccounts.length > 1 ? 0 : undefined}
+                onClick={
+                  realAccounts.length > 1 ? () => openAccountPicker('withdraw') : undefined
+                }
+                className={`w-full min-h-[88px] rounded-[12px] bg-[#182135] px-[16px] py-[10px] flex items-center justify-between text-left ${
+                  realAccounts.length > 1
+                    ? 'hover:bg-[#1e2940] transition-colors cursor-pointer'
+                    : ''
+                }`}
+              >
+                <div>
+                  <div className="flex items-center gap-[8px]">
+                    <span className="text-[14px] leading-[20px] font-medium text-white">
+                      {depositAccount.fullLabel}
+                    </span>
+                    <span className="h-[16px] px-[6px] py-[2px] rounded-[4px] bg-[#065f46] text-[#6ce9a6] text-[11px] leading-[14px] font-semibold inline-flex items-center">
+                      {depositAccount.accountType}
+                    </span>
+                  </div>
+                  <div className="text-[18px] leading-[28px] font-semibold text-white tabular-nums mt-[1px]">
+                    {depositAccount.balance.replace('$', '')} {depositAccount.currency}
+                  </div>
+                  <div className="text-[14px] leading-[20px] font-semibold text-[#64758b] tabular-nums">
+                    #{depositAccount.id}
+                  </div>
+                </div>
+                {realAccounts.length > 1 && (
+                  <svg viewBox="0 0 16 16" className="w-[16px] h-[16px] text-[#cbd5e1]" fill="none">
+                    <path
+                      d="M4.2 6.2L8 10L11.8 6.2"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+              </div>
+
+              {withdrawableUsd <= 0 ? (
+                <div className="rounded-[12px] bg-[#182135] p-[20px] flex flex-col items-center text-center gap-[12px]">
+                  <div className="w-[44px] h-[44px] rounded-full bg-[#253048] text-[#94a3b8] flex items-center justify-center">
+                    <FundingWithdraw24Svg />
+                  </div>
+                  <div className="text-[15px] font-semibold text-white leading-[22px]">
+                    No withdrawable funds available
+                  </div>
+                  <p className="m-0 text-[13px] leading-[19px] text-[#94a3b8]">
+                    {depositBalanceUsd > 0 ? (
+                      <>
+                        Your balance of{' '}
+                        <strong className="text-white">{depositAccount.balance}</strong> is
+                        currently tied up in open position Margin ({depositAccount.margin}). Close
+                        open positions or deposit additional funds to withdraw.
+                      </>
+                    ) : (
+                      <>
+                        You currently have{' '}
+                        <strong className="text-white">0.00 {depositAccount.currency}</strong>{' '}
+                        available to withdraw on{' '}
+                        <strong className="text-white">#{depositAccount.id}</strong>. Deposit funds
+                        to start trading or request withdrawals.
+                      </>
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setView('methods')}
+                    className="mt-[4px] w-full h-[46px] rounded-[10px] bg-[#3d7eff] hover:bg-[#2e6ef0] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                  >
+                    Deposit Funds
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleWithdrawSubmit} className="flex flex-col gap-[14px]">
+                  <div>
+                    <div className="text-[12px] font-medium text-[#94a3b8] mb-[8px]">
+                      Withdrawal Method
+                    </div>
+                    <div className="flex flex-col gap-[8px]">
+                      {WITHDRAW_METHODS.map((wm) => {
+                        const active = withdrawMethodId === wm.id;
+                        return (
                           <button
-                            key={bank}
+                            key={wm.id}
                             type="button"
-                            role="option"
-                            aria-selected={selectedBank === bank}
-                            onClick={() => {
-                              setSelectedBank(bank);
-                              setBankOpen(false);
-                              setBankQuery('');
-                            }}
-                            className={`w-full h-[46px] px-[14px] text-left text-[13.5px] flex items-center justify-between cursor-pointer transition-colors ${
-                              selectedBank === bank
-                                ? 'bg-[#25324f] text-white font-semibold'
-                                : 'text-[#e2e8f0] hover:bg-white/[0.05]'
+                            onClick={() => setWithdrawMethodId(wm.id)}
+                            className={`w-full h-[46px] rounded-[10px] px-[14px] flex items-center justify-between text-[13.5px] font-medium transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#182135] border-[1.5px] border-[#3d7eff] text-white'
+                                : 'bg-[#182135] border border-[#253048] text-[#cbd5e1] hover:border-[#3a4a6e]'
                             }`}
                           >
-                            <span>{bank}</span>
-                            {selectedBank === bank && <span className="text-[#17b26a]">✓</span>}
+                            <span>{wm.label}</span>
+                            {active && <span className="text-[#47cd89] text-[13px]">✓</span>}
                           </button>
-                        ))}
-                      </div>
+                        );
+                      })}
                     </div>
-                  )}
-                </div>
-              )}
+                  </div>
 
-              {/* VOLET / SKRILL / NETELLER: Wallet ID / Account Email Input (matches final_step_45.png) */}
-              {(selectedMethod.kind === 'volet' || selectedMethod.kind === 'ewallet') && (
-                <div className="h-[50px] rounded-[10px] border border-[#2d3a54] focus-within:border-[#3d7eff] bg-[#141c2f] px-[12px] flex flex-col justify-center transition-colors">
-                  {walletIdInput && (
-                    <div className="text-[10.5px] text-[#64758b] leading-[12px]">
-                      {selectedMethod.kind === 'volet' ? 'Wallet ID' : `${selectedMethod.label} Email`}
+                  <div className="h-[50px] rounded-[10px] border border-[#253048] focus-within:border-[#3d7eff] bg-[#141c2f] px-[12px] flex flex-col justify-center">
+                    <input
+                      type="text"
+                      value={withdrawDest}
+                      onChange={(e) => setWithdrawDest(e.target.value)}
+                      placeholder={
+                        (WITHDRAW_METHODS.find((m) => m.id === withdrawMethodId) ?? WITHDRAW_METHODS[0])
+                          .destPlaceholder
+                      }
+                      className="w-full bg-transparent border-0 outline-none text-[13.5px] text-white placeholder-[#8e9bb0]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="h-[50px] rounded-[10px] border border-[#253048] focus-within:border-[#3d7eff] bg-[#141c2f] px-[12px] flex items-center justify-between gap-[8px]">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={withdrawAmount}
+                        onChange={(e) =>
+                          setWithdrawAmount(e.target.value.replace(/[^0-9.]/g, ''))
+                        }
+                        placeholder={`Withdrawal Amount (${depositAccount.currency})`}
+                        className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#8e9bb0] tabular-nums"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setWithdrawAmount(withdrawableUsd.toFixed(2))}
+                        className="px-[10px] py-[4px] rounded-[6px] bg-[#253048] hover:bg-[#324160] text-[11.5px] font-semibold text-white cursor-pointer shrink-0"
+                      >
+                        Max
+                      </button>
                     </div>
-                  )}
-                  <input
-                    type="text"
-                    value={walletIdInput}
-                    onChange={(e) => setWalletIdInput(e.target.value)}
-                    placeholder={
-                      selectedMethod.kind === 'volet'
-                        ? 'Wallet ID'
-                        : `${selectedMethod.label} Account Email`
+                    <div className="mt-[6px] flex items-center justify-between text-[11.5px] text-[#94a3b8]">
+                      <span>Min 5.00 USD · Max {withdrawableUsd.toFixed(2)} USD</span>
+                      <span className="text-[#17b26a] font-medium">No fee</span>
+                    </div>
+                    {depositBalanceUsd - withdrawableUsd > 0.01 && (
+                      <div className="mt-[4px] text-[11px] text-[#f59e0b]">
+                        Locked in open Margin: {depositAccount.margin} (Free Margin:{' '}
+                        {depositAccount.freeMargin})
+                      </div>
+                    )}
+                  </div>
+
+                  <GreenCheckCheckbox checked={withdrawAck} onChange={setWithdrawAck}>
+                    I confirm that the withdrawal destination belongs to me and follows XM&rsquo;s
+                    return-to-source withdrawal priority policy.
+                  </GreenCheckCheckbox>
+
+                  <button
+                    type="submit"
+                    disabled={
+                      !withdrawDest.trim() ||
+                      !withdrawAck ||
+                      !(
+                        parseFloat(withdrawAmount) >= 5 &&
+                        parseFloat(withdrawAmount) <= withdrawableUsd + 0.005
+                      )
                     }
-                    className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#8e9bb0]"
-                  />
-                </div>
+                    className={`mt-[4px] w-full h-[48px] rounded-[10px] text-[14px] font-semibold transition-colors ${
+                      withdrawDest.trim() &&
+                      withdrawAck &&
+                      parseFloat(withdrawAmount) >= 5 &&
+                      parseFloat(withdrawAmount) <= withdrawableUsd + 0.005
+                        ? 'bg-[#3d7eff] hover:bg-[#2e6ef0] text-white cursor-pointer'
+                        : 'bg-[#182135] border border-[#253048] text-[#64758b] cursor-not-allowed'
+                    }`}
+                  >
+                    Withdraw
+                  </button>
+                </form>
               )}
+            </div>
+          )}
 
-              {/* DEPOSIT AMOUNT INPUT (auto-formats to .00 on blur + exact red min/max validation) */}
+          {/* ==============================================================
+              VIEW 5: INTERNAL TRANSFER
+             ============================================================== */}
+          {view === 'transfer' && (
+            <div className="flex flex-col gap-[16px]">
+              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0">
+                Internal Transfer
+              </h2>
+
               <div>
-                <div
-                  className={`h-[50px] rounded-[10px] border bg-[#141c2f] px-[12px] flex flex-col justify-center transition-colors ${
-                    amountError
-                      ? 'border-[#f04438]'
-                      : 'border-[#2d3a54] focus-within:border-[#3d7eff]'
-                  }`}
-                >
-                  {amountInput && (
-                    <div className="text-[10.5px] text-[#64758b] leading-[12px]">
-                      Deposit Amount ({selectedMethod.currency})
-                    </div>
-                  )}
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={amountInput}
-                    onChange={(e) => {
-                      const clean = e.target.value.replace(/[^0-9.]/g, '');
-                      setAmountInput(clean);
-                    }}
-                    onBlur={handleAmountBlur}
-                    placeholder={`Deposit Amount (${selectedMethod.currency})`}
-                    className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#8e9bb0] tabular-nums"
-                  />
-                </div>
-
-                {amountError && (
-                  <div className="mt-[6px] text-[12px] text-[#f04438] leading-[16px]">
-                    {amountError}
-                  </div>
-                )}
-
-                <div className="mt-[5px] text-right text-[11.5px] font-medium text-[#17b26a]">
-                  No fee
-                </div>
-
-                {/* INR Methods: Secondary USD Reference Field (matches live Online Bank Transfer!) */}
-                {selectedMethod.currency === 'INR' && (
-                  <div className="mt-[8px]">
-                    <div className="h-[50px] rounded-[10px] border border-[#2d3a54] bg-[#12192b] px-[12px] flex flex-col justify-center">
-                      <div className="text-[10.5px] text-[#64758b] leading-[12px]">
-                        Deposit Amount (USD)
-                      </div>
-                      <div className="text-[14px] text-[#cbd5e1] tabular-nums mt-[1px]">
-                        {usdEquivalent > 0 ? usdEquivalent.toFixed(2) : '0.00'}
-                      </div>
-                    </div>
-                    <div className="mt-[6px] text-[11.5px] text-[#3d7eff] leading-[15px]">
-                      The figure above should only be regarded as reference.
-                    </div>
-                  </div>
-                )}
-
-                {/* Outlined Limit Pills (30px height, clickable to prefill) */}
-                <div className="mt-[10px] flex items-center gap-[8px] flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAmountInput(selectedMethod.minAmount.toFixed(2));
-                      setAmountTouched(true);
-                    }}
-                    className="h-[30px] px-[12px] rounded-full bg-transparent hover:bg-white/[0.06] border border-[#3a4763] text-[12px] font-medium text-white cursor-pointer tabular-nums transition-colors"
-                  >
-                    Min {selectedMethod.minAmount} {selectedMethod.currency}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAmountInput(selectedMethod.maxAmount.toFixed(2));
-                      setAmountTouched(true);
-                    }}
-                    className="h-[30px] px-[12px] rounded-full bg-transparent hover:bg-white/[0.06] border border-[#3a4763] text-[12px] font-medium text-white cursor-pointer tabular-nums transition-colors"
-                  >
-                    Max {selectedMethod.maxAmount} {selectedMethod.currency}
-                  </button>
-                </div>
-
-                {/* Info Links opening EXACT Live XM Center Modals */}
-                <div className="mt-[14px] space-y-[8px] text-[12px] text-[#3d7eff] font-medium">
-                  {selectedMethod.hasLimitsModal && (
-                    <button
-                      type="button"
-                      onClick={() => setInfoModal('limits')}
-                      className="flex items-center gap-[6px] hover:underline cursor-pointer"
-                    >
-                      <span>How limits are defined</span>
-                      <span className="w-[14px] h-[14px] rounded-full border border-[#3d7eff]/70 inline-flex items-center justify-center text-[9.5px] leading-none">
-                        i
-                      </span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setInfoModal('important')}
-                    className="flex items-center gap-[6px] hover:underline cursor-pointer"
-                  >
-                    <span>Important Info</span>
-                    <span className="w-[14px] h-[14px] rounded-full border border-[#3d7eff]/70 inline-flex items-center justify-center text-[9.5px] leading-none">
-                      i
+                <div className="text-[12px] font-medium text-[#94a3b8] mb-[6px]">From Account</div>
+                <div className="w-full min-h-[88px] rounded-[12px] bg-[#182135] px-[16px] py-[10px] flex flex-col justify-center">
+                  <div className="flex items-center gap-[8px]">
+                    <span className="text-[14px] leading-[20px] font-medium text-white">
+                      {depositAccount.fullLabel}
                     </span>
-                  </button>
+                    <span className="h-[16px] px-[6px] py-[2px] rounded-[4px] bg-[#065f46] text-[#6ce9a6] text-[11px] leading-[14px] font-semibold inline-flex items-center">
+                      {depositAccount.accountType}
+                    </span>
+                  </div>
+                  <div className="text-[18px] leading-[28px] font-semibold text-white tabular-nums mt-[1px]">
+                    {depositAccount.balance.replace('$', '')} {depositAccount.currency}
+                  </div>
+                  <div className="text-[14px] leading-[20px] font-semibold text-[#64758b] tabular-nums">
+                    #{depositAccount.id}
+                  </div>
                 </div>
               </div>
 
-              {/* COMPLIANCE CHECKBOXES (Verbatim from live my.xm.com per payment type!) */}
-              {isCryptoGateway && (
-                <div className="mt-[6px] flex flex-col gap-[14px]">
-                  <GreenCheckCheckbox checked={ack1} onChange={setAck1}>
-                    XM only accepts and processes cryptocurrency deposits/withdrawals based on the
-                    instructions received by you. The total deposit amount made via cryptocurrencies
-                    needs to be withdrawn/refunded via the same method as per the company&rsquo;s
-                    withdrawal procedure.
-                  </GreenCheckCheckbox>
+              {otherRealAccounts.length === 0 ? (
+                <div className="rounded-[12px] bg-[#182135] p-[20px] flex flex-col items-center text-center gap-[12px]">
+                  <div className="w-[44px] h-[44px] rounded-full bg-[#253048] text-[#94a3b8] flex items-center justify-center">
+                    <FundingTransfer24Svg />
+                  </div>
+                  <div className="text-[15px] font-semibold text-white leading-[22px]">
+                    Additional Real account required
+                  </div>
+                  <p className="m-0 text-[13px] leading-[19px] text-[#94a3b8]">
+                    Internal transfers move funds instantly between your Real XM trading accounts
+                    with 0% fee. Open an additional Real account to transfer funds.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRightDrawer('create-account')}
+                    className="mt-[4px] w-full h-[46px] rounded-[10px] bg-[#3d7eff] hover:bg-[#2e6ef0] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                  >
+                    Open Additional Account
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleTransferSubmit} className="flex flex-col gap-[14px]">
+                  {effectiveTransferToAcc && (
+                    <div className="flex justify-center -my-[4px]">
+                      <button
+                        type="button"
+                        aria-label="Swap From and To accounts"
+                        onClick={() => {
+                          const prevFrom = depositAccount.id;
+                          setSelectedAccountId(effectiveTransferToAcc.id);
+                          setTransferToId(prevFrom);
+                        }}
+                        className="w-[36px] h-[36px] rounded-full bg-[#182135] hover:bg-[#253048] border border-[#253048] text-white flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        ⇅
+                      </button>
+                    </div>
+                  )}
 
-                  <GreenCheckCheckbox checked={ack2} onChange={setAck2}>
-                    Your trading account credentials should be kept strictly confidential. You
-                    acknowledge and agree that any instruction or communication transmitted via our
-                    online trading facility or through your trading account is made on your own risk
-                    and you hereby expressly authorize us to rely and act upon any instruction we
-                    believe, in good faith, to have been duly given or authorized by you.
-                  </GreenCheckCheckbox>
+                  <div>
+                    <div className="text-[12px] font-medium text-[#94a3b8] mb-[6px]">To Account</div>
+                    <div className="flex flex-col gap-[8px]">
+                      {otherRealAccounts.map((acc) => {
+                        const active = effectiveTransferToAcc?.id === acc.id;
+                        return (
+                          <button
+                            key={acc.id}
+                            type="button"
+                            onClick={() => setTransferToId(acc.id)}
+                            className={`w-full rounded-[12px] p-[14px] text-left flex items-center justify-between transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#182135] border-[1.5px] border-[#3d7eff]'
+                                : 'bg-[#182135] border border-transparent hover:bg-[#1e2940]'
+                            }`}
+                          >
+                            <div>
+                              <div className="text-[13.5px] font-medium text-white">
+                                {acc.fullLabel}
+                              </div>
+                              <div className="text-[15px] font-semibold text-white tabular-nums mt-[2px]">
+                                {acc.balance.replace('$', '')} {acc.currency}
+                              </div>
+                              <div className="text-[12.5px] text-[#64758b] tabular-nums">
+                                #{acc.id}
+                              </div>
+                            </div>
+                            <span className="h-[16px] px-[6px] py-[2px] rounded-[4px] bg-[#065f46] text-[#6ce9a6] text-[11px] leading-[14px] font-semibold inline-flex items-center">
+                              Real
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="h-[50px] rounded-[10px] border border-[#253048] focus-within:border-[#3d7eff] bg-[#141c2f] px-[12px] flex items-center justify-between gap-[8px]">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={transferAmount}
+                        onChange={(e) =>
+                          setTransferAmount(e.target.value.replace(/[^0-9.]/g, ''))
+                        }
+                        placeholder="Transfer Amount (USD)"
+                        className="w-full bg-transparent border-0 outline-none text-[14px] text-white placeholder-[#8e9bb0] tabular-nums"
+                      />
+                      <button
+                        type="button"
+                        disabled={withdrawableUsd <= 0}
+                        onClick={() => setTransferAmount(withdrawableUsd.toFixed(2))}
+                        className="px-[10px] py-[4px] rounded-[6px] bg-[#253048] hover:bg-[#324160] disabled:opacity-40 text-[11.5px] font-semibold text-white cursor-pointer shrink-0"
+                      >
+                        Max
+                      </button>
+                    </div>
+                    <div className="mt-[6px] flex items-center justify-between text-[11.5px] text-[#94a3b8]">
+                      <span>Available: {withdrawableUsd.toFixed(2)} USD</span>
+                      <span className="text-[#17b26a] font-medium">Instant · 0% Fee</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={
+                      !effectiveTransferToAcc ||
+                      !(
+                        parseFloat(transferAmount) > 0 &&
+                        parseFloat(transferAmount) <= withdrawableUsd + 0.005
+                      )
+                    }
+                    className={`mt-[4px] w-full h-[48px] rounded-[10px] text-[14px] font-semibold transition-colors ${
+                      effectiveTransferToAcc &&
+                      parseFloat(transferAmount) > 0 &&
+                      parseFloat(transferAmount) <= withdrawableUsd + 0.005
+                        ? 'bg-[#3d7eff] hover:bg-[#2e6ef0] text-white cursor-pointer'
+                        : 'bg-[#182135] border border-[#253048] text-[#64758b] cursor-not-allowed'
+                    }`}
+                  >
+                    Submit Transfer
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+
+          {/* ==============================================================
+              VIEW 6: TRANSACTIONS HISTORY
+             ============================================================== */}
+          {view === 'history' && (
+            <div className="flex flex-col gap-[16px]">
+              <h2 className="text-[20px] leading-[28px] font-bold text-white m-0">
+                Transactions History
+              </h2>
+
+              {/* Filter Pills */}
+              <div className="flex items-center gap-[6px] overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: 'All', label: 'All' },
+                    { id: 'Deposit', label: 'Deposits' },
+                    { id: 'Withdrawal', label: 'Withdrawals' },
+                    { id: 'Transfer', label: 'Transfers' },
+                  ] as const
+                ).map((tab) => {
+                  const active = historyFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setHistoryFilter(tab.id)}
+                      className={`h-[32px] px-[12px] rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-white text-[#0f172a]'
+                          : 'bg-[#182135] text-[#cbd5e1] hover:bg-[#222f49]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {accountTransactions.length === 0 ? (
+                <div className="rounded-[12px] bg-[#182135] p-[24px] flex flex-col items-center text-center gap-[10px]">
+                  <div className="w-[44px] h-[44px] rounded-full bg-[#253048] text-[#94a3b8] flex items-center justify-center">
+                    <FundingHistory24Svg />
+                  </div>
+                  <div className="text-[15px] font-semibold text-white">
+                    No transactions found
+                  </div>
+                  <p className="m-0 text-[12.5px] leading-[18px] text-[#94a3b8]">
+                    {historyFilter === 'All'
+                      ? `Account #${depositAccount.id} has no funding transactions yet.`
+                      : `No ${historyFilter.toLowerCase()} transactions recorded on #${depositAccount.id}.`}
+                  </p>
+                  {historyFilter !== 'Withdrawal' && historyFilter !== 'Transfer' && (
+                    <button
+                      type="button"
+                      onClick={() => setView('methods')}
+                      className="mt-[6px] h-[40px] px-[18px] rounded-[10px] bg-[#3d7eff] hover:bg-[#2e6ef0] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      Make a Deposit
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-[10px]">
+                  {accountTransactions.map((tx) => {
+                    const isIncomingTransfer =
+                      tx.type === 'Transfer' && tx.method.includes(`→ #${depositAccount.id}`);
+                    const isOutgoingTransfer =
+                      tx.type === 'Transfer' && !isIncomingTransfer;
+                    const isPositive = tx.type === 'Deposit' || isIncomingTransfer;
+                    const isNegative = tx.type === 'Withdrawal' || isOutgoingTransfer;
+                    const cleanAmount = tx.amount.replace(/^[+-]/, '');
+                    const displayAmount =
+                      tx.type === 'Transfer'
+                        ? `${isIncomingTransfer ? '+' : '-'}${cleanAmount}`
+                        : tx.amount;
+                    return (
+                      <div
+                        key={tx.id}
+                        className="rounded-[12px] bg-[#182135] px-[16px] py-[14px] flex items-center justify-between gap-[12px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-[8px]">
+                            <span className="text-[13.5px] font-semibold text-white">
+                              {tx.type}
+                            </span>
+                            <span className="px-[6px] py-[1px] rounded-[4px] bg-[#065f46] text-[#6ce9a6] text-[10.5px] font-semibold">
+                              {tx.status}
+                            </span>
+                          </div>
+                          <div className="text-[12px] text-[#cbd5e1] truncate mt-[2px]">
+                            {tx.method}
+                          </div>
+                          <div className="text-[11.5px] text-[#64758b] tabular-nums mt-[2px]">
+                            #{depositAccount.id} · {tx.date}
+                          </div>
+                        </div>
+                        <div
+                          className={`text-[14px] font-semibold tabular-nums shrink-0 ${
+                            isPositive
+                              ? 'text-[#47cd89]'
+                              : isNegative
+                                ? 'text-[#f97066]'
+                                : 'text-white'
+                          }`}
+                        >
+                          {displayAmount}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
-
-              {(selectedMethod.kind === 'bank-inr' || selectedMethod.kind === 'upi' || selectedMethod.kind === 'wire') && (
-                <div className="mt-[6px]">
-                  <GreenCheckCheckbox checked={ack1} onChange={setAck1}>
-                    I declare that the deposit to be made in my XM trading account will be funded
-                    from a bank account registered on my name, as depicted on my passport/ID card,
-                    which duly matches the name used to register my XM trading account(s). I
-                    understand that XM does not accept deposits from bank accounts not
-                    registered/belonging to me.
-                  </GreenCheckCheckbox>
-                </div>
-              )}
-
-              {/* Primary Deposit CTA (exact 48px height, #3d7eff active / muted slate disabled) */}
-              <button
-                type="submit"
-                disabled={!canSubmit}
-                className={`mt-[10px] w-full h-[48px] rounded-[10px] text-[14px] font-semibold transition-colors ${
-                  canSubmit
-                    ? 'bg-[#3d7eff] hover:bg-[#2e6ef0] text-white cursor-pointer'
-                    : 'bg-[#1f283b] border border-white/[0.08] text-[#64758b] cursor-not-allowed'
-                }`}
-              >
-                Deposit
-              </button>
-            </form>
+            </div>
           )}
         </div>
       </aside>
 
       {/* ====================================================================
-          CENTER MODAL 1: "How limits are defined" (Exact 512px live XM modal)
+          UPI PRE-DEPOSIT NOTICE MODAL ("funding_guard" — Exact 664x356 live XM modal)
+         ==================================================================== */}
+      {upiPreNoticeOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-analytics-name="funding_guard"
+          aria-label="Before you proceed with a deposit via UPI"
+          onClick={() => {
+            setUpiPreNoticeOpen(false);
+            setView('methods');
+          }}
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[664px] rounded-[20px] bg-[#1e2738] border border-white/[0.06] p-[24px] shadow-2xl"
+          >
+            <div className="flex items-start justify-between">
+              <div className="w-[40px] h-[40px] rounded-[10px] border border-[#334155] bg-[#1e2738] flex items-center justify-center text-[#cbd5e1]">
+                <svg viewBox="0 0 21 20" className="w-[21px] h-[20px] block" fill="none">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M10.5 2.49998C6.35784 2.49998 2.99998 5.85784 2.99998 9.99998C2.99998 14.1421 6.35784 17.5 10.5 17.5C14.6421 17.5 18 14.1421 18 9.99998C18 5.85784 14.6421 2.49998 10.5 2.49998ZM1.33331 9.99998C1.33331 4.93737 5.43737 0.833313 10.5 0.833313C15.5626 0.833313 19.6666 4.93737 19.6666 9.99998C19.6666 15.0626 15.5626 19.1666 10.5 19.1666C5.43737 19.1666 1.33331 15.0626 1.33331 9.99998ZM10.5 5.83331C10.9602 5.83331 11.3333 6.20641 11.3333 6.66665V9.99998C11.3333 10.4602 10.9602 10.8333 10.5 10.8333C10.0397 10.8333 9.66665 10.4602 9.66665 9.99998V6.66665C9.66665 6.20641 10.0397 5.83331 10.5 5.83331ZM9.66665 13.3333C9.66665 12.8731 10.0397 12.5 10.5 12.5H10.5083C10.9685 12.5 11.3416 12.8731 11.3416 13.3333C11.3416 13.7935 10.9685 14.1666 10.5083 14.1666H10.5C10.0397 14.1666 9.66665 13.7935 9.66665 13.3333Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </div>
+              <button
+                type="button"
+                aria-label="Close UPI pre-deposit notice"
+                onClick={() => {
+                  setUpiPreNoticeOpen(false);
+                  setView('methods');
+                }}
+                className="w-[28px] h-[28px] rounded-[6px] text-white hover:text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block" fill="none">
+                  <path
+                    d="M18 6L6 18M6 6L18 18"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <p className="mt-[18px] mb-0 text-[16px] leading-[24px] font-semibold text-white">
+              Before you proceed with a deposit via UPI, please note the following:
+            </p>
+
+            <ul className="mt-[12px] mb-0 pl-[20px] space-y-[10px] text-[14px] leading-[20px] text-[#94a3b8] list-disc">
+              <li>
+                UPI deposits may take up to{' '}
+                <strong className="font-semibold text-[#53b1fd]">20 minutes</strong> to be credited
+                after payment. If your deposit takes longer, please contact{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUpiPreNoticeOpen(false);
+                    setRightDrawer(null);
+                    openSupport();
+                  }}
+                  className="font-semibold text-[#53b1fd] hover:underline cursor-pointer bg-transparent border-0 p-0 inline"
+                >
+                  Live Chat
+                </button>
+                .
+              </li>
+              <li>
+                <strong className="font-semibold text-[#f97066]">ATTENTION:</strong> Follow the
+                instructions on the payment page carefully and make sure the{' '}
+                <strong className="font-semibold text-[#e2e8f0]">
+                  UTR/UPI ID is submitted immediately after payment.
+                </strong>{' '}
+                If this step is missed, the funds will not be credited.
+              </li>
+            </ul>
+
+            <button
+              type="button"
+              onClick={() => setUpiPreNoticeOpen(false)}
+              className="mt-[28px] w-full h-[56px] rounded-[10px] bg-[#0b77f5] hover:bg-[#1d84ff] text-white text-[16px] font-semibold transition-colors cursor-pointer"
+            >
+              Accept and Continue
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          CENTER MODAL 1: "How limits are defined" (Exact 520x388 live XM modal)
          ==================================================================== */}
       {infoModal === 'limits' && (
         <div
@@ -1442,65 +2505,65 @@ export const FundingDrawer: React.FC = () => {
           aria-modal="true"
           aria-label="How limits are defined"
           onClick={() => setInfoModal(null)}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[512px] rounded-[20px] bg-[#1e273b] border border-white/[0.08] p-[24px] shadow-2xl"
+            className="w-full max-w-[520px] rounded-[20px] bg-[#1e2738] border border-white/[0.06] p-[24px] shadow-2xl"
           >
-            <div className="flex items-start justify-between mb-[16px]">
-              <div className="w-[40px] h-[40px] rounded-[10px] bg-[#26324d] border border-white/[0.1] flex items-center justify-center text-[#3d7eff]">
-                <svg viewBox="0 0 20 20" className="w-[20px] h-[20px]" fill="none">
-                  <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.6" />
-                  <path d="M10 9V13.8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                  <circle cx="10" cy="6.6" r="1" fill="currentColor" />
+            <div className="flex items-start justify-between">
+              <div className="w-[40px] h-[40px] rounded-[10px] border border-[#334155] bg-[#1e2738] flex items-center justify-center text-[#cbd5e1]">
+                <svg viewBox="0 0 20 20" className="w-[20px] h-[20px] block" fill="none">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M10 2.503a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm-9.167 7.5a9.167 9.167 0 1 1 18.334 0 9.167 9.167 0 0 1-18.334 0Zm8.334-3.334c0-.46.373-.833.833-.833h.008a.833.833 0 0 1 0 1.667H10a.833.833 0 0 1-.833-.834ZM10 9.17c.46 0 .834.373.834.834v3.333a.833.833 0 1 1-1.667 0v-3.333c0-.46.373-.834.833-.834Z"
+                    fill="currentColor"
+                  />
                 </svg>
               </div>
               <button
                 type="button"
                 aria-label="Close limits modal"
                 onClick={() => setInfoModal(null)}
-                className="w-[28px] h-[28px] rounded-lg hover:bg-white/10 text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+                className="w-[28px] h-[28px] rounded-[6px] text-white hover:text-[#cbd5e1] flex items-center justify-center cursor-pointer"
               >
-                <svg viewBox="0 0 16 16" className="w-[15px] h-[15px]" fill="none">
-                  <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block" fill="none">
+                  <path
+                    d="M18 6L6 18M6 6L18 18"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
                 </svg>
               </button>
             </div>
 
-            <h3 className="text-[19px] font-bold text-white leading-[26px] m-0">
+            <h3 className="mt-[18px] mb-0 text-[18px] font-bold text-white leading-[26px]">
               How limits are defined
             </h3>
 
-            <div className="mt-[12px] space-y-[12px] text-[13.5px] leading-[20px] text-[#cbd5e1]">
+            <div className="mt-[12px] space-y-[12px] text-[14px] leading-[20px] text-[#94a3b8]">
               <p className="m-0">
                 Your maximum amount for this deposit method is determined by two limits: a
                 transaction limit and a remaining total limit. The lower of the two will apply to
                 your deposit.
               </p>
 
-              <div className="rounded-[12px] bg-[#141c2f] border border-white/[0.06] p-[14px] space-y-[8px] tabular-nums">
-                <div className="flex items-center justify-between">
-                  <span className="text-[#8e9bb0]">Remaining deposit limit:</span>
-                  <span className="font-semibold text-white">
-                    {selectedMethod.monthlyLimitUsd} USD
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[#8e9bb0]">Transaction deposit limit:</span>
-                  <span className="font-semibold text-white">
-                    {selectedMethod.txnLimitUsd} USD
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[#8e9bb0]">Monthly deposit limit:</span>
-                  <span className="font-semibold text-white">
-                    {selectedMethod.monthlyLimitUsd} USD
-                  </span>
-                </div>
+              <div className="space-y-[2px] tabular-nums">
+                <p className="m-0">
+                  Remaining deposit limit: {selectedMethod.monthlyLimitUsd} USD
+                </p>
+                <p className="m-0">
+                  Transaction deposit limit: {selectedMethod.txnLimitUsd} USD
+                </p>
+                <p className="m-0">
+                  Monthly deposit limit: {selectedMethod.monthlyLimitUsd} USD
+                </p>
               </div>
 
-              <p className="m-0 text-[#94a3b8]">
+              <p className="m-0">
                 Your maximum deposit limits are determined by your XM Traders Club status. Higher
                 statuses unlock higher limits.
               </p>
@@ -1513,7 +2576,7 @@ export const FundingDrawer: React.FC = () => {
                 setRightDrawer(null);
                 navigate('traders-club');
               }}
-              className="mt-[20px] w-full h-[46px] rounded-[10px] bg-[#3d7eff] hover:bg-[#2e6ef0] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+              className="mt-[24px] w-full h-[56px] rounded-[10px] bg-[#2f6fed] hover:bg-[#3b7bf6] text-white text-[16px] font-semibold transition-colors cursor-pointer"
             >
               View my status
             </button>
@@ -1522,7 +2585,7 @@ export const FundingDrawer: React.FC = () => {
       )}
 
       {/* ====================================================================
-          CENTER MODAL 2: "Important Info" -> "Please note the following:"
+          CENTER MODAL 2: "Important Info" -> "Please note the following:" (Exact 520px live XM modal)
          ==================================================================== */}
       {infoModal === 'important' && (
         <div
@@ -1530,69 +2593,196 @@ export const FundingDrawer: React.FC = () => {
           aria-modal="true"
           aria-label="Important Info"
           onClick={() => setInfoModal(null)}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[512px] rounded-[20px] bg-[#1e273b] border border-white/[0.08] p-[24px] shadow-2xl max-h-[85vh] overflow-y-auto xm-scroll-container"
+            className="w-full max-w-[520px] rounded-[20px] bg-[#1e2738] border border-white/[0.06] p-[24px] shadow-2xl max-h-[85vh] overflow-y-auto xm-scroll-container"
           >
-            <div className="flex items-start justify-between mb-[16px]">
-              <div className="w-[40px] h-[40px] rounded-[10px] bg-[#26324d] border border-white/[0.1] flex items-center justify-center text-[#3d7eff]">
-                <svg viewBox="0 0 20 20" className="w-[20px] h-[20px]" fill="none">
-                  <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.6" />
-                  <path d="M10 9V13.8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                  <circle cx="10" cy="6.6" r="1" fill="currentColor" />
+            <div className="flex items-start justify-between">
+              <div className="w-[40px] h-[40px] rounded-[10px] border border-[#334155] bg-[#1e2738] flex items-center justify-center text-[#cbd5e1]">
+                <svg viewBox="0 0 20 20" className="w-[20px] h-[20px] block" fill="none">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M10 2.503a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm-9.167 7.5a9.167 9.167 0 1 1 18.334 0 9.167 9.167 0 0 1-18.334 0Zm8.334-3.334c0-.46.373-.833.833-.833h.008a.833.833 0 0 1 0 1.667H10a.833.833 0 0 1-.833-.834ZM10 9.17c.46 0 .834.373.834.834v3.333a.833.833 0 1 1-1.667 0v-3.333c0-.46.373-.834.833-.834Z"
+                    fill="currentColor"
+                  />
                 </svg>
               </div>
               <button
                 type="button"
                 aria-label="Close Important Info modal"
                 onClick={() => setInfoModal(null)}
-                className="w-[28px] h-[28px] rounded-lg hover:bg-white/10 text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+                className="w-[28px] h-[28px] rounded-[6px] text-white hover:text-[#cbd5e1] flex items-center justify-center cursor-pointer"
               >
-                <svg viewBox="0 0 16 16" className="w-[15px] h-[15px]" fill="none">
-                  <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block" fill="none">
+                  <path
+                    d="M18 6L6 18M6 6L18 18"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
                 </svg>
               </button>
             </div>
 
-            <h3 className="text-[19px] font-bold text-white leading-[26px] m-0">
+            <h3 className="mt-[18px] mb-0 text-[18px] font-bold text-white leading-[26px]">
               Please note the following:
             </h3>
 
-            <ul className="mt-[14px] pl-[18px] space-y-[10px] text-[13px] leading-[19px] text-[#cbd5e1] list-disc">
+            {isCryptoGateway ? (
+              <ul className="mt-[14px] mb-0 pl-[20px] space-y-[10px] text-[14px] leading-[20px] text-[#94a3b8] list-disc">
+                <li>
+                  Please make sure that all payments are made from an account registered in the same
+                  name as your XM account.
+                </li>
+                <li>
+                  XM will credit your account within 60 minutes and notify you via email so that you
+                  can start trading immediately.
+                </li>
+                <li>
+                  As each cryptocurrency address can only be used once, please make sure to create a
+                  new invoice for each cryptocurrency deposit.
+                </li>
+                <li>
+                  By submitting a deposit request, you consent to your data being shared with third
+                  parties, including payment service providers, banks, card schemes, regulators, law
+                  enforcement, government agencies, credit reference bureaus and other parties we
+                  deem necessary to process your payment and/or verify your identity.
+                </li>
+                <li>
+                  Deposits via cryptocurrency are subject to additional due diligence from the
+                  Company&apos;s payment service providers. Such checks may result in delays in
+                  crediting your deposit and are beyond the Company&apos;s control.
+                </li>
+              </ul>
+            ) : (
+              <ul className="mt-[14px] mb-0 pl-[20px] space-y-[10px] text-[14px] leading-[20px] text-[#94a3b8] list-disc">
+                <li>
+                  Please make sure that all payments are made from an account registered in the same
+                  name as your XM account.
+                </li>
+                <li>
+                  XM will credit your account once funds are received and notify you via email so
+                  that you can start trading immediately.
+                </li>
+                <li>
+                  By submitting a deposit request, you consent to your data being shared with third
+                  parties, including payment service providers, banks, card schemes, regulators, law
+                  enforcement, government agencies, credit reference bureaus and other parties we
+                  deem necessary to process your payment and/or verify your identity.
+                </li>
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          CRYPTOCURRENCY PRE-SUBMIT CONFIRMATION POPUP (Exact 560x549 live XM modal)
+         ==================================================================== */}
+      {cryptoConfirmOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Deposit ${usdEquivalent.toFixed(2)} USD into your account ${depositAccount.id}?`}
+          onClick={() => setCryptoConfirmOpen(false)}
+          className="fixed inset-0 z-[92] flex items-center justify-center bg-[#090e1a]/65 p-[20px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-[560px] rounded-[20px] bg-[#182135] border border-white/[0.06] p-[24px] shadow-2xl"
+          >
+            {/* Top Row: 44x44 2px-bordered circle-i icon + desktop-only 24x24 X close button */}
+            <div className="flex items-start justify-between pb-[8px]">
+              <div className="w-[44px] h-[44px] p-[10px] rounded-[12px] border-2 border-white/[0.08] inline-flex items-center justify-center text-white shrink-0">
+                <svg viewBox="0 0 20 20" className="w-[20px] h-[20px] block" fill="none">
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M10 2.503a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm-9.167 7.5a9.167 9.167 0 1 1 18.334 0 9.167 9.167 0 0 1-18.334 0Zm8.334-3.334c0-.46.373-.833.833-.833h.008a.833.833 0 0 1 0 1.667H10a.833.833 0 0 1-.833-.834ZM10 9.17c.46 0 .834.373.834.834v3.333a.833.833 0 1 1-1.667 0v-3.333c0-.46.373-.834.833-.834Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Close deposit confirmation"
+                onClick={() => setCryptoConfirmOpen(false)}
+                className="hidden desktop:flex -mr-[4px] w-[24px] h-[24px] rounded-[6px] text-white hover:text-[#cbd5e1] items-center justify-center transition-colors cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block" fill="none">
+                  <path
+                    d="M18 6L6 18M6 6L18 18"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            {/* Requirements Subtitle (512x48 on desktop: 16px/24px semibold white) */}
+            <p className="mt-[8px] mb-[8px] text-[16px] leading-[24px] font-semibold text-white">
+              Please make sure that the requirements below are fulfilled so that your deposit is
+              successfully processed:
+            </p>
+
+            {/* 3 Bullets (22px left inset, 14px/20px #94a3b8, 4px inter-item gap, block red Caution) */}
+            <ul className="m-0 pl-[22px] list-disc space-y-[4px] text-[14px] leading-[20px] font-normal text-[#94a3b8]">
               <li>
-                Please make sure that all payments are made from an account registered in the same
-                name as your XM account.
+                Before executing any cryptocurrency transaction, please ensure that the funds you
+                are about to send are under the same blockchain as the recipient&rsquo;s address.{' '}
+                <strong className="block font-semibold text-[#f03e3e]">
+                  Caution: Sending funds from a BEP-20 or HRC-20 address to an ERC-20 address will
+                  result in your funds being lost!
+                </strong>
               </li>
               <li>
-                XM will credit your account within 60 minutes and notify you via email so that you
-                can start trading immediately.
+                If the wallet you are using charges a fee, it will affect the amount that reaches
+                the blockchain. So, make sure you adjust the amount accordingly to avoid an
+                underpayment.
               </li>
               <li>
-                As each cryptocurrency address can only be used once, please make sure to create a
-                new invoice for each cryptocurrency deposit.
-              </li>
-              <li>
-                By submitting a deposit request, you consent to your data being shared with third
-                parties, including payment service providers, banks, card schemes, regulators, law
-                enforcement, government agencies, credit reference bureaus and other parties we deem
-                necessary to process your payment and/or verify your identity.
-              </li>
-              <li>
-                Deposits via cryptocurrency are subject to additional due diligence from the
-                Company&apos;s payment service providers. Such checks may result in delays in
-                crediting your deposit and are beyond the Company&apos;s control.
+                If a refund is issued due to an underpayment, overpayment, or expired invoice, the
+                refund fee will not be covered by XM.
               </li>
             </ul>
 
-            <button
-              type="button"
-              onClick={() => setInfoModal(null)}
-              className="mt-[20px] w-full h-[44px] rounded-[10px] bg-[#2a3650] hover:bg-[#354464] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
-            >
-              Got it
-            </button>
+            {/* 1px Horizontal Divider (xm-dynamic-formly-horizontal-line) */}
+            <div className="my-[16px] h-[1px] w-full bg-white/[0.08]" />
+
+            {/* Confirmation Question (20px/32px semibold white, no # before account ID) */}
+            <p className="m-0 text-[20px] leading-[32px] font-semibold text-white tabular-nums">
+              Deposit {usdEquivalent.toFixed(2)} USD into your account {depositAccount.id}?
+            </p>
+
+            {/* Responsive 2-Button Action Row (48px top margin; desktop: Cancel left / Confirm right 250x56 each; mobile: Confirm top / Cancel bottom) */}
+            <div className="mt-[48px] flex flex-col desktop:flex-row-reverse gap-[16px] desktop:gap-[12px]">
+              <button
+                type="button"
+                data-code="submit"
+                onClick={() => {
+                  setCryptoConfirmOpen(false);
+                  setTxnPageOpen(true);
+                }}
+                className="flex-1 min-h-[56px] h-[56px] px-[18px] rounded-[12px] bg-[#2f6fed] hover:bg-[#1d5fe0] border border-[#2f6fed] hover:border-[#1d5fe0] text-white text-[16px] leading-[24px] font-semibold shadow-xs transition-colors cursor-pointer"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                data-code="cancel"
+                onClick={() => setCryptoConfirmOpen(false)}
+                className="flex-1 min-h-[56px] h-[56px] px-[18px] rounded-[12px] bg-transparent hover:bg-[#94a3b8]/[0.12] border border-[#475569] hover:border-transparent text-white text-[16px] leading-[24px] font-semibold shadow-xs transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1619,7 +2809,7 @@ export const FundingDrawer: React.FC = () => {
                   <span className="w-[6px] h-[6px] rounded-full bg-[#3d7eff] animate-bounce [animation-delay:120ms]" />
                   <span className="w-[6px] h-[6px] rounded-full bg-[#3d7eff] animate-bounce [animation-delay:240ms]" />
                 </div>
-                <div className="scale-95">{selectedMethod.logo}</div>
+                <PaymentProductLogo method={selectedMethod} size="tile" />
               </div>
 
               <h3 className="text-[17px] font-bold text-white m-0">
@@ -1664,7 +2854,11 @@ export const FundingDrawer: React.FC = () => {
                 {/* Order Header & Countdown */}
                 <div className="flex items-center justify-between gap-[12px]">
                   <div className="flex items-center gap-[10px]">
-                    {isCryptoGateway ? activeCryptoForGateway.icon : selectedMethod.logo}
+                    {isCryptoGateway ? (
+                      activeCryptoForGateway.icon
+                    ) : (
+                      <PaymentProductLogo method={selectedMethod} size="compact" />
+                    )}
                     <div>
                       <div className="text-[15px] font-bold text-white leading-[20px]">
                         {isCryptoGateway
@@ -1781,6 +2975,18 @@ export const FundingDrawer: React.FC = () => {
                       <span className="text-[#8e9bb0]">Merchant VPA</span>
                       <span className="font-mono font-semibold text-white">xm.preview@upi</span>
                     </div>
+                    <div className="w-full text-left">
+                      <div className="text-[11.5px] font-semibold text-[#f97066] mb-[6px]">
+                        REQUIRED: Submit 12-Digit UTR / UPI Reference ID
+                      </div>
+                      <input
+                        type="text"
+                        value={utrInput}
+                        onChange={(e) => setUtrInput(e.target.value.replace(/[^0-9A-Za-z@._-]/g, ''))}
+                        placeholder="Enter 12-digit UTR or UPI Ref No. (e.g. 436291847512)"
+                        className="w-full h-[42px] rounded-[8px] bg-[#161e31] border border-[#334155] focus:border-[#3b82f6] px-[12px] text-[13px] text-white placeholder-[#64758b] outline-none tabular-nums"
+                      />
+                    </div>
                   </div>
                 ) : (
                   <div className="rounded-[14px] bg-[#101729] border border-white/[0.08] p-[16px] space-y-[10px] text-[12.5px]">
@@ -1813,10 +3019,17 @@ export const FundingDrawer: React.FC = () => {
                 <div className="flex flex-col gap-[8px] pt-[2px]">
                   <button
                     type="button"
+                    disabled={selectedMethod.kind === 'upi' && utrInput.trim().length < 6}
                     onClick={handleCompleteSimulatedPayment}
-                    className="w-full h-[46px] rounded-[10px] bg-[#17b26a] hover:bg-[#149a5b] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                    className={`w-full h-[46px] rounded-[10px] text-[14px] font-semibold transition-colors ${
+                      selectedMethod.kind === 'upi' && utrInput.trim().length < 6
+                        ? 'bg-[#1f293d] border border-white/[0.08] text-[#64758b] cursor-not-allowed'
+                        : 'bg-[#17b26a] hover:bg-[#149a5b] text-white cursor-pointer'
+                    }`}
                   >
-                    Complete Payment
+                    {selectedMethod.kind === 'upi'
+                      ? 'Submit UTR & Complete Payment'
+                      : 'Complete Payment'}
                   </button>
 
                   <div className="grid grid-cols-2 gap-[8px]">
@@ -1864,6 +3077,43 @@ export const FundingDrawer: React.FC = () => {
             </div>
           )}
         </div>
+      )}
+
+      {/* ====================================================================
+          HOSTED TXN.IO PAYMENT LINK PAGE (app.txn.io/payment-links/...)
+         ==================================================================== */}
+      {txnPageOpen && (
+        <TxnPaymentLinkPage
+          initialCoinId={
+            selectedMethod.kind === 'usdt' ? 'usdt' : selectedCrypto?.id ?? 'usdt'
+          }
+          usdAmount={usdEquivalent > 0 ? usdEquivalent : 100}
+          liveUnitUsdPrice={liveCryptoUnitPrice}
+          accountId={depositAccount.id}
+          onCancelReturn={() => setTxnPageOpen(false)}
+          onCompletePayment={({ coinTicker, networkLabel }) => {
+            const finalUsd = Math.max(1, usdEquivalent);
+            const methodLabel = `${selectedMethod.label} (${coinTicker} · ${networkLabel})`;
+            addTransaction({
+              type: 'Deposit',
+              method: methodLabel,
+              amount: `+$${finalUsd.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}`,
+              status: 'Completed',
+              accountId: depositAccount.id,
+            });
+            setSelectedAccountId(depositAccount.id);
+            setTxnPageOpen(false);
+            setRightDrawer(null);
+            showToast(
+              `Deposit of $${finalUsd.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+              })} via ${coinTicker} (${networkLabel}) credited to #${depositAccount.id}`
+            );
+          }}
+        />
       )}
     </>
   );

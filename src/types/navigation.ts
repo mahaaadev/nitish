@@ -38,6 +38,9 @@ export interface TradeOrderInput {
   entryPrice: number;
   tp?: string;
   sl?: string;
+  tpPrice?: number;
+  slPrice?: number;
+  units?: number;
   unitLabel?: string;
 }
 
@@ -47,8 +50,12 @@ export interface PendingOrderItem {
   symbol: string;
   iconKey: InstrumentIconKey;
   direction: 'buy' | 'sell';
+  orderType?: 'Buy Limit' | 'Buy Stop' | 'Sell Limit' | 'Sell Stop';
   quantityFull: string;
+  units?: number;
   triggerPrice: string;
+  tpPrice?: number;
+  slPrice?: number;
   gtc: boolean;
   expiryLabel: string;
   createdAt: string;
@@ -56,6 +63,7 @@ export interface PendingOrderItem {
 
 export interface PriceAlertItem {
   id: string;
+  accountId?: string;
   symbol: string;
   iconKey: InstrumentIconKey;
   side: 'buy' | 'sell';
@@ -75,6 +83,7 @@ export interface CreateAccountInput {
 
 export interface ClosedPosition {
   id: string;
+  accountId?: string;
   symbol: string;
   iconKey: InstrumentIconKey;
   direction: 'buy' | 'sell';
@@ -103,4 +112,5 @@ export interface AppNotification {
   body: string;
   time: string;
   read: boolean;
+  pinned?: boolean;
 }

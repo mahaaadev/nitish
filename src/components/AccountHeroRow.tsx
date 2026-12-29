@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import accountWidgetCardBg from '../assets/account-widget-card-bg.png';
 import type { TradingAccount } from '../data/dashboardData';
-import { UsFlagCircle, EyeIcon, SlidersIcon, SetBalanceIcon, DepositArrowIcon } from './Icons';
+import {
+  UsFlagCircle,
+  EyeIcon,
+  SlidersIcon,
+  SetBalanceIcon,
+  DepositArrowIcon,
+  ChevronDown16Icon,
+  Plus24Icon,
+} from './Icons';
 
 interface AccountHeroRowProps {
   accounts: TradingAccount[];
@@ -31,6 +40,16 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
   const isReal = selectedAccount.accountType === 'Real';
 
   useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth >= 1025) {
+        setFlipped(false);
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
     if (!selectModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSelectModalOpen(false);
@@ -48,7 +67,7 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
 
   const pnlPillBg =
     selectedAccount.pnlState === 'zero'
-      ? 'bg-white/[0.22]'
+      ? 'bg-[#94a3b8]/[0.28]'
       : selectedAccount.pnlPositive
         ? 'bg-[#47cd89]'
         : 'bg-[#f97066]';
@@ -68,7 +87,7 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
   ];
 
   const realMeshBackground =
-    'radial-gradient(circle at 12% 88%, #ef1778 0%, rgba(239, 23, 120, 0) 56%), radial-gradient(circle at 88% 68%, #0004ff 0%, rgba(0, 4, 255, 0) 60%), radial-gradient(circle at 18% 12%, #4a1268 0%, rgba(16, 12, 62, 0) 52%), linear-gradient(132deg, #240c4f 0%, #090e3f 48%, #0006d8 100%)';
+    'radial-gradient(ellipse 75% 24% at 54% 0%, rgba(12, 48, 92, 0.85) 0%, rgba(2, 0, 73, 0) 100%), radial-gradient(circle at 6% 96%, #b41d63 0%, #7e144a 32%, rgba(75, 16, 72, 0) 68%), linear-gradient(153deg, rgba(50, 21, 69, 0.92) 0%, rgba(2, 0, 73, 0.96) 46%, rgba(1, 0, 196, 0) 48.5%), linear-gradient(135deg, #321545 0%, #020049 44%, #0100c2 74%, #0000ea 100%)';
 
   return (
     <>
@@ -81,7 +100,11 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
           <div
             className={`account-card-inner ${flipped ? 'account-card-inner--flipped' : ''}`}
             onClick={(e) => {
-              if (selectModalOpen || (e.target as HTMLElement).closest('button, [data-no-flip]')) {
+              if (
+                window.innerWidth >= 1025 ||
+                selectModalOpen ||
+                (e.target as HTMLElement).closest('button, [data-no-flip]')
+              ) {
                 return;
               }
               setFlipped((f) => !f);
@@ -89,51 +112,45 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
           >
             {/* FRONT FACE */}
             <div
-              className={`account-card-face p-[16px] flex flex-col justify-between cursor-pointer desktop:cursor-default ${
-                isReal ? '' : 'bg-[#4a5567]'
+              className={`account-card-face relative p-[16px] flex flex-col justify-between cursor-pointer desktop:cursor-default ${
+                isReal ? '' : 'bg-[#475569]'
               }`}
               style={isReal ? { background: realMeshBackground } : undefined}
             >
+              {isReal && (
+                <img
+                  src={accountWidgetCardBg}
+                  alt=""
+                  decoding="sync"
+                  className="absolute inset-0 w-full h-full object-cover rounded-[32px] pointer-events-none select-none z-0"
+                />
+              )}
+
               {/* Row 1: Switcher Pill (240x36) + Plus Button (36x36) */}
-              <div className="flex items-center gap-[12px]">
+              <div className="relative z-10 flex items-center gap-[12px]">
                 <button
                   type="button"
                   onClick={() => setSelectModalOpen(true)}
-                  className={`flex-1 h-[36px] min-w-0 rounded-full pl-[8px] pr-[12px] flex items-center justify-between gap-[8px] transition-colors cursor-pointer ${
+                  className={`flex-1 h-[36px] min-w-0 rounded-full p-[8px] flex items-center gap-[8px] transition-colors cursor-pointer ${
                     isReal
-                      ? 'bg-white/[0.14] hover:bg-white/[0.22] backdrop-blur-sm'
+                      ? 'bg-[#94a3b8]/[0.24] hover:bg-[#94a3b8]/[0.14]'
                       : 'bg-[#616c7f] hover:bg-[#6d798d]'
                   }`}
                 >
-                  <div className="flex items-center gap-[8px] min-w-0">
-                    <UsFlagCircle size={22} />
-                    <span className="text-[13.5px] desktop:text-[13px] font-medium text-white truncate tabular-nums">
-                      <span className="desktop:inline hidden">
-                        {selectedAccount.shortLabel} #{selectedAccount.id}
-                      </span>
-                      <span className="desktop:hidden inline">
-                        {selectedAccount.fullLabel.length > 15
-                          ? `${selectedAccount.fullLabel.slice(0, 15)}...`
-                          : selectedAccount.fullLabel}{' '}
-                        #{selectedAccount.id}
-                      </span>
+                  <UsFlagCircle size={20} />
+                  <div className="flex items-center gap-[4px] flex-1 min-w-0 text-[14px] leading-[20px] font-medium text-white">
+                    <span className="flex-1 min-w-0 truncate text-left">
+                      {selectedAccount.fullLabel}
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      #{selectedAccount.id}
                     </span>
                   </div>
-                  <svg
-                    viewBox="0 0 16 16"
-                    className={`w-[14px] h-[14px] text-white/90 shrink-0 transition-transform ${
+                  <ChevronDown16Icon
+                    className={`w-[20px] h-[20px] text-white shrink-0 ml-auto transition-transform ${
                       selectModalOpen ? 'rotate-180' : ''
                     }`}
-                    fill="none"
-                  >
-                    <path
-                      d="M4 6L8 10L12 6"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+                  />
                 </button>
 
                 <button
@@ -148,28 +165,21 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
                   }}
                   className={`w-[36px] h-[36px] rounded-full flex items-center justify-center text-white shrink-0 transition-colors cursor-pointer ${
                     isReal
-                      ? 'bg-white/[0.14] hover:bg-white/[0.22] backdrop-blur-sm'
+                      ? 'bg-[#94a3b8]/[0.24] hover:bg-[#94a3b8]/[0.14]'
                       : 'bg-[#616c7f] hover:bg-[#6d798d]'
                   }`}
                 >
-                  <svg viewBox="0 0 20 20" className="w-[18px] h-[18px]" fill="none">
-                    <path
-                      d="M10 4.5V15.5M4.5 10H15.5"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <Plus24Icon className="w-[20px] h-[20px]" />
                 </button>
               </div>
 
               {/* Row 2: Badges + Hero Equity + PnL Pill */}
-              <div className="mt-[28px] mb-auto">
+              <div className="relative z-10 mt-[28px] mb-auto">
                 <div className="flex items-center gap-[8px] mb-[6px]">
-                  <span className="h-[20px] px-[7px] rounded-[6px] border border-white/55 text-[11.5px] font-medium text-[#f1f5f9] leading-none inline-flex items-center">
+                  <span className="h-[20px] px-[6px] py-[2px] rounded-[6px] border border-[#cbd5e1] text-[12px] leading-[16px] font-medium text-[#cbd5e1] inline-flex items-center justify-center">
                     {selectedAccount.accountType}
                   </span>
-                  <span className="h-[20px] px-[7px] rounded-[6px] border border-white/55 text-[11.5px] font-medium text-[#f1f5f9] leading-none inline-flex items-center">
+                  <span className="h-[20px] px-[6px] py-[2px] rounded-[6px] border border-[#cbd5e1] text-[12px] leading-[16px] font-medium text-[#cbd5e1] inline-flex items-center justify-center">
                     {selectedAccount.platform}
                   </span>
                 </div>
@@ -205,7 +215,7 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
                 {/* PnL Pill Badge */}
                 <div className="mt-[6px]">
                   <span
-                    className={`inline-flex items-center h-[20px] px-[8px] rounded-full text-[12px] font-medium text-white tabular-nums ${pnlPillBg}`}
+                    className={`inline-flex items-center h-[20px] px-[8px] py-[2px] rounded-full text-[12px] leading-[16px] font-medium text-white tabular-nums ${pnlPillBg}`}
                   >
                     {masked ? '••••' : selectedAccount.pnlDisplay}
                   </span>
@@ -213,7 +223,7 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
               </div>
 
               {/* Row 3: Two Equal White Pill CTAs (Manage + Deposit on Real / Set Balance on Demo) */}
-              <div className="flex items-center gap-[8px] pt-[8px]">
+              <div className="relative z-10 flex items-center gap-[8px] pt-[8px]">
                 <button
                   type="button"
                   onClick={() => onOpenModal('manage')}
@@ -381,14 +391,7 @@ export const AccountHeroRow: React.FC<AccountHeroRowProps> = ({
               }}
               className="mt-[18px] w-full h-[46px] rounded-[12px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[14px] font-semibold flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
             >
-              <svg viewBox="0 0 18 18" className="w-[16px] h-[16px]" fill="none">
-                <path
-                  d="M9 3.5V14.5M3.5 9H14.5"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <Plus24Icon className="w-[18px] h-[18px]" />
               <span>Create New Account</span>
             </button>
           </div>

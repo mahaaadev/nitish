@@ -2,7 +2,7 @@ import React from 'react';
 import type { PortfolioPosition } from '../data/dashboardData';
 import { formatDisplaySymbol } from '../data/marketsData';
 import { useAppState } from '../context/AppStateContext';
-import { InstrumentIcon, PortfolioEmptyArtwork } from './Icons';
+import { ChevronRight24Icon, InstrumentIcon, PortfolioEmptyArtwork } from './Icons';
 
 interface PortfolioWidgetProps {
   positions: PortfolioPosition[];
@@ -29,19 +29,7 @@ export const PortfolioWidget: React.FC<PortfolioWidgetProps> = ({
         className="w-full h-[32px] flex items-center justify-between desktop:justify-start desktop:gap-[10px] text-left group cursor-pointer focus:outline-none"
       >
         <h2 className="text-[20px] font-semibold leading-[28px] text-white m-0">Portfolio</h2>
-        <svg
-          viewBox="0 0 16 16"
-          className="w-[18px] h-[18px] desktop:w-[14px] desktop:h-[14px] text-white desktop:text-[#94a3b8] group-hover:text-white group-hover:translate-x-0.5 transition-all"
-          fill="none"
-        >
-          <path
-            d="M6 3.5L10.5 8L6 12.5"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <ChevronRight24Icon className="w-[20px] h-[20px] desktop:w-[18px] desktop:h-[18px] text-white desktop:text-[#94a3b8] group-hover:text-white group-hover:translate-x-0.5 transition-all" />
       </button>
 
       {isEmpty ? (

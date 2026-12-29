@@ -14,6 +14,7 @@ import {
   HeaderBellIcon,
   HeaderWalletIcon,
   HeaderProfileIcon,
+  ChevronDown16Icon,
 } from './Icons';
 
 export type RailTabId =
@@ -94,7 +95,9 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
               aria-selected={isActive}
               title={tab.label}
               onClick={() => onSelectTab(tab.id)}
-              className="group relative w-[40px] h-[40px] rounded-full flex items-center justify-center transition-colors focus:outline-none cursor-pointer hover:bg-white/[0.04]"
+              className={`group relative w-[40px] h-[40px] rounded-full flex items-center justify-center transition-colors focus:outline-none cursor-pointer hover:bg-white/[0.04] ${
+                isActive ? 'text-[#45cb76]' : 'text-[#8e9bb0] hover:text-white'
+              }`}
             >
               {tab.icon(isActive)}
               <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-[56px] whitespace-nowrap rounded-[8px] bg-white px-[10px] py-[6px] text-[12px] font-semibold text-[#0f172a] shadow-xl z-50">
@@ -172,26 +175,20 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
         </span>
         <span
           className={`text-[12.5px] font-semibold tabular-nums ${
-            selectedAccount.pnlPositive ? 'text-[#17b26a]' : 'text-[#f04438]'
+            selectedAccount.pnlState === 'zero'
+              ? 'text-[#94a3b8]'
+              : selectedAccount.pnlPositive
+                ? 'text-[#17b26a]'
+                : 'text-[#f04438]'
           }`}
         >
           {masked ? '••••' : selectedAccount.pnlDisplay}
         </span>
-        <svg
-          viewBox="0 0 16 16"
-          className={`w-[14px] h-[14px] text-[#94a3b8] transition-transform ${
+        <ChevronDown16Icon
+          className={`w-[16px] h-[16px] text-[#94a3b8] transition-transform ${
             open ? 'rotate-180' : ''
           }`}
-          fill="none"
-        >
-          <path
-            d="M4 6L8 10L12 6"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        />
       </button>
 
       {open && (
@@ -233,7 +230,11 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
                   </div>
                   <div
                     className={`text-[11px] font-medium ${
-                      acc.pnlPositive ? 'text-[#17b26a]' : 'text-[#f04438]'
+                      acc.pnlState === 'zero'
+                        ? 'text-[#8e9bb0]'
+                        : acc.pnlPositive
+                          ? 'text-[#17b26a]'
+                          : 'text-[#f04438]'
                     }`}
                   >
                     {acc.pnlDisplay}
@@ -265,7 +266,7 @@ interface TopHeaderProps {
 export const TopHeader: React.FC<TopHeaderProps> = ({
   pageTitle,
   activePage,
-  rightDrawer,
+  rightDrawer: _rightDrawer,
   unreadCount = 0,
   accounts,
   selectedAccount,
@@ -287,12 +288,16 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         mobileOnly ? 'flex desktop:hidden' : 'flex'
       } w-full h-[56px] desktop:h-[65px] shrink-0 bg-[#101729] ${
         showDesktopBottomBorder ? 'desktop:border-b desktop:border-[#1d263a]' : ''
-      } items-center justify-between px-[16px] desktop:px-[28px] relative z-20`}
+      } items-center justify-between px-[16px] desktop:px-[24px] relative z-20`}
     >
-      {/* Mobile Title (hidden on desktop >= 1025px) */}
-      <h1 className="desktop:hidden text-[20px] leading-[24px] font-semibold tracking-[-0.01em] text-white truncate pr-3">
-        {pageTitle}
-      </h1>
+      {/* Mobile Title (hidden on desktop >= 1025px; omitted on Home matching my.xm.com/member) */}
+      {activePage !== 'home' ? (
+        <h1 className="desktop:hidden text-[20px] leading-[24px] font-semibold tracking-[-0.01em] text-white truncate pr-3">
+          {pageTitle}
+        </h1>
+      ) : (
+        <div className="desktop:hidden" />
+      )}
 
       {/* Context-Sensitive Desktop Left Header Slot */}
       <div className="hidden desktop:flex items-center">
@@ -300,14 +305,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <button
             type="button"
             onClick={onInvestorAccountClick}
-            className="h-[36px] px-[14px] rounded-[8px] border border-[#2a344a] hover:border-[#425274] bg-[#101729] hover:bg-[#182135] text-white text-[13px] font-medium inline-flex items-center gap-[8px] transition-colors cursor-pointer"
+            className="h-[32px] px-[12px] rounded-[8px] border border-[#b9c9df]/[0.4] hover:bg-white/[0.06] bg-transparent text-white text-[12px] leading-[18px] font-semibold inline-flex items-center gap-[4px] transition-colors cursor-pointer"
           >
-            <svg viewBox="0 0 16 16" className="w-[14px] h-[14px]" fill="none">
+            <svg viewBox="0 0 24 24" className="w-[16px] h-[16px] shrink-0 block" fill="none">
               <path
-                d="M8 3.25V12.75M3.25 8H12.75"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
+                fillRule="evenodd"
+                clipRule="evenodd"
+                d="M12 4C12.5523 4 13 4.44772 13 5V11H19C19.5523 11 20 11.4477 20 12C20 12.5523 19.5523 13 19 13H13V19C13 19.5523 12.5523 20 12 20C11.4477 20 11 19.5523 11 19V13H5C4.44772 13 4 12.5523 4 12C4 11.4477 4.44772 11 5 11H11V5C11 4.44772 11.4477 4 12 4Z"
+                fill="currentColor"
               />
             </svg>
             <span>Investor Account</span>
@@ -324,17 +329,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         )}
       </div>
 
-      {/* Right-aligned 3 header icon buttons: 24x24, 16px mobile / 24px desktop gap */}
-      <div className="flex items-center gap-[16px] desktop:gap-[24px] text-[#cbd5e1] shrink-0">
+      {/* Right-aligned 3 header icon buttons: 24x24 button boxes with 24px desktop gap & 30x30 verbatim SVGs matching live xm-header-buttons */}
+      <div className="flex items-center gap-[16px] desktop:gap-[24px] text-[#94a3b8] shrink-0">
         <button
           type="button"
           id="notifications-button"
           aria-label="Notifications"
           data-has-unread-notifications={unreadCount > 0 ? 'true' : 'false'}
           onClick={() => onHeaderAction('notifications')}
-          className={`relative w-[24px] h-[24px] flex items-center justify-center transition-colors cursor-pointer ${
-            rightDrawer === 'notifications' ? 'text-[#45cb76]' : 'hover:text-white'
-          }`}
+          className="group relative w-[24px] h-[24px] p-0 rounded-[6px] bg-transparent text-[#94a3b8] hover:text-white active:text-[#94a3b8] flex items-center justify-center transition-colors cursor-pointer"
         >
           <HeaderBellIcon />
           {unreadCount > 0 && (
@@ -347,11 +350,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </button>
         <button
           type="button"
-          aria-label="Wallet and Funding"
+          data-appcues-id="funding-button"
+          aria-label="Funding"
           onClick={() => onHeaderAction('funding')}
-          className={`w-[24px] h-[24px] flex items-center justify-center transition-colors cursor-pointer ${
-            rightDrawer === 'funding' ? 'text-[#45cb76]' : 'hover:text-white'
-          }`}
+          className="group relative w-[24px] h-[24px] p-0 rounded-[6px] bg-transparent text-[#94a3b8] hover:text-white active:text-[#94a3b8] flex items-center justify-center transition-colors cursor-pointer"
         >
           <HeaderWalletIcon />
         </button>
@@ -359,9 +361,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           type="button"
           aria-label="Profile"
           onClick={() => onHeaderAction('profile')}
-          className={`w-[24px] h-[24px] flex items-center justify-center transition-colors cursor-pointer ${
-            rightDrawer === 'profile' ? 'text-[#45cb76]' : 'hover:text-white'
-          }`}
+          className="group relative w-[24px] h-[24px] p-0 rounded-[6px] bg-transparent text-[#94a3b8] hover:text-white active:text-[#94a3b8] flex items-center justify-center transition-colors cursor-pointer"
         >
           <HeaderProfileIcon />
         </button>
@@ -421,9 +421,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             aria-label={tab.label}
             aria-current={isActive ? 'page' : undefined}
             onClick={() => onSelectTab(tab.id)}
-            className="flex flex-col items-center justify-center gap-[4px] h-full focus:outline-none cursor-pointer"
+            className={`flex flex-col items-center justify-center gap-[2px] h-full focus:outline-none cursor-pointer ${
+              isActive ? 'text-[#45cb76]' : 'text-[#8e9bb0]'
+            }`}
           >
-            <div className="scale-[0.88]">{tab.icon(isActive)}</div>
+            <div className="scale-[0.86]">{tab.icon(isActive)}</div>
             <span
               className={`text-[11px] leading-[14px] font-medium ${
                 isActive ? 'text-white' : 'text-[#8e9bb0]'

@@ -1,556 +1,428 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppState } from '../context/AppStateContext';
-import { SparklineChart } from '../components/SparklineChart';
 import {
-  STRATEGY_ASSET_FILTERS,
+  STRATEGY_ASSET_OPTIONS,
+  STRATEGY_CATEGORY_TABS,
   STRATEGY_MANAGERS,
-  STRATEGY_SORT_OPTIONS,
-  type AvatarVariant,
   type CopiedStrategy,
-  type RiskLevel,
-  type StrategyAssetFilter,
+  type StrategyAssetClass,
+  type StrategyCategoryTabId,
+  type StrategyExecutionType,
   type StrategyManager,
-  type StrategySortOption,
+  type TradingFrequencyLevel,
 } from '../data/socialCompData';
+import {
+  ApexSparklineSvg,
+  ConcentricRingsEmptySvg,
+  CopyTradingAvatar,
+  formatDollar,
+  formatReturnPct,
+  getRiskPillClasses,
+  ManagerAreaView,
+  StrategyDetailView,
+} from '../components/CopyTradingSubViews';
+import { ChevronDown16Icon, XClose24Icon } from '../components/Icons';
 
-type CopyTradingTab = 'strategies' | 'portfolio' | 'manager';
+type CopyTradingTopTab = 'strategies' | 'portfolio' | 'manager';
 
-/* ==========================================================================
-   Responsive Chart.js Sparkline Wrapper (zero blank flash on mount)
-   ========================================================================== */
-const ResponsiveEquitySparkline: React.FC<{
-  data: number[];
-  isPositive?: boolean;
-  height?: number;
-}> = ({ data, isPositive = true, height = 46 }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState<number>(210);
+const VALID_CATEGORY_IDS = new Set<StrategyCategoryTabId>(
+  STRATEGY_CATEGORY_TABS.map((t) => t.id)
+);
 
-  useLayoutEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
+interface ParsedCopyRoute {
+  topTab: CopyTradingTopTab;
+  categoryTab: StrategyCategoryTabId;
+  detailId: string | null;
+}
 
-    const measure = () => {
-      const next = Math.max(120, Math.min(480, Math.floor(el.clientWidth)));
-      if (next > 0) {
-        setWidth((prev) => (Math.abs(prev - next) >= 4 ? next : prev));
-      }
+function parseCopyTradingRouteFromHash(): ParsedCopyRoute {
+  if (typeof window === 'undefined') {
+    return { topTab: 'strategies', categoryTab: 'featured', detailId: null };
+  }
+  const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+  const [pathPart, queryPart = ''] = rawHash.split('?');
+  const normalizedPath = pathPart.toLowerCase();
+
+  const params = new URLSearchParams(queryPart);
+  const rawTab = params.get('tab') as StrategyCategoryTabId | null;
+  const categoryTab: StrategyCategoryTabId =
+    rawTab && VALID_CATEGORY_IDS.has(rawTab) ? rawTab : 'featured';
+
+  if (normalizedPath === 'copy-trading/manager-area') {
+    return { topTab: 'manager', categoryTab, detailId: null };
+  }
+  if (normalizedPath === 'copy-trading/portfolio') {
+    return { topTab: 'portfolio', categoryTab, detailId: null };
+  }
+
+  const detailMatch = pathPart.match(/^copy-trading\/strategies\/([^/?#]+)/i);
+  if (detailMatch && detailMatch[1]) {
+    return {
+      topTab: 'strategies',
+      categoryTab,
+      detailId: decodeURIComponent(detailMatch[1]),
     };
+  }
 
-    measure();
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(() => measure());
-      observer.observe(el);
-      return () => observer.disconnect();
-    }
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, []);
+  return { topTab: 'strategies', categoryTab, detailId: null };
+}
 
-  return (
-    <div
-      ref={containerRef}
-      className="w-full overflow-hidden"
-      style={{ height: `${height}px` }}
-    >
-      <SparklineChart
-        key={`${width}-${height}`}
-        data={data}
-        isPositive={isPositive}
-        width={width}
-        height={height}
-      />
-    </div>
+/* Highlight matched query substrings in amber/orange (#f59e0b) matching step_77_shot_2_search_modal_results_gold.png */
+function renderHighlightedText(text: string, query: string): React.ReactNode {
+  const q = query.trim();
+  if (q.length < 4) return text;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const parts = text.split(new RegExp(`(${escaped})`, 'gi'));
+  return parts.map((part, idx) =>
+    part.toLowerCase() === q.toLowerCase() ? (
+      <span key={idx} className="text-[#f59e0b]">
+        {part}
+      </span>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    )
   );
-};
-
-/* ==========================================================================
-   Distinctive 40x40 Circular Avatars matching live my.xm.com screenshot
-   ========================================================================== */
-const StrategyAvatar: React.FC<{ variant: AvatarVariant; size?: number }> = ({
-  variant,
-  size = 40,
-}) => {
-  switch (variant) {
-    case 'winbot':
-      return (
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 40 40"
-          className="rounded-full shrink-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <defs>
-            <radialGradient id="av-winbot-bg" cx="50%" cy="35%" r="65%">
-              <stop offset="0%" stopColor="#38e8ff" />
-              <stop offset="55%" stopColor="#0284c7" />
-              <stop offset="100%" stopColor="#0c2d5e" />
-            </radialGradient>
-          </defs>
-          <circle cx="20" cy="20" r="20" fill="url(#av-winbot-bg)" />
-          <circle
-            cx="20"
-            cy="20"
-            r="17.5"
-            fill="none"
-            stroke="#7dd3fc"
-            strokeWidth="1.2"
-            strokeOpacity="0.65"
-          />
-          <path
-            d="M10.5 14.5L14.2 24.5L18.2 16.5L21.8 24.5L25.5 14.5"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M25.5 14.5L29.5 16.5"
-            fill="none"
-            stroke="#bae6fd"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <text
-            x="20"
-            y="31.5"
-            textAnchor="middle"
-            fill="#e0f2fe"
-            fontSize="4.6"
-            fontWeight="700"
-            letterSpacing="0.5"
-          >
-            WINBOT
-          </text>
-        </svg>
-      );
-
-    case 'zonavip':
-      return (
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 40 40"
-          className="rounded-full shrink-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="av-zona-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#1e293b" />
-              <stop offset="50%" stopColor="#0f172a" />
-              <stop offset="100%" stopColor="#020617" />
-            </linearGradient>
-            <linearGradient id="av-zona-gold" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fef08a" />
-              <stop offset="55%" stopColor="#eab308" />
-              <stop offset="100%" stopColor="#a16207" />
-            </linearGradient>
-          </defs>
-          <circle cx="20" cy="20" r="20" fill="url(#av-zona-bg)" />
-          <circle
-            cx="20"
-            cy="20"
-            r="18.5"
-            fill="none"
-            stroke="#334155"
-            strokeWidth="1.2"
-          />
-          {/* Stylized golden wings + crown crest */}
-          <path
-            d="M11 16.5L15 19.5L17.5 13L20 17L22.5 13L25 19.5L29 16.5L26.5 23.5H13.5L11 16.5Z"
-            fill="url(#av-zona-gold)"
-          />
-          <text
-            x="20"
-            y="30.5"
-            textAnchor="middle"
-            fill="#94a3b8"
-            fontSize="5"
-            fontWeight="700"
-            letterSpacing="0.8"
-          >
-            TRADE
-          </text>
-        </svg>
-      );
-
-    case 'hcla3':
-      return (
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 40 40"
-          className="rounded-full shrink-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <circle cx="20" cy="20" r="20" fill="#182238" />
-          {/* Isometric stacked banknotes matching real screenshot */}
-          <g transform="translate(4, 5)">
-            <polygon
-              points="16,25 3,18 15,11 28,18"
-              fill="#b91c1c"
-              stroke="#7f1d1d"
-              strokeWidth="0.7"
-            />
-            <polygon
-              points="16,22 3,15 15,8 28,15"
-              fill="#dc2626"
-              stroke="#7f1d1d"
-              strokeWidth="0.7"
-            />
-            <polygon
-              points="16,19 3,12 15,5 28,12"
-              fill="#ef4444"
-              stroke="#991b1b"
-              strokeWidth="0.7"
-            />
-            {/* Top note face */}
-            <polygon
-              points="16,16 3,9 15,2 28,9"
-              fill="#f87171"
-              stroke="#fef2f2"
-              strokeWidth="0.7"
-            />
-            {/* Inner bill rectangle */}
-            <polygon points="15.8,13.5 7,8.8 15.2,4.3 24,8.9" fill="#fee2e2" opacity="0.85" />
-            {/* Gold currency band around stack */}
-            <polygon points="11,13.5 16,16 21,13.2 21,22 16,24.8 11,22" fill="#f59e0b" opacity="0.92" />
-            <ellipse cx="15.5" cy="9" rx="3.2" ry="1.8" fill="#dc2626" />
-          </g>
-        </svg>
-      );
-
-    case 'moonhorizon':
-      return (
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 40 40"
-          className="rounded-full shrink-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <circle cx="20" cy="20" r="20" fill="#f8fafc" />
-          <defs>
-            <linearGradient id="av-mh-gold" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#d97706" />
-              <stop offset="100%" stopColor="#78350f" />
-            </linearGradient>
-          </defs>
-          {/* Classic golden horizon/crest emblem on clean white circle */}
-          <path
-            d="M12 27.5H28V29.5H12V27.5ZM14 25.5L15.5 15.5H24.5L26 25.5H14Z"
-            fill="url(#av-mh-gold)"
-          />
-          <circle cx="20" cy="12" r="3.6" fill="#b45309" />
-          <path d="M16 17.5H24V23.5H16V17.5Z" fill="#fef3c7" opacity="0.7" />
-          <path
-            d="M12 26C15 22 25 22 28 26"
-            fill="none"
-            stroke="#92400e"
-            strokeWidth="1.4"
-          />
-        </svg>
-      );
-
-    case 'leigold':
-      return (
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 40 40"
-          className="rounded-full shrink-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <defs>
-            <radialGradient id="av-lei-bg" cx="50%" cy="40%" r="60%">
-              <stop offset="0%" stopColor="#991b1b" />
-              <stop offset="100%" stopColor="#2e0710" />
-            </radialGradient>
-            <linearGradient id="av-lei-gold" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fef08a" />
-              <stop offset="50%" stopColor="#f59e0b" />
-              <stop offset="100%" stopColor="#b45309" />
-            </linearGradient>
-          </defs>
-          <circle cx="20" cy="20" r="20" fill="url(#av-lei-bg)" />
-          {/* Ornate red & gold treasure chest overflowing with coins */}
-          <rect
-            x="9"
-            y="18"
-            width="22"
-            height="13"
-            rx="2.5"
-            fill="#b91c1c"
-            stroke="url(#av-lei-gold)"
-            strokeWidth="2"
-          />
-          <path
-            d="M9.5 18C10 12.5 14 10 20 10C26 10 30 12.5 30.5 18Z"
-            fill="#dc2626"
-            stroke="url(#av-lei-gold)"
-            strokeWidth="1.8"
-          />
-          {/* Gold coins peeking */}
-          <circle cx="15" cy="17.5" r="2.6" fill="#fde047" stroke="#b45309" strokeWidth="0.7" />
-          <circle cx="20" cy="16.5" r="2.8" fill="#facc15" stroke="#b45309" strokeWidth="0.7" />
-          <circle cx="25" cy="17.5" r="2.6" fill="#fde047" stroke="#b45309" strokeWidth="0.7" />
-          {/* Center chest clasp */}
-          <rect x="17.5" y="20.5" width="5" height="6" rx="1" fill="url(#av-lei-gold)" />
-          <circle cx="20" cy="23.5" r="1" fill="#450a0a" />
-        </svg>
-      );
-
-    case 'goldgod':
-      return (
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 40 40"
-          className="rounded-full shrink-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <circle cx="20" cy="20" r="20" fill="#f1f5f9" />
-          {/* Stylized horned dark mascot matching bottom-right real screenshot */}
-          <path d="M12 15L9.5 8.5L16 12Z" fill="#dc2626" />
-          <path d="M28 15L30.5 8.5L24 12Z" fill="#dc2626" />
-          <circle cx="20" cy="21" r="10.5" fill="#1e293b" />
-          <path d="M11 31C12.5 26.5 27.5 26.5 29 31" fill="#334155" />
-          {/* Eyes & gold headband */}
-          <rect x="13" y="15.5" width="14" height="2.2" rx="1" fill="#ef4444" />
-          <circle cx="16.2" cy="21.5" r="1.7" fill="#ffffff" />
-          <circle cx="23.8" cy="21.5" r="1.7" fill="#ffffff" />
-          <circle cx="16.2" cy="21.5" r="0.8" fill="#0f172a" />
-          <circle cx="23.8" cy="21.5" r="0.8" fill="#0f172a" />
-          <path d="M17.5 25.5Q20 27.2 22.5 25.5" fill="none" stroke="#f59e0b" strokeWidth="1.3" strokeLinecap="round" />
-        </svg>
-      );
-
-    case 'quantumbtc':
-      return (
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 40 40"
-          className="rounded-full shrink-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="av-qbtc" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#f7931a" />
-              <stop offset="100%" stopColor="#b45309" />
-            </linearGradient>
-          </defs>
-          <circle cx="20" cy="20" r="20" fill="url(#av-qbtc)" />
-          <text
-            x="20"
-            y="26"
-            textAnchor="middle"
-            fill="#ffffff"
-            fontSize="18"
-            fontWeight="800"
-          >
-            ₿
-          </text>
-        </svg>
-      );
-
-    case 'us500':
-      return (
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 40 40"
-          className="rounded-full shrink-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="av-us500" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#1d4ed8" />
-              <stop offset="100%" stopColor="#0f172a" />
-            </linearGradient>
-          </defs>
-          <circle cx="20" cy="20" r="20" fill="url(#av-us500)" />
-          <path
-            d="M10 26L16 19L21 22L29 13"
-            fill="none"
-            stroke="#47cd89"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="29" cy="13" r="2.2" fill="#47cd89" />
-        </svg>
-      );
-
-    case 'cryptovelocity':
-    default:
-      return (
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 40 40"
-          className="rounded-full shrink-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="av-cvel" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#7c3aed" />
-              <stop offset="100%" stopColor="#ec4899" />
-            </linearGradient>
-          </defs>
-          <circle cx="20" cy="20" r="20" fill="url(#av-cvel)" />
-          <path
-            d="M21 10L13 21.5H19.5L18.5 30L27 18.5H20.5L21 10Z"
-            fill="#ffffff"
-          />
-        </svg>
-      );
-  }
-};
-
-const getRiskPillClasses = (risk: RiskLevel): string => {
-  switch (risk) {
-    case 'Low Risk':
-      return 'bg-[#123828] text-[#47cd89]';
-    case 'Medium Risk':
-      return 'bg-[#452c14] text-[#f59e0b]';
-    case 'High Risk':
-      return 'bg-[#451a22] text-[#f97066]';
-  }
-};
-
-const formatDollar = (n: number): string =>
-  `$${Math.round(n).toLocaleString('en-US')}`;
+}
 
 export const CopyTradingPage: React.FC = () => {
   const {
-    navigate,
     selectedAccount,
     showToast,
     copiedStrategies,
     setCopiedStrategies,
+    addTransaction,
+    getWithdrawableAmount,
+    openFundingDrawer,
   } = useAppState();
 
-  const [activeTab, setActiveTab] = useState<CopyTradingTab>('strategies');
+  const initialRoute = parseCopyTradingRouteFromHash();
+  const [activeTab, setActiveTab] = useState<CopyTradingTopTab>(initialRoute.topTab);
+  const [categoryTab, setCategoryTab] = useState<StrategyCategoryTabId>(
+    initialRoute.categoryTab
+  );
+  const [detailStrategyId, setDetailStrategyId] = useState<string | null>(
+    initialRoute.detailId
+  );
 
-  // Toolbar controls
-  const [sortOption, setSortOption] = useState<StrategySortOption>('Featured');
-  const [assetFilter, setAssetFilter] = useState<StrategyAssetFilter>('All Assets');
-  const [openDropdown, setOpenDropdown] = useState<'sort' | 'asset' | null>(null);
-  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  // Dropdowns, Search Modal & Filters Drawer state
+  const [openDropdown, setOpenDropdown] = useState<'category' | 'assets' | null>(null);
+  const [selectedAssets, setSelectedAssets] = useState<StrategyAssetClass[]>([]);
+  const [draftAssets, setDraftAssets] = useState<StrategyAssetClass[]>([]);
+  const [infoTooltipOpen, setInfoTooltipOpen] = useState<boolean>(false);
+
+  // Right-hand 375px Filters Drawer (Matches step_79_shot_1_filter_modal_open_1440x900.png)
+  const [filtersDrawerOpen, setFiltersDrawerOpen] = useState<boolean>(false);
+  const [appliedTypes, setAppliedTypes] = useState<StrategyExecutionType[]>([]);
+  const [appliedMinRisk, setAppliedMinRisk] = useState<number>(0);
+  const [appliedMinFee, setAppliedMinFee] = useState<number>(0);
+  const [appliedMinInv, setAppliedMinInv] = useState<number>(0);
+  const [appliedFrequencies, setAppliedFrequencies] = useState<TradingFrequencyLevel[]>([]);
+
+  const [draftTypes, setDraftTypes] = useState<StrategyExecutionType[]>([]);
+  const [draftMinRisk, setDraftMinRisk] = useState<number>(0);
+  const [draftMinFee, setDraftMinFee] = useState<number>(0);
+  const [draftMinInv, setDraftMinInv] = useState<number>(0);
+  const [draftFrequencies, setDraftFrequencies] = useState<TradingFrequencyLevel[]>([]);
+
+  // Full 980px Search Modal (Matches step_77_shot_1 & step_77_shot_2)
+  const [searchModalOpen, setSearchModalOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
-  const [riskFilter, setRiskFilter] = useState<'All' | RiskLevel>('All');
-  const [maxFeeFilter, setMaxFeeFilter] = useState<number>(100);
 
-  // Copy Strategy Drawer/Modal state
-  const [selectedStrategy, setSelectedStrategy] = useState<StrategyManager | null>(null);
-  const [investAmount, setInvestAmount] = useState<string>('1000');
+  // Watchlist strategy IDs (starts empty matching step_57_shot_2_tab_watchlist_1440x900.png)
+  const [watchlistIds, setWatchlistIds] = useState<string[]>([]);
+
+  // Copy Investment Modal (for Verified account flow)
+  const [copyModalStrategy, setCopyModalStrategy] = useState<StrategyManager | null>(null);
+  const [investAmount, setInvestAmount] = useState<string>('250');
   const [stopLossPct, setStopLossPct] = useState<number>(20);
   const [copyMode, setCopyMode] = useState<'Proportional' | 'Fixed Multiplier'>('Proportional');
-
-  // Manager Area form state
-  const [managerStrategyName, setManagerStrategyName] = useState<string>('');
-  const [managerFeePct, setManagerFeePct] = useState<number>(20);
-  const [managerMinInv, setManagerMinInv] = useState<string>('250');
 
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Sync URL hash to /copy-trading/strategies?tab=featured on initial entry & Back/Forward
   useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
+    if (typeof window !== 'undefined') {
+      const raw = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+      if (raw === 'copy-trading' || raw === 'copy-trading/strategies') {
+        window.history.replaceState(null, '', '#/copy-trading/strategies?tab=featured');
+      }
+    }
+    const onHashChange = () => {
+      const parsed = parseCopyTradingRouteFromHash();
+      setActiveTab(parsed.topTab);
+      setCategoryTab(parsed.categoryTab);
+      setDetailStrategyId(parsed.detailId);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Close popovers on outside click / Escape
+  useEffect(() => {
+    const onDocDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (toolbarRef.current && !toolbarRef.current.contains(t)) {
         setOpenDropdown(null);
       }
     };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenDropdown(null);
+        setSearchModalOpen(false);
+        setFiltersDrawerOpen(false);
+        setCopyModalStrategy(null);
+        setInfoTooltipOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   useEffect(() => {
-    if (searchOpen) {
-      searchInputRef.current?.focus();
+    if (searchModalOpen) {
+      window.setTimeout(() => searchInputRef.current?.focus(), 30);
     }
-  }, [searchOpen]);
+  }, [searchModalOpen]);
+
+  const updateRouteHash = useCallback((nextHash: string) => {
+    if (typeof window !== 'undefined' && window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+  }, []);
+
+  const handleSelectTopTab = (tab: CopyTradingTopTab) => {
+    setActiveTab(tab);
+    setDetailStrategyId(null);
+    setOpenDropdown(null);
+    if (tab === 'strategies') {
+      updateRouteHash(`#/copy-trading/strategies?tab=${categoryTab}`);
+    } else if (tab === 'portfolio') {
+      updateRouteHash('#/copy-trading/portfolio');
+    } else {
+      updateRouteHash('#/copy-trading/manager-area');
+    }
+  };
+
+  const handleSelectCategory = (catId: StrategyCategoryTabId) => {
+    setCategoryTab(catId);
+    setOpenDropdown(null);
+    setInfoTooltipOpen(false);
+    updateRouteHash(`#/copy-trading/strategies?tab=${catId}`);
+  };
+
+  const handleOpenStrategyDetail = (strategy: StrategyManager) => {
+    setDetailStrategyId(strategy.id);
+    setActiveTab('strategies');
+    setSearchModalOpen(false);
+    setOpenDropdown(null);
+    updateRouteHash(`#/copy-trading/strategies/${encodeURIComponent(strategy.id)}`);
+    if (typeof document !== 'undefined') {
+      const scroller = document.querySelector('main.xm-scroll-container');
+      if (scroller) scroller.scrollTop = 0;
+    }
+  };
+
+  const handleBackFromDetail = () => {
+    setDetailStrategyId(null);
+    updateRouteHash(`#/copy-trading/strategies?tab=${categoryTab}`);
+  };
+
+  const toggleWatchlist = useCallback((id: string) => {
+    setWatchlistIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }, []);
 
   const strategyMap = useMemo(() => {
     const m = new Map<string, StrategyManager>();
     STRATEGY_MANAGERS.forEach((s) => m.set(s.id, s));
+    // Defensive legacy alias if older localStorage snapshot had 'steady-harbor'
+    const fallbackFirst = STRATEGY_MANAGERS[0];
+    if (fallbackFirst && !m.has('steady-harbor')) {
+      m.set('steady-harbor', fallbackFirst);
+    }
     return m;
   }, []);
 
-  const hasAdvancedFilter = riskFilter !== 'All' || maxFeeFilter < 100;
+  const activeCategoryMeta = useMemo(
+    () =>
+      STRATEGY_CATEGORY_TABS.find((t) => t.id === categoryTab) ?? STRATEGY_CATEGORY_TABS[0],
+    [categoryTab]
+  );
 
-  const filteredStrategies = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return STRATEGY_MANAGERS.filter((s) => {
-      if (assetFilter !== 'All Assets' && s.assetClass !== assetFilter) {
+  const activeFiltersCount = useMemo(() => {
+    let c = 0;
+    if (appliedTypes.length > 0) c++;
+    if (appliedMinRisk > 0) c++;
+    if (appliedMinFee > 0) c++;
+    if (appliedMinInv > 0) c++;
+    if (appliedFrequencies.length > 0) c++;
+    return c;
+  }, [appliedFrequencies, appliedMinFee, appliedMinInv, appliedMinRisk, appliedTypes]);
+
+  // Filter & order strategies according to active 11-option category tab + Choose Assets + Filters drawer
+  const visibleStrategies = useMemo(() => {
+    let base = STRATEGY_MANAGERS.filter((s) => {
+      if (categoryTab === 'featured') {
+        if (typeof s.featuredRank !== 'number') return false;
+      } else if (categoryTab === 'watchlist') {
+        if (!watchlistIds.includes(s.id)) return false;
+      } else if (categoryTab === 'lowRisk') {
+        if (s.riskLevel !== 'Low Risk') return false;
+      }
+
+      if (selectedAssets.length > 0) {
+        const hasAsset = selectedAssets.some((a) => s.assetClasses.includes(a));
+        if (!hasAsset) return false;
+      }
+      if (appliedTypes.length > 0 && !appliedTypes.includes(s.strategyType)) {
         return false;
       }
-      if (riskFilter !== 'All' && s.riskLevel !== riskFilter) {
+      if (appliedMinRisk > 0 && s.riskScore > appliedMinRisk) {
         return false;
       }
-      if (s.fee > maxFeeFilter) {
+      if (appliedMinFee > 0 && s.fee > appliedMinFee) {
         return false;
       }
-      if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.handle.toLowerCase().includes(q) ||
-        s.assetClass.toLowerCase().includes(q) ||
-        s.primaryInstruments.some((sym) => sym.toLowerCase().includes(q))
-      );
-    }).sort((a, b) => {
-      switch (sortOption) {
-        case 'Highest Return':
+      if (appliedMinInv > 0 && s.minInvestment > appliedMinInv) {
+        return false;
+      }
+      if (
+        appliedFrequencies.length > 0 &&
+        !appliedFrequencies.includes(s.tradingFrequency)
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    base = [...base].sort((a, b) => {
+      switch (categoryTab) {
+        case 'featured':
+          return (a.featuredRank ?? 999) - (b.featuredRank ?? 999);
+        case 'bestPerformers':
           return b.return1M - a.return1M;
-        case 'Lowest Risk':
-          return a.riskScore - b.riskScore || a.drawdown - b.drawdown;
-        case 'Most Investors':
+        case 'highWinRatio':
+          return b.winRate - a.winRate || b.return1M - a.return1M;
+        case 'highOwnFunds':
+          return b.ownFunds - a.ownFunds;
+        case 'lowRisk':
+          return b.return1M - a.return1M;
+        case 'lowDrawdown':
+          return a.drawdown - b.drawdown || b.return1M - a.return1M;
+        case 'lowFees':
+          return a.fee - b.fee || b.return1M - a.return1M;
+        case 'mostPopular':
           return b.investors - a.investors;
-        case 'Featured':
+        case 'mostInvested':
+          return b.invested - a.invested;
+        case 'watchlist':
+        case 'all':
         default:
-          return a.featuredRank - b.featuredRank;
+          return b.return1M - a.return1M;
       }
     });
-  }, [assetFilter, riskFilter, maxFeeFilter, searchQuery, sortOption]);
 
-  const totalInvested = useMemo(
-    () => copiedStrategies.reduce((acc, item) => acc + item.allocatedAmount, 0),
-    [copiedStrategies]
+    return base;
+  }, [
+    appliedFrequencies,
+    appliedMinFee,
+    appliedMinInv,
+    appliedMinRisk,
+    appliedTypes,
+    categoryTab,
+    selectedAssets,
+    watchlistIds,
+  ]);
+
+  // Search Modal results (>= 4 characters matching step_77.json)
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 4) return [];
+    return STRATEGY_MANAGERS.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.handle.toLowerCase().includes(q) ||
+        s.primaryInstruments.some((sym) => sym.toLowerCase().includes(q))
+    );
+  }, [searchQuery]);
+
+  const detailStrategy = useMemo(
+    () => (detailStrategyId ? strategyMap.get(detailStrategyId) ?? null : null),
+    [detailStrategyId, strategyMap]
   );
 
-  const totalFloatingPnl = useMemo(
-    () => copiedStrategies.reduce((acc, item) => acc + item.currentPnl, 0),
-    [copiedStrategies]
-  );
+  const assetsButtonLabel =
+    selectedAssets.length === 0
+      ? 'All Assets'
+      : selectedAssets.length === 1
+        ? selectedAssets[0]
+        : `Assets (${selectedAssets.length})`;
 
-  const openStrategyDrawer = (strategy: StrategyManager) => {
-    setSelectedStrategy(strategy);
+  const openFiltersDrawer = () => {
+    setDraftTypes(appliedTypes);
+    setDraftMinRisk(appliedMinRisk);
+    setDraftMinFee(appliedMinFee);
+    setDraftMinInv(appliedMinInv);
+    setDraftFrequencies(appliedFrequencies);
+    setOpenDropdown(null);
+    setFiltersDrawerOpen(true);
+  };
+
+  const openCopyModal = (strategy: StrategyManager) => {
+    setCopyModalStrategy(strategy);
     setInvestAmount(String(strategy.minInvestment));
     setStopLossPct(strategy.riskLevel === 'Low Risk' ? 15 : 25);
     setCopyMode('Proportional');
   };
 
   const handleConfirmInvest = () => {
-    if (!selectedStrategy) return;
+    if (!copyModalStrategy) return;
     const numeric = Number(investAmount);
-    if (Number.isNaN(numeric) || numeric < selectedStrategy.minInvestment) {
+    if (Number.isNaN(numeric) || numeric < copyModalStrategy.minInvestment) {
       showToast(
-        `Minimum investment for ${selectedStrategy.name} is ${formatDollar(
-          selectedStrategy.minInvestment
+        `Minimum investment for ${copyModalStrategy.name} is ${formatDollar(
+          copyModalStrategy.minInvestment
         )}.`
       );
       return;
     }
 
-    const existing = copiedStrategies.find((c) => c.strategyId === selectedStrategy.id);
+    const avail = getWithdrawableAmount(selectedAccount.id);
+    if (selectedAccount.accountType === 'Real' && numeric > avail + 0.005) {
+      showToast(
+        `Insufficient Free Margin ($${avail.toFixed(
+          2
+        )} available on #${selectedAccount.id}). Deposit funds first.`
+      );
+      setCopyModalStrategy(null);
+      openFundingDrawer('methods');
+      return;
+    }
+
+    if (selectedAccount.accountType === 'Real') {
+      addTransaction({
+        type: 'Withdrawal',
+        method: `Copy Trading Investment (${copyModalStrategy.name})`,
+        amount: `-$${numeric.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`,
+        status: 'Completed',
+        accountId: selectedAccount.id,
+      });
+    }
+
+    const existing = copiedStrategies.find((c) => c.strategyId === copyModalStrategy.id);
     if (existing) {
       setCopiedStrategies((prev) =>
         prev.map((c) =>
-          c.strategyId === selectedStrategy.id
+          c.strategyId === copyModalStrategy.id
             ? {
                 ...c,
                 allocatedAmount: c.allocatedAmount + numeric,
@@ -561,11 +433,11 @@ export const CopyTradingPage: React.FC = () => {
             : c
         )
       );
-      showToast(`Added ${formatDollar(numeric)} to ${selectedStrategy.name}.`);
+      showToast(`Added ${formatDollar(numeric)} to ${copyModalStrategy.name}.`);
     } else {
       const next: CopiedStrategy = {
         id: `copy-${Date.now()}`,
-        strategyId: selectedStrategy.id,
+        strategyId: copyModalStrategy.id,
         allocatedAmount: numeric,
         stopLossPercent: stopLossPct,
         copyMode,
@@ -576,12 +448,22 @@ export const CopyTradingPage: React.FC = () => {
         accountId: selectedAccount.id,
       };
       setCopiedStrategies((prev) => [next, ...prev]);
-      showToast(`Now copying ${selectedStrategy.name} with ${formatDollar(numeric)}.`);
+      showToast(`Now copying ${copyModalStrategy.name} with ${formatDollar(numeric)}.`);
     }
 
-    setSelectedStrategy(null);
-    setActiveTab('portfolio');
+    setCopyModalStrategy(null);
+    handleSelectTopTab('portfolio');
   };
+
+  const totalInvested = useMemo(
+    () => copiedStrategies.reduce((acc, item) => acc + item.allocatedAmount, 0),
+    [copiedStrategies]
+  );
+
+  const totalFloatingPnl = useMemo(
+    () => copiedStrategies.reduce((acc, item) => acc + item.currentPnl, 0),
+    [copiedStrategies]
+  );
 
   const handleTogglePause = (id: string) => {
     const target = copiedStrategies.find((c) => c.id === id);
@@ -603,37 +485,44 @@ export const CopyTradingPage: React.FC = () => {
     if (!target) return;
     const strat = strategyMap.get(target.strategyId);
     setCopiedStrategies((prev) => prev.filter((item) => item.id !== id));
+
+    const returnUsd = Math.max(0, Number((target.allocatedAmount + target.currentPnl).toFixed(2)));
+    const refundAccId = target.accountId || selectedAccount.id;
+    if (returnUsd > 0 && selectedAccount.accountType === 'Real') {
+      addTransaction({
+        type: 'Deposit',
+        method: `Copy Trading Return (${strat?.name ?? 'Strategy'})`,
+        amount: `+$${returnUsd.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`,
+        status: 'Completed',
+        accountId: refundAccId,
+      });
+    }
+
     showToast(
       `Stopped copying ${strat?.name ?? 'strategy'}. ${formatDollar(
-        target.allocatedAmount
-      )} returned to Investor Account.`
+        returnUsd
+      )} returned to #${refundAccId}.`
     );
   };
 
-  const handleCreateManagerStrategy = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = managerStrategyName.trim();
-    if (!trimmed) {
-      showToast('Enter a strategy name to submit your Strategy Manager application.');
-      return;
-    }
-    showToast(`Strategy "${trimmed}" submitted for XM Manager review (${managerFeePct}% fee).`);
-    setManagerStrategyName('');
-  };
-
   return (
-    <div className="w-full max-w-[1150px] mx-auto px-4 desktop:px-0 pt-[16px] pb-[40px]">
-      {/* Page Title */}
-      <h1 className="text-[22px] font-bold text-white leading-[28px] tracking-[-0.01em] mb-[10px]">
-        Copy Trading
-      </h1>
+    <div className="w-full max-w-[1102px] mx-auto px-[16px] desktop:px-0 pb-[44px]">
+      {/* Page Title (ctTitleBox: 1102x56 at y=67 -> flex items-center h-[56px]) */}
+      <div className="h-[56px] flex items-center">
+        <h1 className="text-[20px] desktop:text-[20px] font-semibold text-white leading-[24px] m-0">
+          Copy Trading
+        </h1>
+      </div>
 
-      {/* Underline Tab Strip (matches live XM exact tab underline width & blue indicator) */}
-      <div className="mb-[18px]">
+      {/* Top-Level Copy Trading Underline Tabs: Strategies | Portfolio | Manager Area (ctTablistBox: h=32 at y=123) */}
+      <div className="mb-[14px]">
         <div
           role="tablist"
           aria-label="Copy Trading Sections"
-          className="inline-flex items-center gap-6 border-b border-[#1d263a]"
+          className="inline-flex items-center gap-[20px] border-b border-[#1d263a]"
         >
           {(
             [
@@ -649,11 +538,11 @@ export const CopyTradingPage: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => setActiveTab(tab.id)}
-                className={`pb-[10px] -mb-[1px] text-[14px] transition-colors whitespace-nowrap ${
+                onClick={() => handleSelectTopTab(tab.id)}
+                className={`h-[32px] -mb-[1px] text-[14px] leading-[20px] transition-colors whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'text-white font-semibold border-b-2 border-[#2e90fa]'
-                    : 'text-[#8e9bb0] hover:text-white font-medium border-b-2 border-transparent'
+                    ? 'text-white font-semibold border-b-[2px] border-[#2e90fa]'
+                    : 'text-[#94a3b8] hover:text-white font-normal border-b-[2px] border-transparent'
                 }`}
               >
                 {tab.label}
@@ -664,449 +553,505 @@ export const CopyTradingPage: React.FC = () => {
       </div>
 
       {/* ====================================================================
-          TAB 1: STRATEGIES (1:1 Pixel Clone of my.xm.com/copy-trading/strategies)
+          TAB 1: STRATEGIES (Grid or In-Page Strategy Detail)
           ==================================================================== */}
       {activeTab === 'strategies' && (
         <>
-          {/* Filter Toolbar */}
-          <div
-            ref={toolbarRef}
-            className="flex items-center justify-between gap-3 mb-[20px] flex-wrap"
-          >
-            {/* Left Dropdowns: Featured v | All Assets v */}
-            <div className="flex items-center gap-[10px] flex-wrap">
-              {/* Sort Dropdown */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenDropdown((prev) => (prev === 'sort' ? null : 'sort'))
-                  }
-                  aria-expanded={openDropdown === 'sort'}
-                  className="h-[40px] px-4 rounded-[10px] border border-[#2a344a] bg-[#101729] hover:border-[#3c4b69] text-white text-[13.5px] font-medium flex items-center gap-3 transition-colors"
-                >
-                  <span>{sortOption}</span>
-                  <svg
-                    viewBox="0 0 16 16"
-                    className={`w-[14px] h-[14px] text-[#cbd5e1] transition-transform ${
-                      openDropdown === 'sort' ? 'rotate-180' : ''
-                    }`}
-                    fill="none"
-                  >
-                    <path
-                      d="M4 6L8 10L12 6"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-
-                {openDropdown === 'sort' && (
-                  <div className="absolute left-0 top-[46px] z-30 min-w-[185px] rounded-[12px] bg-[#161e31] border border-[#2a344a] shadow-2xl py-1.5">
-                    {STRATEGY_SORT_OPTIONS.map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => {
-                          setSortOption(opt);
-                          setOpenDropdown(null);
-                        }}
-                        className={`w-full text-left px-3.5 py-2 text-[13px] flex items-center justify-between transition-colors ${
-                          sortOption === opt
-                            ? 'text-white font-semibold bg-[#222d47]'
-                            : 'text-[#cbd5e1] hover:bg-[#1e273d] hover:text-white'
-                        }`}
-                      >
-                        <span>{opt}</span>
-                        {sortOption === opt && (
-                          <span className="w-[6px] h-[6px] rounded-full bg-[#2e90fa]" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Asset Filter Dropdown */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenDropdown((prev) => (prev === 'asset' ? null : 'asset'))
-                  }
-                  aria-expanded={openDropdown === 'asset'}
-                  className="h-[40px] px-4 rounded-[10px] border border-[#2a344a] bg-[#101729] hover:border-[#3c4b69] text-white text-[13.5px] font-medium flex items-center gap-3 transition-colors"
-                >
-                  <span>{assetFilter}</span>
-                  <svg
-                    viewBox="0 0 16 16"
-                    className={`w-[14px] h-[14px] text-[#cbd5e1] transition-transform ${
-                      openDropdown === 'asset' ? 'rotate-180' : ''
-                    }`}
-                    fill="none"
-                  >
-                    <path
-                      d="M4 6L8 10L12 6"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-
-                {openDropdown === 'asset' && (
-                  <div className="absolute left-0 top-[46px] z-30 min-w-[170px] rounded-[12px] bg-[#161e31] border border-[#2a344a] shadow-2xl py-1.5">
-                    {STRATEGY_ASSET_FILTERS.map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => {
-                          setAssetFilter(opt);
-                          setOpenDropdown(null);
-                        }}
-                        className={`w-full text-left px-3.5 py-2 text-[13px] flex items-center justify-between transition-colors ${
-                          assetFilter === opt
-                            ? 'text-white font-semibold bg-[#222d47]'
-                            : 'text-[#cbd5e1] hover:bg-[#1e273d] hover:text-white'
-                        }`}
-                      >
-                        <span>{opt}</span>
-                        {assetFilter === opt && (
-                          <span className="w-[6px] h-[6px] rounded-full bg-[#2e90fa]" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right Icons: Sliders Filter + Expandable Search */}
-            <div className="flex items-center gap-[14px]">
-              {searchOpen && (
-                <div className="relative flex items-center">
-                  <input
-                    ref={searchInputRef}
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search strategy or @handle..."
-                    aria-label="Search strategies"
-                    className="h-[38px] w-[200px] sm:w-[240px] rounded-[10px] border border-[#2e90fa] bg-[#131a2c] pl-3 pr-8 text-[13px] text-white placeholder-[#64758b] focus:outline-none"
-                  />
-                  {searchQuery && (
+          {detailStrategy ? (
+            <StrategyDetailView
+              strategy={detailStrategy}
+              isWatchlisted={watchlistIds.includes(detailStrategy.id)}
+              onToggleWatchlist={toggleWatchlist}
+              onBack={handleBackFromDetail}
+              onOpenCopyModal={openCopyModal}
+              onShowToast={showToast}
+            />
+          ) : (
+            <>
+              {/* Toolbar Row (h=48, Featured v | All Assets v ... Sliders 40x40 + Search 40x40) */}
+              <div
+                ref={toolbarRef}
+                className="min-h-[48px] flex items-center justify-between gap-[12px] mb-[12px] flex-wrap"
+              >
+                {/* Left Comboboxes: Category (11 options) + All Assets (Choose Assets) */}
+                <div className="flex items-center gap-[8px] flex-wrap">
+                  {/* 1. 11-Option Category Combobox (Featured v) */}
+                  <div className="relative">
                     <button
                       type="button"
-                      onClick={() => setSearchQuery('')}
-                      aria-label="Clear search"
-                      className="absolute right-2.5 text-[#8e9bb0] hover:text-white text-[12px]"
+                      role="combobox"
+                      aria-expanded={openDropdown === 'category'}
+                      onClick={() =>
+                        setOpenDropdown((prev) => (prev === 'category' ? null : 'category'))
+                      }
+                      className={`h-[40px] px-[14px] rounded-[8px] bg-[#101729] text-white text-[14px] leading-[20px] font-medium inline-flex items-center gap-[10px] transition-all cursor-pointer ${
+                        openDropdown === 'category'
+                          ? 'border border-[#2e90fa] ring-[3px] ring-[#2e90fa]/30'
+                          : 'border border-[#334155] hover:border-[#475569]'
+                      }`}
                     >
-                      ✕
+                      <span>{activeCategoryMeta.label}</span>
+                      <ChevronDown16Icon
+                        className={`w-[16px] h-[16px] text-[#cbd5e1] transition-transform ${
+                          openDropdown === 'category' ? 'rotate-180' : ''
+                        }`}
+                      />
                     </button>
+
+                    {/* 290x318 Scrollable Category Listbox (Matches step_53_shot_1_category_dropdown_open_1440x900.png) */}
+                    {openDropdown === 'category' && (
+                      <ul
+                        role="listbox"
+                        aria-label="Strategy categories"
+                        className="absolute left-0 top-[48px] z-40 w-[290px] max-h-[318px] overflow-y-auto xm-scroll-container rounded-[12px] bg-[#243046] border border-white/[0.08] shadow-2xl m-0 p-0 list-none"
+                      >
+                        {STRATEGY_CATEGORY_TABS.map((opt, idx) => {
+                          const selected = categoryTab === opt.id;
+                          return (
+                            <li
+                              key={opt.id}
+                              role="option"
+                              aria-selected={selected}
+                              onClick={() => handleSelectCategory(opt.id)}
+                              className={`px-[16px] h-[52px] flex items-center justify-between text-[14px] font-medium text-white hover:bg-white/[0.05] cursor-pointer ${
+                                idx < STRATEGY_CATEGORY_TABS.length - 1
+                                  ? 'border-b border-white/[0.07]'
+                                  : ''
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              {selected && (
+                                <svg
+                                  width="16"
+                                  height="16"
+                                  viewBox="0 0 16 16"
+                                  fill="none"
+                                  aria-hidden="true"
+                                  className="w-[16px] h-[16px] text-[#47cd89] shrink-0 block"
+                                >
+                                  <path
+                                    fillRule="evenodd"
+                                    clipRule="evenodd"
+                                    d="M13.8047 3.52851C14.0651 3.78886 14.0651 4.21097 13.8047 4.47132L6.4714 11.8047C6.21106 12.065 5.78894 12.065 5.5286 11.8047L2.19526 8.47132C1.93491 8.21097 1.93491 7.78886 2.19526 7.52851C2.45561 7.26816 2.87772 7.26816 3.13807 7.52851L6 10.3904L12.8619 3.52851C13.1223 3.26816 13.5444 3.26816 13.8047 3.52851Z"
+                                    fill="currentColor"
+                                  />
+                                </svg>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+
+                  {/* 2. All Assets Combobox -> Choose Assets Multi-Checkbox Popover (Matches step_63_shot_1) */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      role="combobox"
+                      aria-expanded={openDropdown === 'assets'}
+                      onClick={() => {
+                        setDraftAssets(selectedAssets);
+                        setOpenDropdown((prev) => (prev === 'assets' ? null : 'assets'));
+                      }}
+                      className={`h-[40px] px-[14px] rounded-[8px] bg-[#101729] text-white text-[14px] leading-[20px] font-medium inline-flex items-center gap-[10px] transition-all cursor-pointer ${
+                        openDropdown === 'assets'
+                          ? 'border border-[#2e90fa] ring-[3px] ring-[#2e90fa]/30'
+                          : 'border border-[#334155] hover:border-[#475569]'
+                      }`}
+                    >
+                      <span>{assetsButtonLabel}</span>
+                      <ChevronDown16Icon
+                        className={`w-[16px] h-[16px] text-[#cbd5e1] transition-transform ${
+                          openDropdown === 'assets' ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {openDropdown === 'assets' && (
+                      <div
+                        role="dialog"
+                        aria-label="Choose Assets"
+                        className="absolute left-0 top-[48px] z-40 w-[290px] rounded-[14px] bg-[#243046] border border-white/[0.08] shadow-2xl overflow-hidden"
+                      >
+                        <div className="px-[18px] pt-[16px] pb-[10px] flex items-center justify-between">
+                          <h3 className="text-[16px] font-semibold text-white m-0">
+                            Choose Assets
+                          </h3>
+                          <button
+                            type="button"
+                            aria-label="Close Choose Assets"
+                            onClick={() => setOpenDropdown(null)}
+                            className="w-[24px] h-[24px] rounded-md hover:bg-white/10 text-[#cbd5e1] hover:text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <XClose24Icon className="w-[20px] h-[20px]" />
+                          </button>
+                        </div>
+
+                        <div className="px-[18px]">
+                          {/* All Assets Row */}
+                          <button
+                            type="button"
+                            onClick={() => setDraftAssets([])}
+                            className="w-full h-[46px] flex items-center justify-between text-left border-b border-white/[0.07] cursor-pointer"
+                          >
+                            <span className="text-[14px] font-medium text-white">
+                              All Assets
+                            </span>
+                            <span
+                              className={`w-[16px] h-[16px] rounded-[4px] flex items-center justify-center shrink-0 transition-colors ${
+                                draftAssets.length === 0
+                                  ? 'bg-[#47cd89] text-white'
+                                  : 'border border-[#64758b] bg-transparent'
+                              }`}
+                            >
+                              {draftAssets.length === 0 && (
+                                <svg
+                                  viewBox="0 0 14 14"
+                                  className="w-[12px] h-[12px] block"
+                                  fill="none"
+                                >
+                                  <path
+                                    d="M12.0791 3.08748C12.307 3.31529 12.307 3.68463 12.0791 3.91244L5.66248 10.3291C5.43467 10.5569 5.06533 10.5569 4.83752 10.3291L1.92085 7.41244C1.69305 7.18463 1.69305 6.81529 1.92085 6.58748C2.14866 6.35967 2.51801 6.35967 2.74581 6.58748L5.25 9.09167L11.2542 3.08748C11.482 2.85967 11.8513 2.85967 12.0791 3.08748Z"
+                                    fill="currentColor"
+                                  />
+                                </svg>
+                              )}
+                            </span>
+                          </button>
+
+                          {STRATEGY_ASSET_OPTIONS.map((asset) => {
+                            const checked = draftAssets.includes(asset);
+                            return (
+                              <button
+                                key={asset}
+                                type="button"
+                                onClick={() =>
+                                  setDraftAssets((prev) =>
+                                    prev.includes(asset)
+                                      ? prev.filter((a) => a !== asset)
+                                      : [...prev, asset]
+                                  )
+                                }
+                                className="w-full h-[46px] flex items-center justify-between text-left border-b border-white/[0.07] cursor-pointer"
+                              >
+                                <span className="text-[14px] font-medium text-white">
+                                  {asset}
+                                </span>
+                                <span
+                                  className={`w-[16px] h-[16px] rounded-[4px] flex items-center justify-center shrink-0 transition-colors ${
+                                    checked
+                                      ? 'bg-[#47cd89] text-white'
+                                      : 'border border-[#64758b] bg-transparent'
+                                  }`}
+                                >
+                                  {checked && (
+                                    <svg
+                                      viewBox="0 0 14 14"
+                                      className="w-[12px] h-[12px] block"
+                                      fill="none"
+                                    >
+                                      <path
+                                        d="M12.0791 3.08748C12.307 3.31529 12.307 3.68463 12.0791 3.91244L5.66248 10.3291C5.43467 10.5569 5.06533 10.5569 4.83752 10.3291L1.92085 7.41244C1.69305 7.18463 1.69305 6.81529 1.92085 6.58748C2.14866 6.35967 2.51801 6.35967 2.74581 6.58748L5.25 9.09167L11.2542 3.08748C11.482 2.85967 11.8513 2.85967 12.0791 3.08748Z"
+                                        fill="currentColor"
+                                      />
+                                    </svg>
+                                  )}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="px-[18px] pt-[14px] pb-[16px] flex flex-col gap-[8px]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedAssets(draftAssets);
+                              setOpenDropdown(null);
+                            }}
+                            className="w-full h-[40px] rounded-[8px] bg-[#2e7cf6] hover:bg-[#1570ef] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                          >
+                            Apply
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setOpenDropdown(null)}
+                            className="w-full h-[40px] rounded-[8px] border border-[#b9c9df]/[0.4] hover:bg-white/[0.06] bg-transparent text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right 40x40 Verbatim Sliders & Search Icon Buttons (Matches step_10.json tbBtnInfo) */}
+                <div className="flex items-center">
+                  <button
+                    type="button"
+                    aria-label="Open strategy filters"
+                    title="Filters"
+                    onClick={openFiltersDrawer}
+                    className="relative w-[40px] h-[40px] rounded-[8px] text-white hover:bg-white/[0.05] flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <svg
+                      width="20"
+                      height="16"
+                      viewBox="0 0 20 16"
+                      fill="none"
+                      className="w-[20px] h-[16px] block"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        clipRule="evenodd"
+                        d="M16 2C14.8954 2 14 2.89543 14 4C14 5.10457 14.8954 6 16 6C17.1046 6 18 5.10457 18 4C18 2.89543 17.1046 2 16 2ZM12.126 3C12.5701 1.27477 14.1362 0 16 0C18.2091 0 20 1.79086 20 4C20 6.20914 18.2091 8 16 8C14.1362 8 12.5701 6.72523 12.126 5L1 5C0.447715 5 0 4.55228 0 4C5.96046e-08 3.44772 0.447715 3 1 3L12.126 3ZM4 10C2.89543 10 2 10.8954 2 12C2 13.1046 2.89543 14 4 14C5.10457 14 6 13.1046 6 12C6 10.8954 5.10457 10 4 10ZM0 12C0 9.79086 1.79086 8 4 8C5.86384 8 7.42994 9.27477 7.87398 11L19 11C19.5523 11 20 11.4477 20 12C20 12.5523 19.5523 13 19 13L7.87398 13C7.42994 14.7252 5.86384 16 4 16C1.79086 16 0 14.2091 0 12Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                    {activeFiltersCount > 0 && (
+                      <span className="absolute top-[4px] right-[4px] min-w-[15px] h-[15px] px-[3px] rounded-full bg-[#f79009] text-white text-[10px] font-bold inline-flex items-center justify-center leading-none">
+                        {activeFiltersCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Search strategies"
+                    title="Search strategies"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setOpenDropdown(null);
+                      setSearchModalOpen(true);
+                    }}
+                    className="w-[40px] h-[40px] rounded-[8px] text-white hover:bg-white/[0.05] flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      className="w-[20px] h-[20px] block"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        clipRule="evenodd"
+                        d="M9.5 2C5.35786 2 2 5.35786 2 9.5C2 13.6421 5.35786 17 9.5 17C11.5131 17 13.341 16.2069 14.6881 14.916C14.7192 14.8729 14.7542 14.8317 14.793 14.7929C14.8318 14.7541 14.873 14.7191 14.9161 14.688C16.2069 13.3409 17 11.5131 17 9.5C17 5.35786 13.6421 2 9.5 2ZM16.8876 15.4733C18.2086 13.8414 19 11.7631 19 9.5C19 4.25329 14.7467 0 9.5 0C4.25329 0 0 4.25329 0 9.5C0 14.7467 4.25329 19 9.5 19C11.7632 19 13.8415 18.2086 15.4734 16.8875L18.2929 19.7071C18.6834 20.0976 19.3166 20.0976 19.7071 19.7071C20.0976 19.3166 20.0976 18.6834 19.7071 18.2929L16.8876 15.4733Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              {/* Non-Featured Category Subheader Row (e.g. "High Win Ratio ⓘ" or "Watchlist" — step_38_shot_1 & step_57_shot_2) */}
+              {categoryTab !== 'featured' && (
+                <div className="mb-[14px] relative flex items-center gap-[5px]">
+                  <span className="text-[14px] leading-[20px] font-normal text-[#e2e8f0]">
+                    {activeCategoryMeta.label}
+                  </span>
+                  {activeCategoryMeta.hasInfoTooltip && (
+                    <button
+                      type="button"
+                      aria-label={`About ${activeCategoryMeta.label}`}
+                      onClick={() => setInfoTooltipOpen((o) => !o)}
+                      className="text-[#cbd5e1] hover:text-white inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <svg viewBox="0 0 16 16" className="w-[15px] h-[15px]" fill="none">
+                        <circle
+                          cx="8"
+                          cy="8"
+                          r="6.4"
+                          stroke="currentColor"
+                          strokeWidth="1.3"
+                        />
+                        <path
+                          d="M8 7.2V11M8 5.1H8.01"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </button>
+                  )}
+                  {infoTooltipOpen && activeCategoryMeta.infoDescription && (
+                    <div className="absolute left-0 top-[26px] z-30 max-w-[320px] rounded-[10px] bg-[#243046] border border-white/[0.08] px-[12px] py-[8px] text-[12px] text-[#e2e8f0] shadow-xl">
+                      {activeCategoryMeta.infoDescription}
+                    </div>
                   )}
                 </div>
               )}
 
-              {/* Sliders Icon */}
-              <button
-                type="button"
-                onClick={() => setFiltersOpen((v) => !v)}
-                aria-label="Toggle strategy filters"
-                title="Filter by Risk & Fee"
-                className={`relative w-[34px] h-[34px] rounded-[8px] flex items-center justify-center transition-colors ${
-                  filtersOpen || hasAdvancedFilter
-                    ? 'bg-[#1c263d] text-[#2e90fa]'
-                    : 'text-white hover:bg-[#1a2236]'
-                }`}
-              >
-                <svg viewBox="0 0 20 20" className="w-[20px] h-[20px]" fill="none">
-                  <path
-                    d="M3 6.5H12.5M15.5 6.5H17M3 13.5H5.5M8.5 13.5H17"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                  />
-                  <circle cx="14" cy="6.5" r="2" stroke="currentColor" strokeWidth="1.6" />
-                  <circle cx="7" cy="13.5" r="2" stroke="currentColor" strokeWidth="1.6" />
-                </svg>
-                {hasAdvancedFilter && (
-                  <span className="absolute top-[5px] right-[5px] w-[6px] h-[6px] rounded-full bg-[#2e90fa]" />
-                )}
-              </button>
-
-              {/* Search Magnifying Glass Icon */}
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchOpen((prev) => {
-                    if (prev) setSearchQuery('');
-                    return !prev;
-                  });
-                }}
-                aria-label="Search strategies"
-                title="Search strategies"
-                className={`w-[34px] h-[34px] rounded-[8px] flex items-center justify-center transition-colors ${
-                  searchOpen
-                    ? 'bg-[#1c263d] text-[#2e90fa]'
-                    : 'text-white hover:bg-[#1a2236]'
-                }`}
-              >
-                <svg viewBox="0 0 20 20" className="w-[20px] h-[20px]" fill="none">
-                  <circle cx="9" cy="9" r="5.8" stroke="currentColor" strokeWidth="1.7" />
-                  <path
-                    d="M13.5 13.5L17 17"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          {/* Optional Advanced Filter Bar (toggled via Sliders icon) */}
-          {filtersOpen && (
-            <div className="mb-[20px] rounded-[14px] bg-[#161e31] border border-[#232d45] px-4 py-3 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-[12px] text-[#8e9bb0] font-medium">Risk Level:</span>
-                  {(['All', 'Low Risk', 'Medium Risk', 'High Risk'] as const).map((level) => (
-                    <button
-                      key={level}
-                      type="button"
-                      onClick={() => setRiskFilter(level)}
-                      className={`px-3 py-1 rounded-full text-[12px] font-medium transition-colors ${
-                        riskFilter === level
-                          ? 'bg-[#2e90fa] text-white'
-                          : 'bg-[#101729] text-[#cbd5e1] border border-[#232d45] hover:border-[#364669]'
-                      }`}
-                    >
-                      {level}
-                    </button>
-                  ))}
+              {/* 3-Column Strategy Cards Grid (356.66px x 3 + 16px x 2 = 1102px, exact match to final_step_108.png) */}
+              {visibleStrategies.length === 0 ? (
+                <div className="py-[96px] flex flex-col items-center justify-center text-center">
+                  <ConcentricRingsEmptySvg size={148} />
+                  <div className="mt-[22px] text-[14px] leading-[20px] text-[#94a3b8]">
+                    No data to display
+                  </div>
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-[12px] text-[#8e9bb0] font-medium">Max Fee:</span>
-                  {[
-                    { label: 'Any', val: 100 },
-                    { label: '≤ 15%', val: 15 },
-                    { label: '≤ 20%', val: 20 },
-                    { label: '≤ 30%', val: 30 },
-                  ].map((opt) => (
-                    <button
-                      key={opt.label}
-                      type="button"
-                      onClick={() => setMaxFeeFilter(opt.val)}
-                      className={`px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors ${
-                        maxFeeFilter === opt.val
-                          ? 'bg-[#2e90fa] text-white'
-                          : 'bg-[#101729] text-[#cbd5e1] border border-[#232d45] hover:border-[#364669]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {hasAdvancedFilter && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRiskFilter('All');
-                    setMaxFeeFilter(100);
-                  }}
-                  className="text-[12px] font-semibold text-[#2e90fa] hover:underline"
+              ) : (
+                <section
+                  aria-label="Copy Trading Strategies"
+                  className="grid grid-cols-1 md:grid-cols-2 desktop:grid-cols-3 gap-[16px]"
                 >
-                  Reset
-                </button>
-              )}
-            </div>
-          )}
+                  {visibleStrategies.map((strategy) => {
+                    const isPos = strategy.return1M >= 0;
+                    return (
+                      <article
+                        key={strategy.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleOpenStrategyDetail(strategy)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleOpenStrategyDetail(strategy);
+                          }
+                        }}
+                        className="rounded-[16px] bg-[#182136] border border-[#242e44] hover:border-[#364463] px-[16px] pt-[20px] pb-[24px] cursor-pointer transition-colors flex flex-col text-left focus:outline-none focus:border-[#2e90fa]"
+                      >
+                        {/* Card Header: 48x48 Avatar + Strategy Name / @handle + Vertically-Centered Rounded-full Risk Pill */}
+                        <div className="flex items-center justify-between gap-[10px] min-h-[48px]">
+                          <div className="flex items-center gap-[12px] min-w-0 flex-1">
+                            <CopyTradingAvatar
+                              avatarUrl={strategy.avatarUrl}
+                              variant={strategy.avatarVariant}
+                              alt={strategy.handle.replace(/^@/, '')}
+                              size={48}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <h2 className="text-[16px] font-semibold text-white leading-[22px] m-0 break-words">
+                                {strategy.name}
+                              </h2>
+                              <div className="text-[12px] text-[#94a3b8] leading-[16px] mt-[2px] truncate">
+                                {strategy.handle}
+                              </div>
+                            </div>
+                          </div>
 
-          {/* 3-Column Strategy Cards Grid */}
-          {filteredStrategies.length === 0 ? (
-            <div className="rounded-[18px] bg-[#161e31] border border-[#232d45] p-10 text-center flex flex-col items-center gap-3">
-              <div className="text-[15px] font-semibold text-white">
-                No strategies found
-              </div>
-              <p className="text-[13px] text-[#8e9bb0] m-0">
-                Try adjusting your asset filter, risk filter, or search term.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setAssetFilter('All Assets');
-                  setRiskFilter('All');
-                  setMaxFeeFilter(100);
-                  setSearchQuery('');
-                }}
-                className="mt-1 h-[36px] px-5 rounded-[10px] bg-[#2e90fa] hover:bg-[#1570ef] text-white text-[13px] font-semibold transition-colors"
-              >
-                Reset Filters
-              </button>
-            </div>
-          ) : (
-            <section
-              aria-label="Copy Trading Strategies"
-              className="grid grid-cols-1 md:grid-cols-2 desktop:grid-cols-3 gap-[18px]"
-            >
-              {filteredStrategies.map((strategy) => (
-                <article
-                  key={strategy.id}
-                  onClick={() => openStrategyDrawer(strategy)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openStrategyDrawer(strategy);
-                    }
-                  }}
-                  className="rounded-[18px] bg-[#161e31] border border-[#232d45] p-[18px] hover:border-[#364669] cursor-pointer transition-colors flex flex-col text-left focus:outline-none focus:border-[#2e90fa]"
-                >
-                  {/* Row 1: 40x40 Circular Avatar + Name & @handle + Risk Pill */}
-                  <div className="flex items-start justify-between gap-[10px] min-h-[44px]">
-                    <div className="flex items-start gap-[12px] min-w-0 flex-1">
-                      <StrategyAvatar variant={strategy.avatarVariant} size={40} />
-                      <div className="min-w-0 flex-1">
-                        <h2 className="text-[14px] font-bold text-white leading-[19px] m-0 break-words">
-                          {strategy.name}
-                        </h2>
-                        <div className="text-[11.5px] text-[#8e9bb0] leading-[16px] mt-[2px] truncate">
-                          {strategy.handle}
+                          <span
+                            className={`shrink-0 h-[20px] px-[10px] rounded-full text-[12px] leading-[16px] font-medium inline-flex items-center justify-center whitespace-nowrap ${getRiskPillClasses(
+                              strategy.riskLevel
+                            )}`}
+                          >
+                            {strategy.riskLevel}
+                          </span>
                         </div>
-                      </div>
-                    </div>
 
-                    <span
-                      className={`shrink-0 px-2.5 py-1 rounded-md text-[11px] font-semibold leading-none whitespace-nowrap mt-[2px] ${getRiskPillClasses(
-                        strategy.riskLevel
-                      )}`}
-                    >
-                      {strategy.riskLevel}
-                    </span>
-                  </div>
+                        {/* Sparkline Row: 66px Soft-Glow ApexCharts <svg> Curve + Return 1M */}
+                        <div className="my-[16px] flex items-center justify-between gap-[20px]">
+                          <div className="flex-1 min-w-0">
+                            <ApexSparklineSvg
+                              data={strategy.equityCurve}
+                              isPositive={isPos}
+                              height={66}
+                            />
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-[12px] text-[#94a3b8] leading-[16px]">
+                              Return 1M
+                            </div>
+                            <div
+                              className={`text-[18px] font-semibold leading-[24px] tabular-nums mt-[2px] ${
+                                isPos ? 'text-[#18be6d]' : 'text-[#d70c3b]'
+                              }`}
+                            >
+                              {formatReturnPct(strategy.return1M)}
+                            </div>
+                          </div>
+                        </div>
 
-                  {/* Row 2: Smooth Green Chart.js Equity Curve + Return 1M */}
-                  <div className="my-4 flex items-center justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <ResponsiveEquitySparkline
-                        data={strategy.equityCurve}
-                        isPositive
-                        height={46}
-                      />
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-[11px] text-[#8e9bb0] leading-[15px]">
-                        Return 1M
-                      </div>
-                      <div className="text-[17px] font-bold text-[#17b26a] leading-[22px] tabular-nums mt-[2px]">
-                        {strategy.return1M.toFixed(2)}%
-                      </div>
-                    </div>
-                  </div>
+                        {/* Bordered Stat Boxes: Own Funds (50%) | Min. Investment (50%) — exact 57px compact height */}
+                        <div className="grid grid-cols-2 gap-[8px] mb-[8px]">
+                          <div className="rounded-[8px] border border-[#232c42] px-[12px] py-[8px]">
+                            <div className="text-[12px] text-[#94a3b8] leading-[16px]">
+                              Own Funds
+                            </div>
+                            <div className="text-[16px] font-semibold text-white leading-[22px] tabular-nums mt-[2px]">
+                              {formatDollar(strategy.ownFunds)}
+                            </div>
+                          </div>
+                          <div className="rounded-[8px] border border-[#232c42] px-[12px] py-[8px]">
+                            <div className="text-[12px] text-[#94a3b8] leading-[16px]">
+                              Min. Investment
+                            </div>
+                            <div className="text-[16px] font-semibold text-white leading-[22px] tabular-nums mt-[2px]">
+                              {formatDollar(strategy.minInvestment)}
+                            </div>
+                          </div>
+                        </div>
 
-                  {/* Row 3: Own Funds | Min. Investment */}
-                  <div className="grid grid-cols-2 gap-[10px] mb-[10px]">
-                    <div className="rounded-[12px] bg-[#131a2c] border border-[#222c42] px-3 py-2.5">
-                      <div className="text-[11px] text-[#8e9bb0] leading-[15px]">
-                        Own Funds
-                      </div>
-                      <div className="text-[15px] font-bold text-white leading-[21px] tabular-nums mt-[3px]">
-                        {formatDollar(strategy.ownFunds)}
-                      </div>
-                    </div>
-                    <div className="rounded-[12px] bg-[#131a2c] border border-[#222c42] px-3 py-2.5">
-                      <div className="text-[11px] text-[#8e9bb0] leading-[15px]">
-                        Min. Investment
-                      </div>
-                      <div className="text-[15px] font-bold text-white leading-[21px] tabular-nums mt-[3px]">
-                        {formatDollar(strategy.minInvestment)}
-                      </div>
-                    </div>
-                  </div>
+                        {/* Bordered Stat Box: Invested (100%) — exact 57px compact height */}
+                        <div className="rounded-[8px] border border-[#232c42] px-[12px] py-[8px] mb-[12px]">
+                          <div className="text-[12px] text-[#94a3b8] leading-[16px]">
+                            Invested
+                          </div>
+                          <div className="text-[16px] font-semibold text-white leading-[22px] tabular-nums mt-[2px]">
+                            {formatDollar(strategy.invested)}
+                          </div>
+                        </div>
 
-                  {/* Row 4: Invested */}
-                  <div className="rounded-[12px] bg-[#131a2c] border border-[#222c42] px-3 py-2.5 mb-[16px]">
-                    <div className="text-[11px] text-[#8e9bb0] leading-[15px]">
-                      Invested
-                    </div>
-                    <div className="text-[15px] font-bold text-white leading-[21px] tabular-nums mt-[3px]">
-                      {formatDollar(strategy.invested)}
-                    </div>
-                  </div>
-
-                  {/* Row 5: Fee | Investors | Drawdown */}
-                  <div className="grid grid-cols-3 gap-2 text-left mt-auto">
-                    <div>
-                      <div className="text-[11px] text-[#8e9bb0] leading-[15px]">Fee</div>
-                      <div className="text-[14px] font-bold text-white leading-[20px] tabular-nums mt-[2px]">
-                        {strategy.fee}%
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-[#8e9bb0] leading-[15px]">
-                        Investors
-                      </div>
-                      <div className="text-[14px] font-bold text-white leading-[20px] tabular-nums mt-[2px]">
-                        {strategy.investors.toLocaleString('en-US')}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-[#8e9bb0] leading-[15px]">
-                        Drawdown
-                      </div>
-                      <div className="text-[14px] font-bold text-white leading-[20px] tabular-nums mt-[2px]">
-                        {strategy.drawdown}%
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Full-width Blue Copy CTA matching sec_083 */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openStrategyDrawer(strategy);
-                    }}
-                    className="mt-[16px] w-full h-[40px] rounded-[10px] bg-[#1e74f5] hover:bg-[#2e85ff] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
-                  >
-                    Copy
-                  </button>
-                </article>
-              ))}
-            </section>
+                        {/* 3-Column Footer: Fee | Investors | Drawdown (layout-third px-12px py-8px aligns vertically with stat boxes above) */}
+                        <div className="grid grid-cols-3 gap-[8px] text-left mt-auto">
+                          <div className="px-[12px] py-[8px]">
+                            <div className="text-[12px] text-[#94a3b8] leading-[16px]">
+                              Fee
+                            </div>
+                            <div className="text-[16px] font-semibold text-white leading-[22px] tabular-nums mt-[2px]">
+                              {strategy.fee}%
+                            </div>
+                          </div>
+                          <div className="px-[12px] py-[8px]">
+                            <div className="text-[12px] text-[#94a3b8] leading-[16px]">
+                              Investors
+                            </div>
+                            <div className="text-[16px] font-semibold text-white leading-[22px] tabular-nums mt-[2px]">
+                              {strategy.investors.toLocaleString('en-US')}
+                            </div>
+                          </div>
+                          <div className="px-[12px] py-[8px]">
+                            <div className="text-[12px] text-[#94a3b8] leading-[16px]">
+                              Drawdown
+                            </div>
+                            <div className="text-[16px] font-semibold text-white leading-[22px] tabular-nums mt-[2px]">
+                              {strategy.drawdown}%
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </section>
+              )}
+            </>
           )}
         </>
       )}
 
       {/* ====================================================================
-          TAB 2: PORTFOLIO (Active Copied Strategies)
+          TAB 2: PORTFOLIO (Verified Account Active Copied Strategies)
           ==================================================================== */}
       {activeTab === 'portfolio' && (
-        <section aria-label="Copy Trading Portfolio" className="flex flex-col gap-[18px]">
-          {/* Portfolio KPI Row */}
+        <section aria-label="Copy Trading Portfolio" className="flex flex-col gap-[16px]">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-[14px]">
-            <div className="rounded-[18px] bg-[#161e31] border border-[#232d45] p-[18px]">
-              <div className="text-[12px] text-[#8e9bb0]">Total Invested</div>
-              <div className="text-[22px] font-bold text-white tabular-nums mt-1">
+            <div className="rounded-[16px] bg-[#182032] border border-[#263147] p-[18px]">
+              <div className="text-[12px] text-[#94a3b8]">Total Invested</div>
+              <div className="text-[22px] font-semibold text-white tabular-nums mt-[4px]">
                 ${totalInvested.toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </div>
-              <div className="text-[11.5px] text-[#64758b] mt-1">
-                Investor Account #{selectedAccount.id}
+              <div className="text-[11.5px] text-[#64758b] mt-[4px]">
+                Investor Account #{selectedAccount.id} · Verified
               </div>
             </div>
 
-            <div className="rounded-[18px] bg-[#161e31] border border-[#232d45] p-[18px]">
-              <div className="text-[12px] text-[#8e9bb0]">Floating P/L</div>
+            <div className="rounded-[16px] bg-[#182032] border border-[#263147] p-[18px]">
+              <div className="text-[12px] text-[#94a3b8]">Floating P/L</div>
               <div
-                className={`text-[22px] font-bold tabular-nums mt-1 ${
-                  totalFloatingPnl >= 0 ? 'text-[#17b26a]' : 'text-[#f97066]'
+                className={`text-[22px] font-semibold tabular-nums mt-[4px] ${
+                  totalFloatingPnl >= 0 ? 'text-[#47cd89]' : 'text-[#f04438]'
                 }`}
               >
                 {totalFloatingPnl >= 0 ? '+' : '-'}$
@@ -1114,37 +1059,35 @@ export const CopyTradingPage: React.FC = () => {
                   minimumFractionDigits: 2,
                 })}
               </div>
-              <div className="text-[11.5px] text-[#47cd89] tabular-nums mt-1">
+              <div className="text-[11.5px] text-[#47cd89] tabular-nums mt-[4px]">
                 {totalInvested > 0
                   ? `+${((totalFloatingPnl / totalInvested) * 100).toFixed(2)}% net return`
                   : '0.00% net return'}
               </div>
             </div>
 
-            <div className="rounded-[18px] bg-[#161e31] border border-[#232d45] p-[18px]">
-              <div className="text-[12px] text-[#8e9bb0]">Active Subscriptions</div>
-              <div className="text-[22px] font-bold text-white tabular-nums mt-1">
+            <div className="rounded-[16px] bg-[#182032] border border-[#263147] p-[18px]">
+              <div className="text-[12px] text-[#94a3b8]">Active Subscriptions</div>
+              <div className="text-[22px] font-semibold text-white tabular-nums mt-[4px]">
                 {copiedStrategies.filter((c) => c.status === 'Active').length} /{' '}
                 {copiedStrategies.length}
               </div>
-              <div className="text-[11.5px] text-[#64758b] mt-1">
+              <div className="text-[11.5px] text-[#64758b] mt-[4px]">
                 Live trade mirroring enabled
               </div>
             </div>
           </div>
 
           {copiedStrategies.length === 0 ? (
-            <div className="rounded-[18px] bg-[#161e31] border border-[#232d45] p-10 text-center flex flex-col items-center gap-3">
-              <h2 className="text-[16px] font-bold text-white m-0">
-                No Active Copied Strategies
-              </h2>
-              <p className="text-[13px] text-[#8e9bb0] max-w-[380px] m-0">
-                Select any Strategy Manager from the Strategies tab to invest and start mirroring trades automatically.
-              </p>
+            <div className="rounded-[16px] bg-[#182032] border border-[#263147] py-[56px] px-[20px] flex flex-col items-center justify-center text-center">
+              <ConcentricRingsEmptySvg size={136} />
+              <div className="mt-[20px] text-[14px] text-[#94a3b8]">
+                There&apos;s nothing here yet.
+              </div>
               <button
                 type="button"
-                onClick={() => setActiveTab('strategies')}
-                className="mt-1 h-[38px] px-5 rounded-[10px] bg-[#2e90fa] hover:bg-[#1570ef] text-white text-[13px] font-semibold transition-colors"
+                onClick={() => handleSelectTopTab('strategies')}
+                className="mt-[20px] h-[40px] px-[18px] rounded-[8px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
               >
                 Explore Strategies
               </button>
@@ -1159,54 +1102,62 @@ export const CopyTradingPage: React.FC = () => {
                 return (
                   <div
                     key={item.id}
-                    className="rounded-[18px] bg-[#161e31] border border-[#232d45] p-[18px] flex flex-col gap-4"
+                    className="rounded-[16px] bg-[#182032] border border-[#263147] p-[18px] flex flex-col gap-[14px]"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <StrategyAvatar variant={strat.avatarVariant} size={40} />
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[12px]">
+                      <div
+                        onClick={() => handleOpenStrategyDetail(strat)}
+                        className="flex items-center gap-[12px] min-w-0 cursor-pointer"
+                      >
+                        <CopyTradingAvatar
+                          avatarUrl={strat.avatarUrl}
+                          variant={strat.avatarVariant}
+                          alt={strat.handle.replace(/^@/, '')}
+                          size={44}
+                        />
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[14.5px] font-bold text-white truncate">
+                          <div className="flex items-center gap-[8px] flex-wrap">
+                            <span className="text-[15px] font-semibold text-white truncate hover:underline">
                               {strat.name}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                              className={`h-[20px] px-[10px] rounded-full text-[11.5px] font-medium inline-flex items-center ${
                                 isPaused
-                                  ? 'bg-[#452c14] text-[#f59e0b]'
-                                  : 'bg-[#123828] text-[#47cd89]'
+                                  ? 'bg-[#45270d] text-[#f79009]'
+                                  : 'bg-[#093824] text-[#47cd89]'
                               }`}
                             >
                               {item.status}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${getRiskPillClasses(
+                              className={`h-[20px] px-[10px] rounded-full text-[11.5px] font-medium inline-flex items-center ${getRiskPillClasses(
                                 strat.riskLevel
                               )}`}
                             >
                               {strat.riskLevel}
                             </span>
                           </div>
-                          <div className="text-[12px] text-[#8e9bb0] mt-0.5">
+                          <div className="text-[12px] text-[#94a3b8] mt-[2px]">
                             {strat.handle} · {item.copyMode} · Since {item.copiedSince}
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-[8px] shrink-0">
                         <button
                           type="button"
-                          onClick={() => openStrategyDrawer(strat)}
-                          className="h-[34px] px-3.5 rounded-[10px] bg-[#222d47] hover:bg-[#2c3a59] text-white text-[12.5px] font-semibold transition-colors"
+                          onClick={() => openCopyModal(strat)}
+                          className="h-[34px] px-[12px] rounded-[8px] bg-[#243046] hover:bg-[#2f3e59] text-white text-[12.5px] font-semibold transition-colors cursor-pointer"
                         >
                           + Add Funds
                         </button>
                         <button
                           type="button"
                           onClick={() => handleTogglePause(item.id)}
-                          className={`h-[34px] px-3.5 rounded-[10px] text-[12.5px] font-semibold transition-colors ${
+                          className={`h-[34px] px-[12px] rounded-[8px] text-[12.5px] font-semibold transition-colors cursor-pointer ${
                             isPaused
-                              ? 'bg-[#2e90fa] hover:bg-[#1570ef] text-white'
-                              : 'bg-[#131a2c] border border-[#2a344a] hover:border-[#3d4d6e] text-[#cbd5e1]'
+                              ? 'bg-[#1570ef] hover:bg-[#2e90fa] text-white'
+                              : 'border border-[#334155] hover:bg-white/[0.05] text-[#cbd5e1]'
                           }`}
                         >
                           {isPaused ? 'Resume' : 'Pause'}
@@ -1214,40 +1165,40 @@ export const CopyTradingPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleStopCopy(item.id)}
-                          className="h-[34px] px-3.5 rounded-[10px] bg-[#451a22] hover:bg-[#5c212c] text-[#f97066] text-[12.5px] font-semibold transition-colors"
+                          className="h-[34px] px-[12px] rounded-[8px] bg-[#48181d] hover:bg-[#5f1f26] text-[#f97066] text-[12.5px] font-semibold transition-colors cursor-pointer"
                         >
                           Stop
                         </button>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-[10px]">
-                      <div className="rounded-[12px] bg-[#131a2c] border border-[#222c42] px-3 py-2.5">
-                        <div className="text-[11px] text-[#8e9bb0]">Invested</div>
-                        <div className="text-[15px] font-bold text-white tabular-nums mt-0.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-[8px]">
+                      <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
+                        <div className="text-[11.5px] text-[#94a3b8]">Invested</div>
+                        <div className="text-[15px] font-semibold text-white tabular-nums mt-[2px]">
                           ${item.allocatedAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </div>
                       </div>
-                      <div className="rounded-[12px] bg-[#131a2c] border border-[#222c42] px-3 py-2.5">
-                        <div className="text-[11px] text-[#8e9bb0]">Floating P/L</div>
+                      <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
+                        <div className="text-[11.5px] text-[#94a3b8]">Floating P/L</div>
                         <div
-                          className={`text-[15px] font-bold tabular-nums mt-0.5 ${
-                            item.currentPnl >= 0 ? 'text-[#17b26a]' : 'text-[#f97066]'
+                          className={`text-[15px] font-semibold tabular-nums mt-[2px] ${
+                            item.currentPnl >= 0 ? 'text-[#47cd89]' : 'text-[#f04438]'
                           }`}
                         >
                           {item.currentPnl >= 0 ? '+' : '-'}$
                           {Math.abs(item.currentPnl).toFixed(2)}
                         </div>
                       </div>
-                      <div className="rounded-[12px] bg-[#131a2c] border border-[#222c42] px-3 py-2.5">
-                        <div className="text-[11px] text-[#8e9bb0]">Return</div>
-                        <div className="text-[15px] font-bold text-[#17b26a] tabular-nums mt-0.5">
+                      <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
+                        <div className="text-[11.5px] text-[#94a3b8]">Return</div>
+                        <div className="text-[15px] font-semibold text-[#47cd89] tabular-nums mt-[2px]">
                           +{item.currentPnlPercent.toFixed(2)}%
                         </div>
                       </div>
-                      <div className="rounded-[12px] bg-[#131a2c] border border-[#222c42] px-3 py-2.5">
-                        <div className="text-[11px] text-[#8e9bb0]">Stop-Loss</div>
-                        <div className="text-[15px] font-bold text-[#f59e0b] tabular-nums mt-0.5">
+                      <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
+                        <div className="text-[11.5px] text-[#94a3b8]">Stop-Loss</div>
+                        <div className="text-[15px] font-semibold text-[#f79009] tabular-nums mt-[2px]">
                           -{item.stopLossPercent}%
                         </div>
                       </div>
@@ -1261,354 +1212,458 @@ export const CopyTradingPage: React.FC = () => {
       )}
 
       {/* ====================================================================
-          TAB 3: MANAGER AREA
+          TAB 3: MANAGER AREA (1:1 Match to step_104_shot_1 & step_106_shot_1)
           ==================================================================== */}
-      {activeTab === 'manager' && (
-        <section
-          aria-label="Strategy Manager Area"
-          className="grid grid-cols-1 desktop:grid-cols-12 gap-[18px]"
+      {activeTab === 'manager' && <ManagerAreaView onShowToast={showToast} />}
+
+      {/* ====================================================================
+          RIGHT-HAND 375px FILTERS DRAWER (1:1 Match to step_79_shot_1_filter_modal_open_1440x900.png)
+          ==================================================================== */}
+      {filtersDrawerOpen && (
+        <div
+          className="fixed inset-0 z-[75] bg-black/45 flex justify-end"
+          onClick={() => setFiltersDrawerOpen(false)}
         >
-          <div className="desktop:col-span-7 rounded-[18px] bg-[#161e31] border border-[#232d45] p-6 flex flex-col gap-5">
-            <div>
-              <span className="inline-flex px-2.5 py-1 rounded-md bg-[#123828] text-[#47cd89] text-[11px] font-semibold mb-2">
-                Earn Up To 50% Performance Fee
-              </span>
-              <h2 className="text-[18px] font-bold text-white m-0">
-                Become an XM Strategy Manager
-              </h2>
-              <p className="text-[13px] text-[#8e9bb0] mt-1.5 mb-0 leading-[20px]">
-                Share your trading strategies with thousands of global XM investors and earn
-                automated performance fees on every profitable cycle.
-              </p>
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Filters"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[375px] h-full bg-[#101729] border-l border-[#1d263a] flex flex-col overflow-hidden shadow-2xl"
+          >
+            {/* Header */}
+            <div className="h-[64px] px-[24px] flex items-center justify-between shrink-0">
+              <h2 className="text-[20px] font-semibold text-white m-0">Filters</h2>
+              <button
+                type="button"
+                aria-label="Close Filters"
+                onClick={() => setFiltersDrawerOpen(false)}
+                className="w-[24px] h-[24px] text-white hover:text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+              >
+                <XClose24Icon className="w-[24px] h-[24px]" />
+              </button>
             </div>
 
-            <form onSubmit={handleCreateManagerStrategy} className="flex flex-col gap-4">
-              <div>
-                <label className="block text-[12px] font-medium text-[#cbd5e1] mb-1.5">
-                  Strategy Name
-                </label>
-                <input
-                  type="text"
-                  value={managerStrategyName}
-                  onChange={(e) => setManagerStrategyName(e.target.value)}
-                  placeholder="e.g. Alpha Gold Precision"
-                  className="w-full h-[42px] rounded-[10px] bg-[#131a2c] border border-[#2a344a] px-3.5 text-[13.5px] text-white placeholder-[#64758b] focus:outline-none focus:border-[#2e90fa]"
-                />
-              </div>
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto xm-scroll-container px-[24px] py-[8px] flex flex-col gap-[20px]">
+              {/* Strategy type */}
+              <section className="flex flex-col gap-[12px]">
+                <label className="text-[14px] font-medium text-white">Strategy type</label>
+                <div className="flex flex-wrap items-center gap-[8px]">
+                  {(['Human', 'Algo', 'Supervised Algo'] as const).map((tp) => {
+                    const active = draftTypes.includes(tp);
+                    return (
+                      <button
+                        key={tp}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setDraftTypes((prev) =>
+                            prev.includes(tp) ? prev.filter((x) => x !== tp) : [...prev, tp]
+                          )
+                        }
+                        className={`h-[36px] px-[16px] rounded-full text-[13.5px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#f8f9fd] text-[#0c111d]'
+                            : 'bg-[#1e273c] hover:bg-[#27324b] text-[#cbd5e1]'
+                        }`}
+                      >
+                        {tp}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <hr className="border-0 border-t border-[#1d263a] m-0" />
+
+              {/* Sliders: Risk score (0..10), Fees (0%..50%), Min. Investment (0..1000) */}
+              <section className="flex flex-col gap-[22px]">
                 <div>
-                  <label className="block text-[12px] font-medium text-[#cbd5e1] mb-1.5">
-                    Performance Fee ({managerFeePct}%)
-                  </label>
+                  <div className="text-[14px] font-medium text-white mb-[8px]">
+                    Risk score
+                  </div>
+                  <div className="flex items-center justify-between text-[13px] text-[#94a3b8] mb-[8px] tabular-nums">
+                    <span>0</span>
+                    <span>{draftMinRisk > 0 ? `≤ ${draftMinRisk}` : '10'}</span>
+                  </div>
                   <input
                     type="range"
-                    min={5}
-                    max={50}
-                    step={5}
-                    value={managerFeePct}
-                    onChange={(e) => setManagerFeePct(Number(e.target.value))}
-                    className="w-full accent-[#2e90fa]"
+                    min={0}
+                    max={10}
+                    step={1}
+                    value={draftMinRisk}
+                    onChange={(e) => setDraftMinRisk(Number(e.target.value))}
+                    aria-label="Risk score"
+                    className="w-full accent-white cursor-pointer"
                   />
-                  <div className="flex justify-between text-[11px] text-[#64758b] mt-1">
-                    <span>5%</span>
-                    <span>25%</span>
-                    <span>50%</span>
-                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-medium text-[#cbd5e1] mb-1.5">
-                    Min. Investment (USD)
-                  </label>
+                  <div className="text-[14px] font-medium text-white mb-[8px]">Fees</div>
+                  <div className="flex items-center justify-between text-[13px] text-[#94a3b8] mb-[8px] tabular-nums">
+                    <span>0%</span>
+                    <span>{draftMinFee > 0 ? `≤ ${draftMinFee}%` : '50%'}</span>
+                  </div>
                   <input
-                    type="number"
-                    min={50}
-                    step={50}
-                    value={managerMinInv}
-                    onChange={(e) => setManagerMinInv(e.target.value)}
-                    className="w-full h-[42px] rounded-[10px] bg-[#131a2c] border border-[#2a344a] px-3.5 text-[13.5px] text-white tabular-nums focus:outline-none focus:border-[#2e90fa]"
+                    type="range"
+                    min={0}
+                    max={50}
+                    step={5}
+                    value={draftMinFee}
+                    onChange={(e) => setDraftMinFee(Number(e.target.value))}
+                    aria-label="Fees"
+                    className="w-full accent-white cursor-pointer"
                   />
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                className="h-[42px] px-6 rounded-[10px] bg-[#2e90fa] hover:bg-[#1570ef] text-white text-[13.5px] font-semibold transition-colors self-start"
-              >
-                Create Strategy
-              </button>
-            </form>
-          </div>
-
-          <div className="desktop:col-span-5 rounded-[18px] bg-[#161e31] border border-[#232d45] p-6 flex flex-col gap-4">
-            <h3 className="text-[15px] font-bold text-white m-0">
-              Manager Requirements
-            </h3>
-            <div className="flex flex-col gap-3">
-              {[
-                {
-                  title: 'Verified XM Real Account',
-                  desc: 'Complete KYC verification and maintain at least $500 in Own Funds.',
-                  status: 'Required',
-                },
-                {
-                  title: 'Transparent Risk Score',
-                  desc: 'Automated risk classification (Low / Medium / High) updated daily.',
-                  status: 'Auto-Tracked',
-                },
-                {
-                  title: 'Monthly Performance Payouts',
-                  desc: 'Fees are automatically credited to your Strategy Manager wallet.',
-                  status: 'Instant',
-                },
-              ].map((item) => (
-                <div
-                  key={item.title}
-                  className="rounded-[12px] bg-[#131a2c] border border-[#222c42] p-3.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-white">
-                      {item.title}
-                    </span>
-                    <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded bg-[#222d47] text-[#94a3b8]">
-                      {item.status}
-                    </span>
+                <div>
+                  <div className="text-[14px] font-medium text-white mb-[8px]">
+                    Min. Investment
                   </div>
-                  <p className="text-[12px] text-[#8e9bb0] mt-1 mb-0 leading-[17px]">
-                    {item.desc}
-                  </p>
+                  <div className="flex items-center justify-between text-[13px] text-[#94a3b8] mb-[8px] tabular-nums">
+                    <span>0</span>
+                    <span>{draftMinInv > 0 ? `≤ $${draftMinInv}` : '1000'}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1000}
+                    step={50}
+                    value={draftMinInv}
+                    onChange={(e) => setDraftMinInv(Number(e.target.value))}
+                    aria-label="Min. Investment"
+                    className="w-full accent-white cursor-pointer"
+                  />
                 </div>
-              ))}
+              </section>
+
+              <hr className="border-0 border-t border-[#1d263a] m-0" />
+
+              {/* Trading Frequency */}
+              <section className="flex flex-col gap-[12px]">
+                <label className="text-[14px] font-medium text-white">
+                  Trading Frequency
+                </label>
+                <div className="grid grid-cols-3 gap-[8px]">
+                  {(['Low', 'Medium', 'High'] as const).map((freq) => {
+                    const active = draftFrequencies.includes(freq);
+                    return (
+                      <button
+                        key={freq}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setDraftFrequencies((prev) =>
+                            prev.includes(freq)
+                              ? prev.filter((x) => x !== freq)
+                              : [...prev, freq]
+                          )
+                        }
+                        className={`h-[36px] rounded-full text-[13.5px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#f8f9fd] text-[#0c111d]'
+                            : 'bg-[#1e273c] hover:bg-[#27324b] text-[#cbd5e1]'
+                        }`}
+                      >
+                        {freq}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
             </div>
-          </div>
-        </section>
+
+            {/* Footer: Reset (left) + Save (right) */}
+            <div className="px-[24px] py-[18px] border-t border-[#1d263a] flex items-center justify-between gap-[16px] shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftTypes([]);
+                  setDraftMinRisk(0);
+                  setDraftMinFee(0);
+                  setDraftMinInv(0);
+                  setDraftFrequencies([]);
+                }}
+                className="w-[120px] h-[40px] rounded-[8px] border border-[#b9c9df]/[0.4] hover:bg-white/[0.06] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAppliedTypes(draftTypes);
+                  setAppliedMinRisk(draftMinRisk);
+                  setAppliedMinFee(draftMinFee);
+                  setAppliedMinInv(draftMinInv);
+                  setAppliedFrequencies(draftFrequencies);
+                  setFiltersDrawerOpen(false);
+                }}
+                className="w-[120px] h-[40px] rounded-[8px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+              >
+                Save
+              </button>
+            </div>
+          </aside>
+        </div>
       )}
 
       {/* ====================================================================
-          STRATEGY DETAIL & INVEST DRAWER / MODAL
+          FULL 980px SEARCH MODAL (1:1 Match to step_77_shot_1 & step_77_shot_2)
           ==================================================================== */}
-      {selectedStrategy && (
+      {searchModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-end"
-          onClick={() => setSelectedStrategy(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search Strategy or Username"
+          onClick={() => setSearchModalOpen(false)}
+          className="fixed inset-0 z-[80] bg-black/55 flex items-end desktop:items-end justify-center pt-[36px]"
         >
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Copy ${selectedStrategy.name}`}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[460px] h-full bg-[#101729] border-l border-[#232d45] flex flex-col overflow-hidden shadow-2xl"
+            className="w-full max-w-[980px] h-[calc(100%-36px)] rounded-t-[20px] bg-[#243046] shadow-2xl flex flex-col overflow-hidden"
           >
-            {/* Drawer Header */}
-            <div className="px-6 py-4 border-b border-[#1d263a] flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <StrategyAvatar variant={selectedStrategy.avatarVariant} size={42} />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-[16px] font-bold text-white truncate m-0">
-                      {selectedStrategy.name}
-                    </h2>
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold shrink-0 ${getRiskPillClasses(
-                        selectedStrategy.riskLevel
-                      )}`}
-                    >
-                      {selectedStrategy.riskLevel}
-                    </span>
-                  </div>
-                  <div className="text-[12px] text-[#8e9bb0] mt-0.5">
-                    {selectedStrategy.handle} · {selectedStrategy.assetClass} ·{' '}
-                    {selectedStrategy.activeDays}d track record
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedStrategy(null)}
-                aria-label="Close strategy drawer"
-                className="w-[32px] h-[32px] rounded-lg hover:bg-[#1a2236] text-[#8e9bb0] hover:text-white flex items-center justify-center transition-colors shrink-0"
-              >
-                ✕
-              </button>
+            {/* Top Grab Handle */}
+            <div className="pt-[12px] pb-[10px] flex justify-center shrink-0">
+              <span className="w-[48px] h-[4px] rounded-full bg-white/25" />
             </div>
 
-            {/* Drawer Scroll Body */}
-            <div className="flex-1 overflow-y-auto xm-scroll-container px-6 py-5 flex flex-col gap-5">
-              {/* Return + Curve */}
-              <div className="rounded-[16px] bg-[#161e31] border border-[#232d45] p-4">
-                <div className="flex items-baseline justify-between mb-3">
-                  <div>
-                    <div className="text-[11px] text-[#8e9bb0]">Return 1M</div>
-                    <div className="text-[24px] font-bold text-[#17b26a] tabular-nums">
-                      {selectedStrategy.return1M.toFixed(2)}%
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-[11px] text-[#8e9bb0]">All-Time Return</div>
-                    <div className="text-[15px] font-bold text-white tabular-nums">
-                      +{selectedStrategy.returnAllTime.toFixed(1)}%
-                    </div>
-                  </div>
+            {/* Search Input Bar + Cancel Button */}
+            <div className="px-[24px] pb-[14px] shrink-0">
+              <div className="flex items-center gap-[16px]">
+                <div className="relative flex-1">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    className="w-[16px] h-[16px] absolute left-[14px] top-1/2 -translate-y-1/2 pointer-events-none"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      clipRule="evenodd"
+                      d="M7.66671 2.66668C4.90528 2.66668 2.66671 4.90525 2.66671 7.66668C2.66671 10.4281 4.90528 12.6667 7.66671 12.6667C9.00877 12.6667 10.2273 12.1379 11.1255 11.2774C11.1462 11.2486 11.1695 11.2211 11.1954 11.1953C11.2212 11.1694 11.2487 11.1461 11.2775 11.1254C12.138 10.2273 12.6667 9.00871 12.6667 7.66668C12.6667 4.90525 10.4281 2.66668 7.66671 2.66668ZM12.5917 11.6489C13.4725 10.561 14 9.17543 14 7.66668C14 4.16887 11.1645 1.33334 7.66671 1.33334C4.1689 1.33334 1.33337 4.16887 1.33337 7.66668C1.33337 11.1645 4.1689 14 7.66671 14C9.17549 14 10.561 13.4724 11.6489 12.5917L13.5286 14.4714C13.789 14.7318 14.2111 14.7318 14.4714 14.4714C14.7318 14.2111 14.7318 13.789 14.4715 13.5286L12.5917 11.6489Z"
+                      fill="#64758B"
+                    />
+                  </svg>
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Strategy or Username"
+                    aria-label="Strategy or Username"
+                    className="w-full h-[42px] rounded-[10px] bg-[#0c111d] border-[1.5px] border-[#2e90fa] pl-[38px] pr-[36px] text-[14px] text-white placeholder-[#64758b] focus:outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => setSearchQuery('')}
+                      className="w-[18px] h-[18px] rounded-full bg-[#94a3b8] text-[#0c111d] text-[11px] font-bold flex items-center justify-center absolute right-[12px] top-1/2 -translate-y-1/2 cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  )}
                 </div>
-                <ResponsiveEquitySparkline
-                  data={selectedStrategy.equityCurve}
-                  isPositive
-                  height={68}
-                />
+
+                <button
+                  type="button"
+                  onClick={() => setSearchModalOpen(false)}
+                  className="h-[40px] px-[8px] text-[14px] font-semibold text-white hover:text-[#cbd5e1] shrink-0 cursor-pointer"
+                >
+                  Cancel
+                </button>
               </div>
 
-              {/* Description & Primary Markets */}
-              <div>
-                <p className="text-[12.5px] text-[#cbd5e1] leading-[19px] m-0">
-                  {selectedStrategy.description}
-                </p>
-                <div className="flex items-center gap-1.5 flex-wrap mt-3">
-                  {selectedStrategy.primaryInstruments.map((sym) => (
+              <div className="mt-[8px] text-[12px] leading-[16px] font-medium text-[#94a3b8]">
+                Should have at least 4 characters.
+              </div>
+            </div>
+
+            {/* Search Body */}
+            <div className="flex-1 overflow-y-auto xm-scroll-container px-[24px] pb-[24px] flex flex-col">
+              {searchQuery.trim().length < 4 ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-center">
+                  <ConcentricRingsEmptySvg size={148} className="text-[#64758b]" />
+                  <div className="mt-[28px] text-[14px] text-[#94a3b8]">
+                    Enter a strategy name or username to find what you&apos;re looking for
+                  </div>
+                </div>
+              ) : searchResults.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-center">
+                  <ConcentricRingsEmptySvg size={148} className="text-[#64758b]" />
+                  <div className="mt-[28px] text-[14px] text-[#94a3b8]">
+                    No data to display
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col">
+                  {searchResults.map((s) => (
                     <button
-                      key={sym}
+                      key={s.id}
                       type="button"
-                      onClick={() => {
-                        setSelectedStrategy(null);
-                        navigate('markets', { symbol: sym });
-                      }}
-                      className="px-2.5 py-1 rounded-md bg-[#161e31] border border-[#232d45] hover:border-[#2e90fa] text-[11.5px] font-medium text-[#cbd5e1] hover:text-white transition-colors"
+                      onClick={() => handleOpenStrategyDetail(s)}
+                      className="w-full py-[12px] border-b border-white/[0.08] flex items-center justify-between gap-[12px] text-left hover:bg-white/[0.04] px-[6px] rounded-[8px] transition-colors cursor-pointer"
                     >
-                      {sym} ↗
+                      <div className="flex items-center gap-[12px] min-w-0">
+                        <CopyTradingAvatar
+                          avatarUrl={s.avatarUrl}
+                          variant={s.avatarVariant}
+                          alt={s.handle.replace(/^@/, '')}
+                          size={42}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-[14.5px] font-semibold text-white truncate">
+                            {renderHighlightedText(s.name, searchQuery)}
+                          </div>
+                          <div className="text-[12px] text-[#94a3b8] truncate mt-[1px]">
+                            {renderHighlightedText(s.handle, searchQuery)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <svg
+                        viewBox="0 0 20 20"
+                        className="w-[18px] h-[18px] text-[#94a3b8] shrink-0"
+                        fill="none"
+                      >
+                        <path
+                          d="M4.16669 10H15.8334M15.8334 10L10.8334 5M15.8334 10L10.8334 15"
+                          stroke="currentColor"
+                          strokeWidth="1.7"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
                     </button>
                   ))}
                 </div>
-              </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
-              {/* Strategy Metrics Grid */}
-              <div className="grid grid-cols-3 gap-2.5">
-                {[
-                  { label: 'Own Funds', value: formatDollar(selectedStrategy.ownFunds) },
-                  { label: 'Min. Invest', value: formatDollar(selectedStrategy.minInvestment) },
-                  { label: 'Invested', value: formatDollar(selectedStrategy.invested) },
-                  { label: 'Fee', value: `${selectedStrategy.fee}%` },
-                  { label: 'Investors', value: selectedStrategy.investors.toLocaleString('en-US') },
-                  { label: 'Drawdown', value: `${selectedStrategy.drawdown}%` },
-                ].map((m) => (
-                  <div
-                    key={m.label}
-                    className="rounded-[12px] bg-[#131a2c] border border-[#222c42] px-3 py-2.5"
+      {/* ====================================================================
+          COPY STRATEGY INVESTMENT MODAL (Verified Account Flow)
+          ==================================================================== */}
+      {copyModalStrategy && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Copy ${copyModalStrategy.name}`}
+          onClick={() => setCopyModalStrategy(null)}
+          className="fixed inset-0 z-[85] bg-black/65 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[440px] rounded-[20px] bg-[#182032] border border-[#2a3650] p-[24px] shadow-2xl flex flex-col gap-[16px]"
+          >
+            <div className="flex items-center justify-between gap-[10px]">
+              <div className="flex items-center gap-[12px] min-w-0">
+                <CopyTradingAvatar
+                  avatarUrl={copyModalStrategy.avatarUrl}
+                  variant={copyModalStrategy.avatarVariant}
+                  alt={copyModalStrategy.handle.replace(/^@/, '')}
+                  size={44}
+                />
+                <div className="min-w-0">
+                  <div className="text-[16px] font-semibold text-white truncate">
+                    {copyModalStrategy.name}
+                  </div>
+                  <div className="text-[12px] text-[#94a3b8]">
+                    {copyModalStrategy.handle} · Fee {copyModalStrategy.fee}%
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Copy Strategy modal"
+                onClick={() => setCopyModalStrategy(null)}
+                className="text-[#94a3b8] hover:text-white cursor-pointer"
+              >
+                <XClose24Icon className="w-[22px] h-[22px]" />
+              </button>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-[12.5px] mb-[6px]">
+                <label
+                  htmlFor="copy-invest-input"
+                  className="text-[#cbd5e1] font-medium"
+                >
+                  Investment Amount (USD)
+                </label>
+                <span className="text-[#94a3b8] tabular-nums">
+                  Min {formatDollar(copyModalStrategy.minInvestment)}
+                </span>
+              </div>
+              <input
+                id="copy-invest-input"
+                type="number"
+                min={copyModalStrategy.minInvestment}
+                step={50}
+                value={investAmount}
+                onChange={(e) => setInvestAmount(e.target.value)}
+                className="w-full h-[42px] rounded-[8px] bg-[#101729] border border-[#2d3850] px-[12px] text-[15px] font-semibold text-white tabular-nums focus:outline-none focus:border-[#2e90fa]"
+              />
+            </div>
+
+            <div>
+              <div className="text-[12.5px] text-[#cbd5e1] font-medium mb-[6px]">
+                Copy Mode
+              </div>
+              <div className="grid grid-cols-2 gap-[8px]">
+                {(['Proportional', 'Fixed Multiplier'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setCopyMode(m)}
+                    className={`h-[36px] rounded-[8px] text-[12.5px] font-semibold transition-colors cursor-pointer ${
+                      copyMode === m
+                        ? 'bg-[#1570ef] text-white'
+                        : 'bg-[#101729] border border-[#2d3850] text-[#94a3b8] hover:text-white'
+                    }`}
                   >
-                    <div className="text-[10.5px] text-[#8e9bb0]">{m.label}</div>
-                    <div className="text-[14px] font-bold text-white tabular-nums mt-0.5">
-                      {m.value}
-                    </div>
-                  </div>
+                    {m}
+                  </button>
                 ))}
-              </div>
-
-              {/* Investment Configuration */}
-              <div className="rounded-[16px] bg-[#161e31] border border-[#232d45] p-4 flex flex-col gap-4">
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label
-                      htmlFor="copy-invest-amount"
-                      className="text-[12px] font-semibold text-white"
-                    >
-                      Investment Amount (USD)
-                    </label>
-                    <span className="text-[11px] text-[#8e9bb0] tabular-nums">
-                      Min {formatDollar(selectedStrategy.minInvestment)}
-                    </span>
-                  </div>
-                  <input
-                    id="copy-invest-amount"
-                    type="number"
-                    min={selectedStrategy.minInvestment}
-                    step={50}
-                    value={investAmount}
-                    onChange={(e) => setInvestAmount(e.target.value)}
-                    className="w-full h-[42px] rounded-[10px] bg-[#101729] border border-[#2a344a] px-3.5 text-[15px] font-bold text-white tabular-nums focus:outline-none focus:border-[#2e90fa]"
-                  />
-                  <div className="flex items-center gap-2 mt-2 flex-wrap">
-                    {[1, 2, 5, 10].map((mult) => {
-                      const val = selectedStrategy.minInvestment * mult;
-                      return (
-                        <button
-                          key={mult}
-                          type="button"
-                          onClick={() => setInvestAmount(String(val))}
-                          className={`px-2.5 py-1 rounded-md text-[11.5px] font-semibold tabular-nums transition-colors ${
-                            Number(investAmount) === val
-                              ? 'bg-[#2e90fa] text-white'
-                              : 'bg-[#101729] border border-[#232d45] text-[#cbd5e1] hover:border-[#364669]'
-                          }`}
-                        >
-                          {formatDollar(val)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Copy Mode */}
-                <div>
-                  <div className="text-[12px] font-semibold text-white mb-1.5">Copy Mode</div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(['Proportional', 'Fixed Multiplier'] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setCopyMode(m)}
-                        className={`h-[36px] rounded-[10px] text-[12px] font-semibold transition-colors ${
-                          copyMode === m
-                            ? 'bg-[#2e90fa] text-white'
-                            : 'bg-[#101729] border border-[#232d45] text-[#8e9bb0] hover:text-white'
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Stop-Loss Protection */}
-                <div>
-                  <div className="flex items-center justify-between text-[12px] mb-1">
-                    <span className="font-semibold text-white">Stop-Loss Protection</span>
-                    <span className="font-bold text-[#f59e0b] tabular-nums">
-                      -{stopLossPct}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={5}
-                    max={50}
-                    step={5}
-                    value={stopLossPct}
-                    onChange={(e) => setStopLossPct(Number(e.target.value))}
-                    className="w-full accent-[#2e90fa]"
-                  />
-                  <div className="flex items-center justify-between text-[11px] text-[#8e9bb0] mt-1 tabular-nums">
-                    <span>Protected Equity Floor</span>
-                    <span className="text-white font-medium">
-                      {formatDollar(Math.max(0, (Number(investAmount) || 0) * (1 - stopLossPct / 100)))}
-                    </span>
-                  </div>
-                </div>
               </div>
             </div>
 
-            {/* Drawer Footer CTA */}
-            <div className="px-6 py-4 border-t border-[#1d263a] bg-[#101729] flex items-center gap-3">
+            <div>
+              <div className="flex items-center justify-between text-[12.5px] mb-[4px]">
+                <span className="text-[#cbd5e1] font-medium">Stop-Loss Protection</span>
+                <span className="text-[#f79009] font-semibold tabular-nums">
+                  -{stopLossPct}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={50}
+                step={5}
+                value={stopLossPct}
+                onChange={(e) => setStopLossPct(Number(e.target.value))}
+                className="w-full accent-[#2e90fa]"
+              />
+            </div>
+
+            <div className="flex items-center gap-[10px] pt-[4px]">
               <button
                 type="button"
-                onClick={() => setSelectedStrategy(null)}
-                className="h-[42px] px-4 rounded-[10px] bg-[#161e31] border border-[#2a344a] hover:bg-[#1e2840] text-white text-[13px] font-semibold transition-colors"
+                onClick={() => setCopyModalStrategy(null)}
+                className="flex-1 h-[40px] rounded-[8px] border border-[#b9c9df]/[0.4] hover:bg-white/[0.05] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmInvest}
-                className="flex-1 h-[42px] rounded-[10px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[13.5px] font-semibold transition-colors"
+                className="flex-1 h-[40px] rounded-[8px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
               >
-                Invest &amp; Copy Strategy
+                Copy Now
               </button>
             </div>
           </div>

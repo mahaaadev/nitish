@@ -128,10 +128,12 @@
   --canvas-bg: #101729;
   --surface-card: #1a2134;
   --surface-elevated: #253048;
-  --surface-account-card: #4a5567;
+  --surface-account-card: #475569;
   --surface-loyalty-subcard: #364154;
   --surface-icon-well: rgba(148, 163, 184, 0.12);
   --background-100-alpha: rgba(148, 163, 184, 0.12);
+  --background-200-alpha: rgba(148, 163, 184, 0.24);
+  --background-300-alpha: rgba(148, 163, 184, 0.28);
   --surface-hover: rgba(148, 163, 184, 0.12);
 
   --text-1000: #ffffff;

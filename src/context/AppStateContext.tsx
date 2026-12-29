@@ -19,7 +19,20 @@ import {
   type CopiedStrategy,
   type JoinedCompetition,
 } from '../data/socialCompData';
-import { useLiveMarketFeed } from './LiveMarketFeedContext';
+import { applyAccountSpread, useLiveMarketFeed } from './LiveMarketFeedContext';
+import {
+  computeAccountSnapshot,
+  computePositionPnlUsd,
+  computeRequiredMarginUsd,
+  formatSignedUsdCurrency,
+  formatUsdCurrency,
+  getEffectiveContractSize,
+  getQuoteToUsdRate,
+  parseMoneyValue,
+  resolvePositionUnits,
+  splitEquityParts,
+  type ComputedAccountSnapshot,
+} from '../utils/accountMath';
 import {
   VALID_PAGE_IDS,
   type AppNotification,
@@ -37,6 +50,7 @@ import {
 const INITIAL_CLOSED_POSITIONS: ClosedPosition[] = [
   {
     id: 'closed-1',
+    accountId: '346700538',
     symbol: 'GOLD.i#',
     iconKey: 'gold',
     direction: 'buy',
@@ -49,6 +63,7 @@ const INITIAL_CLOSED_POSITIONS: ClosedPosition[] = [
   },
   {
     id: 'closed-2',
+    accountId: '346700538',
     symbol: 'EURUSD#',
     iconKey: 'eurusd',
     direction: 'sell',
@@ -85,31 +100,16 @@ const INITIAL_TRANSACTIONS: TransactionItem[] = [
 // Clean initial favorites (neutral '+' icons on load matching live XM video)
 const INITIAL_FAVORITES: string[] = [];
 
-// Clean initial notifications (all read on boot so Bell has no spurious red dot matching video)
+// Initial pinned inbox notification matching live my.xm.com/member ("Pinned: Offers & Announcements / Welcome to your inbox!")
 const INITIAL_NOTIFICATIONS: AppNotification[] = [
   {
-    id: 'notif-3',
+    id: 'notif-pinned-welcome',
     category: 'Promotions',
-    title: 'End-of-Year Deposit Bonus',
-    body: 'Claim your 100% Deposit Bonus up to $500 on eligible Standard accounts.',
-    time: '4h ago',
-    read: true,
-  },
-  {
-    id: 'notif-4',
-    category: 'Promotions',
-    title: 'XM Competitions: $25,000 Weekly Pool',
-    body: '100 winners each week. Join the weekly competition directly from Competitions.',
-    time: 'Yesterday',
-    read: true,
-  },
-  {
-    id: 'notif-5',
-    category: 'Account',
-    title: 'Deposit of $100.00 Completed',
-    body: 'Funds + $100.00 Credit have been credited to Standard #92800828.',
-    time: '16/12/26',
-    read: true,
+    title: 'Welcome to your inbox!',
+    body: 'Stay updated with important account notifications, trading updates, and exclusive offers.',
+    time: 'Pinned',
+    read: false,
+    pinned: true,
   },
 ];
 
@@ -120,7 +120,9 @@ function parsePageFromHash(): PageId {
     return raw as PageId;
   }
   if (raw === 'trade') return 'markets';
-  if (raw === 'trades/positions' || raw === 'trades') return 'portfolio';
+  if (raw === 'trades' || raw.startsWith('trades/')) return 'portfolio';
+  if (raw === 'copy-trading' || raw.startsWith('copy-trading/')) return 'copy-trading';
+  if (raw === 'competitions' || raw.startsWith('competitions/')) return 'competitions';
   return 'home';
 }
 
@@ -149,18 +151,14 @@ function formatPriceNumber(price: number): string {
 }
 
 function parseCurrency(val: string): number {
-  const num = Number(val.replace(/[^0-9.-]/g, ''));
-  return Number.isFinite(num) ? num : 0;
+  return parseMoneyValue(val);
 }
 
 function formatCurrency(val: number): string {
-  return `$${val.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return formatUsdCurrency(val);
 }
 
-const WORKSPACE_STORAGE_KEY = 'xm_workspace_state_v1';
+const WORKSPACE_STORAGE_KEY = 'xm_workspace_state_v2';
 const WORKSPACE_STATE_ENDPOINT = '/api/workspace-state';
 
 interface PersistedWorkspaceComparable {
@@ -266,6 +264,13 @@ function normalizeSnapshot(
   };
 }
 
+export type FundingInitialView =
+  | 'hub'
+  | 'methods'
+  | 'withdraw'
+  | 'transfer'
+  | 'history';
+
 export interface AppStateContextValue {
   activePage: PageId;
   navigate: (page: PageId, opts?: { symbol?: string }) => void;
@@ -277,6 +282,8 @@ export interface AppStateContextValue {
   rightDrawer: RightDrawerId;
   setRightDrawer: (d: RightDrawerId) => void;
   toggleRightDrawer: (d: 'notifications' | 'profile' | 'funding' | 'create-account') => void;
+  fundingInitialView: FundingInitialView;
+  openFundingDrawer: (initialView?: FundingInitialView) => void;
 
   selectedSymbol: string;
   setSelectedSymbol: (symbol: string) => void;
@@ -286,6 +293,10 @@ export interface AppStateContextValue {
   setSelectedAccountId: (id: string) => void;
   isSwitchingAccount: boolean;
   updateDemoBalance: (newBal: number) => void;
+  updateAccountLeverage: (accountId: string, newLeverage: string) => void;
+  addAccountCredit: (accountId: string, creditDeltaUsd: number, reason?: string) => void;
+  getWithdrawableAmount: (accountId?: string) => number;
+  realTradingVolumeUsd: number;
   createRealAccount: () => void;
   createTradingAccount: (input: CreateAccountInput) => TradingAccount;
 
@@ -298,10 +309,25 @@ export interface AppStateContextValue {
   priceAlerts: PriceAlertItem[];
   placeTrade: (order: TradeOrderInput) => void;
   placePendingOrder: (order: Omit<PendingOrderItem, 'id' | 'accountId' | 'createdAt'>) => void;
+  updatePendingOrder: (
+    id: string,
+    patch: {
+      triggerPrice?: string;
+      orderType?: PendingOrderItem['orderType'];
+      tpPrice?: number | null;
+      slPrice?: number | null;
+    }
+  ) => void;
   cancelPendingOrder: (id: string) => void;
   closePosition: (id: string) => void;
+  reversePosition: (id: string) => void;
   updatePositionTpSl: (id: string, tpSl: string) => void;
+  setPositionTpSlPrices: (
+    id: string,
+    patch: { tpPrice?: number | null; slPrice?: number | null }
+  ) => void;
   addPriceAlert: (alert: Omit<PriceAlertItem, 'id' | 'createdAt'>) => void;
+  updatePriceAlert: (id: string, targetPrice: string) => void;
   removePriceAlert: (id: string) => void;
   getPositionEntryPrice: (positionId: string) => number | undefined;
 
@@ -310,6 +336,11 @@ export interface AppStateContextValue {
 
   transactions: TransactionItem[];
   addTransaction: (tx: Omit<TransactionItem, 'id' | 'date'>) => void;
+  transferBetweenAccounts: (
+    fromAccountId: string,
+    toAccountId: string,
+    amountUsd: number
+  ) => boolean;
 
   notifications: AppNotification[];
   markAllRead: () => void;
@@ -343,7 +374,7 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
   children,
   onOpenSupport,
 }) => {
-  const { getInstrument } = useLiveMarketFeed();
+  const { getInstrument, lastUpdatedAt } = useLiveMarketFeed();
   const [initialRawSnap] = useState<Partial<PersistedWorkspaceState> | null>(() =>
     readLocalSnapshot()
   );
@@ -354,6 +385,7 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
   const [activePage, setActivePage] = useState<PageId>(() => parsePageFromHash());
   const [leftDrawer, setLeftDrawerRaw] = useState<LeftDrawerId>(null);
   const [rightDrawer, setRightDrawerRaw] = useState<RightDrawerId>(null);
+  const [fundingInitialView, setFundingInitialView] = useState<FundingInitialView>('hub');
   const [selectedSymbol, setSelectedSymbol] = useState<string>(initialNorm.selectedSymbol);
   const [accounts, setAccounts] = useState<TradingAccount[]>(initialNorm.accounts);
   const [selectedAccountId, setSelectedAccountIdRaw] = useState<string>(
@@ -416,7 +448,7 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
       const updatedAt = typeof ts === 'number' && ts > 0 ? ts : Date.now();
       localUpdatedAtRef.current = updatedAt;
       const fullState: PersistedWorkspaceState = {
-        version: 1,
+        version: 2,
         updatedAt,
         ...payload,
       };
@@ -597,88 +629,191 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
     }, 3600);
   }, []);
 
+  const prevLivePositionsRef = useRef<PortfolioPosition[]>([]);
+
   // Compute live mark-to-market PnL for every open position on each market tick
+  // while preserving referential equality when formatted PnL & fields are unchanged
   const liveAllPositions = useMemo<PortfolioPosition[]>(() => {
-    return allPositions.map((p) => {
-      const inst = getInstrument(p.symbol);
-      const entry = entryPricesRef.current[p.id];
-      if (!inst || !entry) return p;
+    const prevList = prevLivePositionsRef.current;
+    let anyChanged = prevList.length !== allPositions.length;
+
+    const nextList = allPositions.map((p, idx) => {
+      const ownerAcc = accounts.find((a) => a.id === p.accountId) ?? accounts[0];
+      const inst = applyAccountSpread(getInstrument(p.symbol), ownerAcc);
+      const entry = p.entryPrice ?? entryPricesRef.current[p.id];
+      if (!inst || !entry) {
+        if (prevList[idx] !== p) anyChanged = true;
+        return p;
+      }
 
       const exitPrice = p.direction === 'buy' ? inst.bid : inst.ask;
-      const sign = p.direction === 'buy' ? 1 : -1;
-      let scale = positionScalesRef.current[p.id];
-      if (typeof scale !== 'number') {
-        const qty = parseFloat(p.quantityFull) || 0.01;
-        const isLots = /lot/i.test(p.quantityFull);
-        scale = isLots ? qty * inst.contractSize : qty;
-      }
-      const pnlVal = (exitPrice - entry) * sign * scale;
-      const absStr = Math.abs(pnlVal).toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
+      const units = resolvePositionUnits(
+        p.quantityFull,
+        inst,
+        ownerAcc,
+        p.units ?? positionScalesRef.current[p.id]
+      );
+      positionScalesRef.current[p.id] = units;
+      entryPricesRef.current[p.id] = entry;
+
+      const pnlVal = computePositionPnlUsd({
+        entryPrice: entry,
+        exitPrice,
+        direction: p.direction,
+        units,
+        symbol: p.symbol,
+        lookupInstrument: getInstrument,
       });
-      const pnlStr = pnlVal > 0 ? `+$${absStr}` : pnlVal < 0 ? `-$${absStr}` : '$0.00';
+      const nextPnl = formatSignedUsdCurrency(pnlVal);
+      const nextPos = pnlVal >= 0;
+
+      const prevItem = prevList[idx];
+      if (
+        prevItem &&
+        prevItem.id === p.id &&
+        prevItem.accountId === p.accountId &&
+        prevItem.symbol === p.symbol &&
+        prevItem.direction === p.direction &&
+        prevItem.quantityShort === p.quantityShort &&
+        prevItem.quantityFull === p.quantityFull &&
+        prevItem.entryPrice === entry &&
+        prevItem.units === units &&
+        prevItem.pnl === nextPnl &&
+        prevItem.pnlPositive === nextPos &&
+        prevItem.tpSl === p.tpSl &&
+        prevItem.tpPrice === p.tpPrice &&
+        prevItem.slPrice === p.slPrice
+      ) {
+        return prevItem;
+      }
+
+      anyChanged = true;
       return {
         ...p,
-        pnl: pnlStr,
-        pnlPositive: pnlVal >= 0,
+        entryPrice: entry,
+        units,
+        pnl: nextPnl,
+        pnlPositive: nextPos,
       };
     });
-  }, [allPositions, getInstrument]);
+
+    if (!anyChanged) return prevList;
+    prevLivePositionsRef.current = nextList;
+    return nextList;
+  }, [allPositions, accounts, getInstrument]);
 
   positionsRef.current = liveAllPositions;
 
-  const liveAccounts = useMemo<TradingAccount[]>(() => {
+  const accountSnapshots = useMemo<ComputedAccountSnapshot[]>(() => {
     return accounts.map((acc) => {
       const accPositions = liveAllPositions.filter(
         (p) => !p.accountId || p.accountId === acc.id
       );
-      if (accPositions.length === 0) return acc;
-
-      const openPnl = accPositions.reduce((s, p) => s + parseCurrency(p.pnl), 0);
-      const bal = parseCurrency(acc.balance);
-      const credit = parseCurrency(acc.credit);
-      const eq = Math.max(0, bal + credit + openPnl);
-      const [intPart, decPart] = eq.toFixed(2).split('.');
-
-      // Real notional margin calculation summed across open positions
-      const marginNum = accPositions.reduce((sum, p) => {
-        const stored = positionMarginsRef.current[p.id];
-        if (typeof stored === 'number' && stored > 0) return sum + stored;
-        const inst = getInstrument(p.symbol);
-        const entry = entryPricesRef.current[p.id] ?? inst?.bid ?? 100;
-        const scale = positionScalesRef.current[p.id] ?? 1;
-        return sum + Math.max(0.01, (entry * scale) / Math.max(inst?.leverageNum ?? 1000, 1));
-      }, 0);
-
-      const freeMarginNum = Math.max(0, eq - marginNum);
-      const mlVal = marginNum > 0 ? (eq / marginNum) * 100 : 0;
-      const absPnl = Math.abs(openPnl).toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
+      return computeAccountSnapshot({
+        account: acc,
+        positions: accPositions,
+        lookupInstrument: (sym) => applyAccountSpread(getInstrument(sym), acc),
+        entryPrices: entryPricesRef.current,
+        positionScales: positionScalesRef.current,
       });
-      const signedPnl = openPnl > 0 ? `+$${absPnl}` : openPnl < 0 ? `-$${absPnl}` : '$0.00';
-
-      return {
-        ...acc,
-        equityInt: `$${Number(intPart).toLocaleString('en-US')}`,
-        equityDec: `.${decPart}`,
-        pnlDisplay: signedPnl,
-        pnlState: openPnl > 0 ? 'positive' : openPnl < 0 ? 'negative' : 'zero',
-        pnlPositive: openPnl >= 0,
-        unrealizedPnl: signedPnl,
-        margin: formatCurrency(marginNum),
-        freeMargin: formatCurrency(freeMarginNum),
-        marginLevel:
-          marginNum > 0
-            ? `${mlVal.toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}%`
-            : '-',
-      };
     });
   }, [accounts, liveAllPositions, getInstrument]);
+
+  const accountSnapshotsRef = useRef<ComputedAccountSnapshot[]>(accountSnapshots);
+  accountSnapshotsRef.current = accountSnapshots;
+
+  const prevLiveAccountsRef = useRef<TradingAccount[]>([]);
+
+  const liveAccounts = useMemo<TradingAccount[]>(() => {
+    const prevList = prevLiveAccountsRef.current;
+    let anyChanged = prevList.length !== accountSnapshots.length;
+
+    const nextList = accountSnapshots.map((snap, idx) => {
+      const {
+        balanceNum: _b,
+        creditNum: _c,
+        openPnlNum: _o,
+        equityNum: _e,
+        marginNum: _m,
+        freeMarginNum: _fm,
+        marginLevelNum: _ml,
+        withdrawableNum: _w,
+        ...cleanAcc
+      } = snap;
+
+      const prevAcc = prevList[idx];
+      if (
+        prevAcc &&
+        prevAcc.id === cleanAcc.id &&
+        prevAcc.shortLabel === cleanAcc.shortLabel &&
+        prevAcc.fullLabel === cleanAcc.fullLabel &&
+        prevAcc.accountType === cleanAcc.accountType &&
+        prevAcc.platform === cleanAcc.platform &&
+        prevAcc.equityInt === cleanAcc.equityInt &&
+        prevAcc.equityDec === cleanAcc.equityDec &&
+        prevAcc.pnlDisplay === cleanAcc.pnlDisplay &&
+        prevAcc.pnlState === cleanAcc.pnlState &&
+        prevAcc.pnlPositive === cleanAcc.pnlPositive &&
+        prevAcc.unrealizedPnl === cleanAcc.unrealizedPnl &&
+        prevAcc.balance === cleanAcc.balance &&
+        prevAcc.margin === cleanAcc.margin &&
+        prevAcc.freeMargin === cleanAcc.freeMargin &&
+        prevAcc.marginLevel === cleanAcc.marginLevel &&
+        prevAcc.credit === cleanAcc.credit &&
+        prevAcc.leverage === cleanAcc.leverage &&
+        prevAcc.roleBadge === cleanAcc.roleBadge
+      ) {
+        return prevAcc;
+      }
+
+      anyChanged = true;
+      return cleanAcc;
+    });
+
+    if (!anyChanged) return prevList;
+    prevLiveAccountsRef.current = nextList;
+    return nextList;
+  }, [accountSnapshots]);
+
+  // Sync persisted base accounts' derived display fields whenever open positions count or leverage/balance/credit changes
+  useEffect(() => {
+    setAccounts((prev) => {
+      let changed = false;
+      const next = prev.map((acc) => {
+        const snap = accountSnapshotsRef.current.find((s) => s.id === acc.id);
+        if (!snap) return acc;
+        if (
+          acc.equityInt !== snap.equityInt ||
+          acc.equityDec !== snap.equityDec ||
+          acc.pnlDisplay !== snap.pnlDisplay ||
+          acc.pnlState !== snap.pnlState ||
+          acc.pnlPositive !== snap.pnlPositive ||
+          acc.unrealizedPnl !== snap.unrealizedPnl ||
+          acc.margin !== snap.margin ||
+          acc.freeMargin !== snap.freeMargin ||
+          acc.marginLevel !== snap.marginLevel ||
+          acc.balance !== snap.balance ||
+          acc.credit !== snap.credit
+        ) {
+          changed = true;
+          const {
+            balanceNum: _b,
+            creditNum: _c,
+            openPnlNum: _o,
+            equityNum: _e,
+            marginNum: _m,
+            freeMarginNum: _fm,
+            marginLevelNum: _ml,
+            withdrawableNum: _w,
+            ...cleanSnap
+          } = snap;
+          return cleanSnap;
+        }
+        return acc;
+      });
+      return changed ? next : prev;
+    });
+  }, [allPositions.length]);
 
   const selectedAccount = useMemo(
     () => liveAccounts.find((a) => a.id === selectedAccountId) ?? liveAccounts[0],
@@ -693,6 +828,50 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
   const pendingOrders = useMemo(
     () => allPendingOrders.filter((o) => o.accountId === selectedAccount.id),
     [allPendingOrders, selectedAccount.id]
+  );
+
+  const accountClosedPositions = useMemo(
+    () => closedPositions.filter((c) => !c.accountId || c.accountId === selectedAccount.id),
+    [closedPositions, selectedAccount.id]
+  );
+
+  const accountPriceAlerts = useMemo(
+    () => priceAlerts.filter((a) => !a.accountId || a.accountId === selectedAccount.id),
+    [priceAlerts, selectedAccount.id]
+  );
+
+  const realTradingVolumeUsd = useMemo(() => {
+    const realIds = new Set(accounts.filter((a) => a.accountType === 'Real').map((a) => a.id));
+    let vol = 0;
+    for (const c of closedPositions) {
+      if (!c.accountId || !realIds.has(c.accountId)) continue;
+      const inst = getInstrument(c.symbol);
+      const units = resolvePositionUnits(c.quantity, inst);
+      const openP = parseMoneyValue(c.openPrice) || inst.bid;
+      vol += units * openP * getQuoteToUsdRate(c.symbol, openP, getInstrument);
+    }
+    for (const p of liveAllPositions) {
+      if (!p.accountId || !realIds.has(p.accountId)) continue;
+      const inst = getInstrument(p.symbol);
+      const units = resolvePositionUnits(p.quantityFull, inst, undefined, p.units);
+      const openP = p.entryPrice ?? inst.bid;
+      vol += units * openP * getQuoteToUsdRate(p.symbol, openP, getInstrument);
+    }
+    return Math.round(vol);
+  }, [accounts, closedPositions, liveAllPositions, getInstrument]);
+
+  const getWithdrawableAmount = useCallback(
+    (accountId?: string): number => {
+      const targetId = (accountId ?? selectedAccount.id).replace(/^#/, '');
+      const snap = accountSnapshotsRef.current.find((a) => a.id === targetId);
+      if (snap) return snap.withdrawableNum;
+      const fallbackAcc = accounts.find((a) => a.id === targetId);
+      if (!fallbackAcc) return 0;
+      const bal = Math.max(0, parseMoneyValue(fallbackAcc.balance));
+      const fm = parseMoneyValue(fallbackAcc.freeMargin);
+      return Math.max(0, Number(Math.min(bal, fm).toFixed(2)));
+    },
+    [accounts, selectedAccount.id]
   );
 
   const setSelectedAccountId = useCallback((id: string) => {
@@ -734,12 +913,18 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
   }, []);
 
   const setRightDrawer = useCallback((d: RightDrawerId) => {
+    if (d === 'funding') {
+      setFundingInitialView('hub');
+    }
     setRightDrawerRaw(d);
     if (d !== null) setLeftDrawerRaw(null);
   }, []);
 
   const toggleRightDrawer = useCallback(
     (d: 'notifications' | 'profile' | 'funding' | 'create-account') => {
+      if (d === 'funding') {
+        setFundingInitialView('hub');
+      }
       setRightDrawerRaw((prev) => {
         const next = prev === d ? null : d;
         if (next !== null) setLeftDrawerRaw(null);
@@ -749,6 +934,12 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
     []
   );
 
+  const openFundingDrawer = useCallback((initialView: FundingInitialView = 'hub') => {
+    setFundingInitialView(initialView);
+    setLeftDrawerRaw(null);
+    setRightDrawerRaw('funding');
+  }, []);
+
   const navigate = useCallback((page: PageId, opts?: { symbol?: string }) => {
     if (opts?.symbol) {
       setSelectedSymbol(opts.symbol);
@@ -756,7 +947,14 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
     setActivePage(page);
     setLeftDrawerRaw(null);
     setRightDrawerRaw(null);
-    const targetHash = `#/${page}`;
+    const targetHash =
+      page === 'portfolio'
+        ? '#/trades/positions'
+        : page === 'copy-trading'
+          ? '#/copy-trading/strategies?tab=featured'
+          : page === 'competitions'
+            ? '#/competitions/list/in-progress?status=inProgress&orderBy=startsAt%7Casc'
+            : `#/${page}`;
     if (typeof window !== 'undefined' && window.location.hash !== targetHash) {
       window.location.hash = targetHash;
     }
@@ -766,27 +964,134 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
     }
   }, []);
 
+  const pushNotification = useCallback(
+    (notif: Omit<AppNotification, 'id' | 'time' | 'read'>) => {
+      const nextNotif: AppNotification = {
+        ...notif,
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        time: formatNowTimestamp(),
+        read: false,
+      };
+      setNotifications((prev) => {
+        const pinned = prev.filter((n) => n.pinned);
+        const rest = prev.filter((n) => !n.pinned);
+        return [...pinned, nextNotif, ...rest.slice(0, 39)];
+      });
+    },
+    []
+  );
+
   const updateDemoBalance = useCallback(
     (newBal: number) => {
+      const safeBal = Math.max(0, Number(newBal.toFixed(2)));
       setAccounts((prev) =>
         prev.map((a) => {
           if (a.id !== selectedAccount.id) return a;
-          const unrealized = parseCurrency(a.unrealizedPnl);
-          const marginNum = parseCurrency(a.margin);
+          const snap = accountSnapshotsRef.current.find((s) => s.id === a.id);
+          const openPnl = snap?.openPnlNum ?? 0;
+          const marginNum = snap?.marginNum ?? 0;
           const credit = parseCurrency(a.credit);
-          const eq = Math.max(0, newBal + credit + unrealized);
-          const [intPart, decPart] = eq.toFixed(2).split('.');
+          const eq = Math.max(0, safeBal + credit + openPnl);
+          const { equityInt, equityDec } = splitEquityParts(eq);
           return {
             ...a,
-            equityInt: `$${Number(intPart).toLocaleString('en-US')}`,
-            equityDec: `.${decPart}`,
-            balance: formatCurrency(newBal),
-            freeMargin: formatCurrency(Math.max(0, eq - marginNum)),
+            equityInt,
+            equityDec,
+            balance: formatCurrency(safeBal),
+            freeMargin: formatCurrency(eq - marginNum),
+            marginLevel:
+              marginNum > 0
+                ? `${((eq / marginNum) * 100).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}%`
+                : '-',
           };
         })
       );
+      showToast(`Demo balance updated to ${formatCurrency(safeBal)} on #${selectedAccount.id}`);
     },
-    [selectedAccount.id]
+    [selectedAccount.id, showToast]
+  );
+
+  const updateAccountLeverage = useCallback(
+    (accountId: string, newLeverage: string) => {
+      const cleanId = accountId.replace(/^#/, '');
+      setAccounts((prev) =>
+        prev.map((acc) => {
+          if (acc.id !== cleanId) return acc;
+          const updatedBase = { ...acc, leverage: newLeverage };
+          const accPositions = positionsRef.current.filter(
+            (p) => !p.accountId || p.accountId === cleanId
+          );
+          const snap = computeAccountSnapshot({
+            account: updatedBase,
+            positions: accPositions,
+            lookupInstrument: (sym) => applyAccountSpread(getInstrument(sym), updatedBase),
+            entryPrices: entryPricesRef.current,
+            positionScales: positionScalesRef.current,
+          });
+          const {
+            balanceNum: _b,
+            creditNum: _c,
+            openPnlNum: _o,
+            equityNum: _e,
+            marginNum: _m,
+            freeMarginNum: _fm,
+            marginLevelNum: _ml,
+            withdrawableNum: _w,
+            ...cleanSnap
+          } = snap;
+          return cleanSnap;
+        })
+      );
+      pushNotification({
+        category: 'Account',
+        title: `Leverage changed to ${newLeverage}`,
+        body: `Account #${cleanId} leverage has been updated to ${newLeverage}. Margin requirements updated automatically.`,
+      });
+      showToast(`Leverage updated to ${newLeverage} on #${cleanId}`);
+    },
+    [getInstrument, pushNotification, showToast]
+  );
+
+  const addAccountCredit = useCallback(
+    (accountId: string, creditDeltaUsd: number, reason = 'Trading Credit Bonus') => {
+      const cleanId = accountId.replace(/^#/, '');
+      if (!Number.isFinite(creditDeltaUsd) || creditDeltaUsd === 0) return;
+      setAccounts((prev) =>
+        prev.map((acc) => {
+          if (acc.id !== cleanId) return acc;
+          const nextCredit = Math.max(0, Number((parseCurrency(acc.credit) + creditDeltaUsd).toFixed(2)));
+          const snap = accountSnapshotsRef.current.find((s) => s.id === cleanId);
+          const bal = parseCurrency(acc.balance);
+          const openPnl = snap?.openPnlNum ?? 0;
+          const marginNum = snap?.marginNum ?? 0;
+          const eq = Math.max(0, bal + nextCredit + openPnl);
+          const { equityInt, equityDec } = splitEquityParts(eq);
+          return {
+            ...acc,
+            credit: formatCurrency(nextCredit),
+            equityInt,
+            equityDec,
+            freeMargin: formatCurrency(eq - marginNum),
+            marginLevel:
+              marginNum > 0
+                ? `${((eq / marginNum) * 100).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}%`
+                : '-',
+          };
+        })
+      );
+      pushNotification({
+        category: 'Account',
+        title: `${reason} ${creditDeltaUsd > 0 ? 'Credited' : 'Adjusted'}`,
+        body: `${formatSignedUsdCurrency(creditDeltaUsd)} credit applied to account #${cleanId}.`,
+      });
+    },
+    [pushNotification]
   );
 
   const createTradingAccount = useCallback(
@@ -850,7 +1155,8 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
       const id = `pos-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
       const isCrypto = /^(BTC|ETH|SOL|FET|LRC|SAND|ZEC|ATOM)/i.test(order.symbol);
       const unit = order.unitLabel ?? (isCrypto ? 'Token(s)' : 'Lots');
-      const qtyLabel = unit === 'Lots' ? order.lots.toFixed(2) : String(order.lots);
+      const isLots = /lot/i.test(unit);
+      const qtyLabel = isLots ? order.lots.toFixed(2) : String(order.lots);
       const quantityFull = `${qtyLabel} ${unit}`;
       const quantityShort =
         quantityFull.length > 10 ? `${quantityFull.slice(0, 8)}...` : quantityFull;
@@ -862,21 +1168,48 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
       else if (tpVal) tpSl = `TP ${tpVal}`;
       else if (slVal) tpSl = `SL ${slVal}`;
 
-      const inst = getInstrument(order.symbol);
-      const isLots = /lot/i.test(unit);
-      const scale = isLots ? order.lots * (inst?.contractSize ?? 1) : order.lots;
-      positionScalesRef.current[id] = scale;
-      entryPricesRef.current[id] = order.entryPrice;
-      positionMarginsRef.current[id] = Math.max(
-        0.01,
-        (order.entryPrice * scale) / Math.max(inst?.leverageNum ?? 1000, 1)
-      );
+      const inst = applyAccountSpread(getInstrument(order.symbol), selectedAccount);
+      const cSize = getEffectiveContractSize(inst, selectedAccount);
+      const units =
+        typeof order.units === 'number' && order.units > 0
+          ? order.units
+          : isLots
+            ? order.lots * cSize
+            : order.lots;
 
-      const spreadCost = Math.max(
-        0.05,
-        Number((Math.abs((inst?.ask ?? order.entryPrice) - (inst?.bid ?? order.entryPrice)) * scale).toFixed(2))
-      );
-      const pnl = `-$${spreadCost.toFixed(2)}`;
+      positionScalesRef.current[id] = units;
+      entryPricesRef.current[id] = order.entryPrice;
+      positionMarginsRef.current[id] = computeRequiredMarginUsd({
+        units,
+        price: order.entryPrice,
+        symbol: order.symbol,
+        account: selectedAccount,
+        instrument: inst,
+        lookupInstrument: getInstrument,
+      });
+
+      const exitPrice = order.direction === 'buy' ? inst.bid : inst.ask;
+      const initialPnlNum = computePositionPnlUsd({
+        entryPrice: order.entryPrice,
+        exitPrice,
+        direction: order.direction,
+        units,
+        symbol: order.symbol,
+        lookupInstrument: getInstrument,
+      });
+
+      const parsedTp =
+        typeof order.tpPrice === 'number' && Number.isFinite(order.tpPrice) && order.tpPrice > 0
+          ? order.tpPrice
+          : tpVal
+            ? Number(tpVal.replace(/,/g, '')) || undefined
+            : undefined;
+      const parsedSl =
+        typeof order.slPrice === 'number' && Number.isFinite(order.slPrice) && order.slPrice > 0
+          ? order.slPrice
+          : slVal
+            ? Number(slVal.replace(/,/g, '')) || undefined
+            : undefined;
 
       const nextPos: PortfolioPosition = {
         id,
@@ -886,14 +1219,18 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
         quantityShort,
         quantityFull,
         direction: order.direction,
-        pnl,
-        pnlPositive: false,
+        pnl: formatSignedUsdCurrency(initialPnlNum),
+        pnlPositive: initialPnlNum >= 0,
         tpSl,
+        entryPrice: order.entryPrice,
+        units,
+        tpPrice: parsedTp,
+        slPrice: parsedSl,
       };
 
       setAllPositions((prev) => [nextPos, ...prev]);
     },
-    [selectedAccount.id, getInstrument]
+    [selectedAccount, getInstrument]
   );
 
   const placePendingOrder = useCallback(
@@ -913,75 +1250,491 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
     setAllPendingOrders((prev) => prev.filter((o) => o.id !== id));
   }, []);
 
-  const closePosition = useCallback(
-    (id: string) => {
+  const closePositionInternal = useCallback(
+    (
+      id: string,
+      opts?: {
+        reason?: 'manual' | 'tp' | 'sl' | 'stop-out';
+        closePriceOverride?: number;
+      }
+    ) => {
       const target = positionsRef.current.find((p) => p.id === id);
       if (!target) return;
 
       positionsRef.current = positionsRef.current.filter((p) => p.id !== id);
-
-      const openNum = entryPricesRef.current[id] ?? 100.0;
-      const inst = getInstrument(target.symbol);
-      const closeNum = inst
-        ? target.direction === 'buy'
-          ? inst.bid
-          : inst.ask
-        : openNum;
-
-      const realizedPnl = parseCurrency(target.pnl);
       const targetAccountId = target.accountId || selectedAccount.id;
+      const ownerAcc = accounts.find((a) => a.id === targetAccountId) ?? selectedAccount;
+      const inst = applyAccountSpread(getInstrument(target.symbol), ownerAcc);
+
+      const openNum = target.entryPrice ?? entryPricesRef.current[id] ?? inst.bid;
+      const closeNum =
+        typeof opts?.closePriceOverride === 'number' && opts.closePriceOverride > 0
+          ? opts.closePriceOverride
+          : target.direction === 'buy'
+            ? inst.bid
+            : inst.ask;
+
+      const units = resolvePositionUnits(
+        target.quantityFull,
+        inst,
+        ownerAcc,
+        target.units ?? positionScalesRef.current[id]
+      );
+
+      const realizedPnl = computePositionPnlUsd({
+        entryPrice: openNum,
+        exitPrice: closeNum,
+        direction: target.direction,
+        units,
+        symbol: target.symbol,
+        lookupInstrument: getInstrument,
+      });
 
       delete entryPricesRef.current[id];
       delete positionScalesRef.current[id];
       delete positionMarginsRef.current[id];
 
+      const realizedStr = formatSignedUsdCurrency(realizedPnl);
+
       const closedEntry: ClosedPosition = {
         id: `closed-${target.id}-${Date.now()}`,
+        accountId: targetAccountId,
         symbol: target.symbol,
         iconKey: target.iconKey,
         direction: target.direction,
         quantity: target.quantityFull,
         openPrice: formatPriceNumber(openNum),
         closePrice: formatPriceNumber(closeNum),
-        pnl: target.pnl,
-        pnlPositive: target.pnlPositive,
+        pnl: realizedStr,
+        pnlPositive: realizedPnl >= 0,
         closedAt: formatNowTimestamp(),
       };
 
-      if (realizedPnl !== 0) {
-        setAccounts((prev) =>
-          prev.map((acc) => {
-            if (acc.id !== targetAccountId) return acc;
-            const nextBal = Math.max(0, parseCurrency(acc.balance) + realizedPnl);
-            const credit = parseCurrency(acc.credit);
-            const eq = Math.max(0, nextBal + credit);
-            const [intPart, decPart] = eq.toFixed(2).split('.');
-            return {
-              ...acc,
-              balance: formatCurrency(nextBal),
-              equityInt: `$${Number(intPart).toLocaleString('en-US')}`,
-              equityDec: `.${decPart}`,
-              pnlDisplay: '$0.00',
-              pnlState: 'zero',
-              pnlPositive: true,
-              unrealizedPnl: '$0.00',
-              margin: '$0.00',
-              freeMargin: formatCurrency(eq),
-              marginLevel: '-',
-            };
-          })
-        );
-      }
+      const remainingForAccount = positionsRef.current.filter(
+        (p) => !p.accountId || p.accountId === targetAccountId
+      );
+
+      setAccounts((prev) =>
+        prev.map((acc) => {
+          if (acc.id !== targetAccountId) return acc;
+          const prevBal = parseCurrency(acc.balance);
+          const prevCredit = parseCurrency(acc.credit);
+          const rawNextBal = Number((prevBal + realizedPnl).toFixed(2));
+          // XM Negative Balance Protection: Balance floors at $0.00; any excess loss reduces Credit down to $0.00
+          const nextBal = Math.max(0, rawNextBal);
+          const nextCredit =
+            rawNextBal < 0
+              ? Math.max(0, Number((prevCredit + rawNextBal).toFixed(2)))
+              : prevCredit;
+
+          const updatedBase: TradingAccount = {
+            ...acc,
+            balance: formatCurrency(nextBal),
+            credit: formatCurrency(nextCredit),
+          };
+          const snap = computeAccountSnapshot({
+            account: updatedBase,
+            positions: remainingForAccount,
+            lookupInstrument: (sym) => applyAccountSpread(getInstrument(sym), updatedBase),
+            entryPrices: entryPricesRef.current,
+            positionScales: positionScalesRef.current,
+          });
+          const {
+            balanceNum: _b,
+            creditNum: _c,
+            openPnlNum: _o,
+            equityNum: _e,
+            marginNum: _m,
+            freeMarginNum: _fm,
+            marginLevelNum: _ml,
+            withdrawableNum: _w,
+            ...cleanSnap
+          } = snap;
+          return cleanSnap;
+        })
+      );
 
       setAllPositions((prev) => prev.filter((p) => p.id !== id));
       setClosedPositions((cPrev) => [closedEntry, ...cPrev]);
+
+      if (opts?.reason && opts.reason !== 'manual') {
+        const reasonLabel =
+          opts.reason === 'tp'
+            ? 'Take Profit hit'
+            : opts.reason === 'sl'
+              ? 'Stop Loss hit'
+              : 'Margin Stop-Out (<20%)';
+        const msg = `${reasonLabel}: Closed ${target.symbol} (${target.quantityFull}) @ ${formatPriceNumber(
+          closeNum
+        )} · Realized ${realizedStr}`;
+        pushNotification({
+          category: 'Trading',
+          title: reasonLabel,
+          body: msg,
+        });
+        showToast(msg);
+      }
     },
-    [getInstrument, selectedAccount.id]
+    [accounts, getInstrument, pushNotification, selectedAccount, showToast]
   );
 
+  const closePosition = useCallback(
+    (id: string) => {
+      closePositionInternal(id, { reason: 'manual' });
+    },
+    [closePositionInternal]
+  );
+
+  // Live MT5 Execution Watcher: TP/SL triggers, Pending Order fills, Price Alerts, and 20% Margin Stop-Out
+  useEffect(() => {
+    if (!lastUpdatedAt) return;
+
+    // 1. Check Open Positions for TP / SL hits
+    for (const pos of [...positionsRef.current]) {
+      const ownerAcc = accounts.find((a) => a.id === pos.accountId) ?? accounts[0];
+      const inst = applyAccountSpread(getInstrument(pos.symbol), ownerAcc);
+      const exitPrice = pos.direction === 'buy' ? inst.bid : inst.ask;
+
+      let tp = pos.tpPrice;
+      let sl = pos.slPrice;
+      if (!tp && !sl && pos.tpSl) {
+        if (pos.tpSl.includes('/')) {
+          const [a, b] = pos.tpSl.split('/').map((s) => Number(s.replace(/[^0-9.]/g, '')));
+          if (a > 0) tp = a;
+          if (b > 0) sl = b;
+        } else if (/^TP\s+/i.test(pos.tpSl)) {
+          const v = Number(pos.tpSl.replace(/[^0-9.]/g, ''));
+          if (v > 0) tp = v;
+        } else if (/^SL\s+/i.test(pos.tpSl)) {
+          const v = Number(pos.tpSl.replace(/[^0-9.]/g, ''));
+          if (v > 0) sl = v;
+        }
+      }
+
+      if (tp && tp > 0) {
+        const tpHit = pos.direction === 'buy' ? exitPrice >= tp : exitPrice <= tp;
+        if (tpHit) {
+          closePositionInternal(pos.id, { reason: 'tp', closePriceOverride: tp });
+          continue;
+        }
+      }
+      if (sl && sl > 0) {
+        const slHit = pos.direction === 'buy' ? exitPrice <= sl : exitPrice >= sl;
+        if (slHit) {
+          closePositionInternal(pos.id, { reason: 'sl', closePriceOverride: sl });
+          continue;
+        }
+      }
+    }
+
+    // 2. Check 20% Margin Level Stop-Out per account
+    for (const snap of accountSnapshotsRef.current) {
+      if (snap.marginNum > 0 && snap.marginLevelNum !== null && snap.marginLevelNum <= 20) {
+        const accPositions = positionsRef.current.filter(
+          (p) => !p.accountId || p.accountId === snap.id
+        );
+        if (accPositions.length > 0) {
+          const worst = [...accPositions].sort(
+            (a, b) => parseCurrency(a.pnl) - parseCurrency(b.pnl)
+          )[0];
+          if (worst) {
+            closePositionInternal(worst.id, { reason: 'stop-out' });
+          }
+        }
+      }
+    }
+
+    // 3. Check Pending Orders for Trigger Fill
+    if (allPendingOrders.length > 0) {
+      const triggeredIds: string[] = [];
+      const newFilledPositions: PortfolioPosition[] = [];
+
+      for (const ord of allPendingOrders) {
+        const trig = Number(ord.triggerPrice.replace(/,/g, ''));
+        if (!(trig > 0)) continue;
+        const ownerAcc = accounts.find((a) => a.id === ord.accountId) ?? accounts[0];
+        const inst = applyAccountSpread(getInstrument(ord.symbol), ownerAcc);
+        const checkPrice = ord.direction === 'buy' ? inst.ask : inst.bid;
+
+        let shouldFill = false;
+        if (ord.orderType === 'Buy Limit') shouldFill = checkPrice <= trig;
+        else if (ord.orderType === 'Buy Stop') shouldFill = checkPrice >= trig;
+        else if (ord.orderType === 'Sell Limit') shouldFill = checkPrice >= trig;
+        else if (ord.orderType === 'Sell Stop') shouldFill = checkPrice <= trig;
+        else {
+          shouldFill = Math.abs(checkPrice - trig) / trig <= 0.0003;
+        }
+
+        if (!shouldFill) continue;
+        triggeredIds.push(ord.id);
+
+        const units = resolvePositionUnits(ord.quantityFull, inst, ownerAcc, ord.units);
+        const reqMargin = computeRequiredMarginUsd({
+          units,
+          price: checkPrice,
+          symbol: ord.symbol,
+          account: ownerAcc,
+          instrument: inst,
+          lookupInstrument: getInstrument,
+        });
+        const snap = accountSnapshotsRef.current.find((s) => s.id === ownerAcc.id);
+        const availFreeMargin = snap ? snap.freeMarginNum : parseCurrency(ownerAcc.freeMargin);
+
+        if (availFreeMargin < reqMargin) {
+          const rejectMsg = `Cancelled ${ord.orderType ?? 'Pending Order'} on ${ord.symbol}: insufficient free margin`;
+          pushNotification({
+            category: 'Trading',
+            title: 'Pending Order Cancelled',
+            body: rejectMsg,
+          });
+          showToast(rejectMsg);
+          continue;
+        }
+
+        const posId = `pos-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        const exitPrice = ord.direction === 'buy' ? inst.bid : inst.ask;
+        const initPnl = computePositionPnlUsd({
+          entryPrice: checkPrice,
+          exitPrice,
+          direction: ord.direction,
+          units,
+          symbol: ord.symbol,
+          lookupInstrument: getInstrument,
+        });
+
+        positionScalesRef.current[posId] = units;
+        entryPricesRef.current[posId] = checkPrice;
+        positionMarginsRef.current[posId] = reqMargin;
+
+        let tpSl = '';
+        if (ord.tpPrice && ord.slPrice) {
+          tpSl = `${formatPriceNumber(ord.tpPrice)} / ${formatPriceNumber(ord.slPrice)}`;
+        } else if (ord.tpPrice) {
+          tpSl = `TP ${formatPriceNumber(ord.tpPrice)}`;
+        } else if (ord.slPrice) {
+          tpSl = `SL ${formatPriceNumber(ord.slPrice)}`;
+        }
+
+        newFilledPositions.push({
+          id: posId,
+          accountId: ownerAcc.id,
+          symbol: ord.symbol,
+          iconKey: ord.iconKey,
+          quantityShort:
+            ord.quantityFull.length > 10
+              ? `${ord.quantityFull.slice(0, 8)}...`
+              : ord.quantityFull,
+          quantityFull: ord.quantityFull,
+          direction: ord.direction,
+          pnl: formatSignedUsdCurrency(initPnl),
+          pnlPositive: initPnl >= 0,
+          tpSl,
+          entryPrice: checkPrice,
+          units,
+          tpPrice: ord.tpPrice,
+          slPrice: ord.slPrice,
+        });
+
+        const fillMsg = `Filled ${ord.orderType ?? 'Pending Order'}: ${ord.quantityFull} ${ord.symbol} @ ${formatPriceNumber(
+          checkPrice
+        )}`;
+        pushNotification({
+          category: 'Trading',
+          title: 'Pending Order Executed',
+          body: fillMsg,
+        });
+        showToast(fillMsg);
+      }
+
+      if (triggeredIds.length > 0) {
+        setAllPendingOrders((prev) => prev.filter((o) => !triggeredIds.includes(o.id)));
+      }
+      if (newFilledPositions.length > 0) {
+        setAllPositions((prev) => [...newFilledPositions, ...prev]);
+      }
+    }
+
+    // 4. Check Price Alerts
+    if (priceAlerts.length > 0) {
+      const firedIds: string[] = [];
+      for (const al of priceAlerts) {
+        const target = Number(al.targetPrice.replace(/,/g, ''));
+        if (!(target > 0)) continue;
+        const inst = getInstrument(al.symbol);
+        const cur = al.side === 'buy' ? inst.ask : inst.bid;
+        const crossed = al.side === 'buy' ? cur >= target : cur <= target;
+        if (crossed && Math.abs(cur - target) / target < 0.02) {
+          firedIds.push(al.id);
+          const alertMsg = `Price Alert: ${al.symbol} ${al.side.toUpperCase()} reached ${al.targetPrice}`;
+          pushNotification({
+            category: 'Trading',
+            title: 'Price Alert Triggered',
+            body: alertMsg,
+          });
+          showToast(alertMsg);
+        }
+      }
+      if (firedIds.length > 0) {
+        setPriceAlerts((prev) => prev.filter((a) => !firedIds.includes(a.id)));
+      }
+    }
+  }, [
+    accounts,
+    allPendingOrders,
+    closePositionInternal,
+    getInstrument,
+    lastUpdatedAt,
+    priceAlerts,
+    pushNotification,
+    showToast,
+  ]);
+
   const updatePositionTpSl = useCallback((id: string, tpSl: string) => {
+    const trimmed = tpSl.trim();
+    let tpPrice: number | undefined;
+    let slPrice: number | undefined;
+    if (trimmed.includes('/')) {
+      const [a, b] = trimmed.split('/').map((s) => Number(s.replace(/[^0-9.]/g, '')));
+      if (a > 0) tpPrice = a;
+      if (b > 0) slPrice = b;
+    } else if (/^TP/i.test(trimmed)) {
+      const v = Number(trimmed.replace(/[^0-9.]/g, ''));
+      if (v > 0) tpPrice = v;
+    } else if (/^SL/i.test(trimmed)) {
+      const v = Number(trimmed.replace(/[^0-9.]/g, ''));
+      if (v > 0) slPrice = v;
+    }
     setAllPositions((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, tpSl: tpSl.trim() } : p))
+      prev.map((p) => (p.id === id ? { ...p, tpSl: trimmed, tpPrice, slPrice } : p))
+    );
+  }, []);
+
+  const setPositionTpSlPrices = useCallback(
+    (id: string, patch: { tpPrice?: number | null; slPrice?: number | null }) => {
+      setAllPositions((prev) =>
+        prev.map((p) => {
+          if (p.id !== id) return p;
+          const nextTp =
+            patch.tpPrice === null
+              ? undefined
+              : typeof patch.tpPrice === 'number' && patch.tpPrice > 0
+                ? patch.tpPrice
+                : p.tpPrice;
+          const nextSl =
+            patch.slPrice === null
+              ? undefined
+              : typeof patch.slPrice === 'number' && patch.slPrice > 0
+                ? patch.slPrice
+                : p.slPrice;
+          let tpSl = '';
+          if (nextTp && nextSl) {
+            tpSl = `${formatPriceNumber(nextTp)} / ${formatPriceNumber(nextSl)}`;
+          } else if (nextTp) {
+            tpSl = `TP ${formatPriceNumber(nextTp)}`;
+          } else if (nextSl) {
+            tpSl = `SL ${formatPriceNumber(nextSl)}`;
+          }
+          return { ...p, tpPrice: nextTp, slPrice: nextSl, tpSl };
+        })
+      );
+    },
+    []
+  );
+
+  const reversePosition = useCallback(
+    (id: string) => {
+      const target = positionsRef.current.find((p) => p.id === id);
+      if (!target) return;
+      const ownerAcc = accounts.find((a) => a.id === target.accountId) ?? selectedAccount;
+      const inst = applyAccountSpread(getInstrument(target.symbol), ownerAcc);
+      const nextDir: 'buy' | 'sell' = target.direction === 'buy' ? 'sell' : 'buy';
+      const nextEntry = nextDir === 'buy' ? inst.ask : inst.bid;
+      const units = resolvePositionUnits(
+        target.quantityFull,
+        inst,
+        ownerAcc,
+        target.units ?? positionScalesRef.current[id]
+      );
+
+      // Close existing position first so its margin is freed and realized P/L settles
+      closePositionInternal(id, { reason: 'manual' });
+
+      const reqMargin = computeRequiredMarginUsd({
+        units,
+        price: nextEntry,
+        symbol: target.symbol,
+        account: ownerAcc,
+        instrument: inst,
+        lookupInstrument: getInstrument,
+      });
+      const snap = accountSnapshotsRef.current.find((s) => s.id === ownerAcc.id);
+      const estFreeMargin =
+        (snap ? snap.freeMarginNum : parseCurrency(ownerAcc.freeMargin)) + reqMargin;
+      if (estFreeMargin < reqMargin) {
+        showToast("Closed position, but insufficient free margin to open reversed position.");
+        return;
+      }
+
+      const parts = target.quantityFull.trim().split(/\s+/);
+      const qtyNum = Number(parts[0]) || units;
+      const unitLbl = parts.slice(1).join(' ') || 'Lots';
+      placeTrade({
+        symbol: target.symbol,
+        iconKey: target.iconKey,
+        direction: nextDir,
+        lots: qtyNum,
+        units,
+        entryPrice: nextEntry,
+        unitLabel: unitLbl,
+      });
+      showToast(
+        `Reversed to ${nextDir.toUpperCase()} ${target.quantityFull} ${target.symbol} @ ${formatPriceNumber(
+          nextEntry
+        )}`
+      );
+    },
+    [accounts, closePositionInternal, getInstrument, placeTrade, selectedAccount, showToast]
+  );
+
+  const updatePendingOrder = useCallback(
+    (
+      id: string,
+      patch: {
+        triggerPrice?: string;
+        orderType?: PendingOrderItem['orderType'];
+        tpPrice?: number | null;
+        slPrice?: number | null;
+      }
+    ) => {
+      setAllPendingOrders((prev) =>
+        prev.map((ord) => {
+          if (ord.id !== id) return ord;
+          return {
+            ...ord,
+            triggerPrice: patch.triggerPrice ?? ord.triggerPrice,
+            orderType: patch.orderType ?? ord.orderType,
+            tpPrice:
+              patch.tpPrice === null
+                ? undefined
+                : typeof patch.tpPrice === 'number'
+                  ? patch.tpPrice
+                  : ord.tpPrice,
+            slPrice:
+              patch.slPrice === null
+                ? undefined
+                : typeof patch.slPrice === 'number'
+                  ? patch.slPrice
+                  : ord.slPrice,
+          };
+        })
+      );
+    },
+    []
+  );
+
+  const updatePriceAlert = useCallback((id: string, targetPrice: string) => {
+    setPriceAlerts((prev) =>
+      prev.map((al) => (al.id === id ? { ...al, targetPrice } : al))
     );
   }, []);
 
@@ -989,12 +1742,13 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
     (alert: Omit<PriceAlertItem, 'id' | 'createdAt'>) => {
       const next: PriceAlertItem = {
         ...alert,
+        accountId: alert.accountId ?? selectedAccount.id,
         id: `alert-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         createdAt: formatNowTimestamp(),
       };
       setPriceAlerts((prev) => [next, ...prev]);
     },
-    []
+    [selectedAccount.id]
   );
 
   const removePriceAlert = useCallback((id: string) => {
@@ -1002,7 +1756,8 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
   }, []);
 
   const getPositionEntryPrice = useCallback((positionId: string) => {
-    return entryPricesRef.current[positionId];
+    const pos = positionsRef.current.find((p) => p.id === positionId);
+    return pos?.entryPrice ?? entryPricesRef.current[positionId];
   }, []);
 
   const toggleFavorite = useCallback((symbol: string) => {
@@ -1011,42 +1766,147 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
     );
   }, []);
 
-  const addTransaction = useCallback((tx: Omit<TransactionItem, 'id' | 'date'>) => {
-    const newTx: TransactionItem = {
-      ...tx,
-      id: `tx-${Date.now().toString().slice(-6)}`,
-      date: formatNowTimestamp(),
-    };
-    setTransactions((prev) => [newTx, ...prev]);
-
-    const amountNum = Math.abs(parseCurrency(tx.amount));
-    if (
-      amountNum > 0 &&
-      tx.status === 'Completed' &&
-      (tx.type === 'Deposit' || tx.type === 'Withdrawal')
-    ) {
+  const addTransaction = useCallback(
+    (tx: Omit<TransactionItem, 'id' | 'date'>) => {
       const cleanAccId = tx.accountId.replace(/^#/, '');
-      const delta = tx.type === 'Deposit' ? amountNum : -amountNum;
+      const amountNum = Math.abs(parseCurrency(tx.amount));
+
+      if (tx.type === 'Withdrawal' && tx.status === 'Completed' && amountNum > 0) {
+        const snap = accountSnapshotsRef.current.find((s) => s.id === cleanAccId);
+        if (snap && amountNum > snap.withdrawableNum + 0.01) {
+          showToast(
+            `Insufficient withdrawable Free Margin (${formatCurrency(
+              snap.withdrawableNum
+            )} available on #${cleanAccId})`
+          );
+          return;
+        }
+      }
+
+      const newTx: TransactionItem = {
+        ...tx,
+        accountId: cleanAccId,
+        id: `tx-${Date.now().toString().slice(-6)}`,
+        date: formatNowTimestamp(),
+      };
+      setTransactions((prev) => [newTx, ...prev]);
+
+      if (
+        amountNum > 0 &&
+        tx.status === 'Completed' &&
+        (tx.type === 'Deposit' || tx.type === 'Withdrawal')
+      ) {
+        const delta = tx.type === 'Deposit' ? amountNum : -amountNum;
+        setAccounts((prev) =>
+          prev.map((a) => {
+            if (a.id !== cleanAccId) return a;
+            const snap = accountSnapshotsRef.current.find((s) => s.id === cleanAccId);
+            const nextBal = Math.max(0, Number((parseCurrency(a.balance) + delta).toFixed(2)));
+            const credit = parseCurrency(a.credit);
+            const openPnl = snap?.openPnlNum ?? 0;
+            const marginNum = snap?.marginNum ?? 0;
+            const eq = Math.max(0, Number((nextBal + credit + openPnl).toFixed(2)));
+            const { equityInt, equityDec } = splitEquityParts(eq);
+            return {
+              ...a,
+              equityInt,
+              equityDec,
+              balance: formatCurrency(nextBal),
+              freeMargin: formatCurrency(eq - marginNum),
+              marginLevel:
+                marginNum > 0
+                  ? `${((eq / marginNum) * 100).toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}%`
+                  : '-',
+            };
+          })
+        );
+
+        pushNotification({
+          category: 'Account',
+          title: tx.type === 'Deposit' ? 'Deposit Credited' : 'Withdrawal Processed',
+          body: `${tx.amount} via ${tx.method} on account #${cleanAccId}.`,
+        });
+      }
+    },
+    [pushNotification, showToast]
+  );
+
+  const transferBetweenAccounts = useCallback(
+    (fromAccountId: string, toAccountId: string, amountUsd: number): boolean => {
+      const fromId = fromAccountId.replace(/^#/, '');
+      const toId = toAccountId.replace(/^#/, '');
+      if (!fromId || !toId || fromId === toId || !Number.isFinite(amountUsd) || amountUsd <= 0) {
+        return false;
+      }
+      const sourceAcc = accounts.find((a) => a.id === fromId);
+      const targetAcc = accounts.find((a) => a.id === toId);
+      if (!sourceAcc || !targetAcc) return false;
+
+      const sourceWithdrawable = getWithdrawableAmount(fromId);
+      if (amountUsd > sourceWithdrawable + 0.005) {
+        showToast(
+          `Insufficient transferable Free Margin (${formatCurrency(
+            sourceWithdrawable
+          )} available on #${fromId})`
+        );
+        return false;
+      }
+
       setAccounts((prev) =>
         prev.map((a) => {
-          if (a.id !== cleanAccId) return a;
-          const nextBal = Math.max(0, parseCurrency(a.balance) + delta);
+          if (a.id !== fromId && a.id !== toId) return a;
+          const delta = a.id === fromId ? -amountUsd : amountUsd;
+          const snap = accountSnapshotsRef.current.find((s) => s.id === a.id);
+          const nextBal = Math.max(0, Number((parseCurrency(a.balance) + delta).toFixed(2)));
           const credit = parseCurrency(a.credit);
-          const unrealized = parseCurrency(a.unrealizedPnl);
-          const marginNum = parseCurrency(a.margin);
-          const eq = Math.max(0, nextBal + credit + unrealized);
-          const [intPart, decPart] = eq.toFixed(2).split('.');
+          const openPnl = snap?.openPnlNum ?? 0;
+          const marginNum = snap?.marginNum ?? 0;
+          const eq = Math.max(0, Number((nextBal + credit + openPnl).toFixed(2)));
+          const { equityInt, equityDec } = splitEquityParts(eq);
           return {
             ...a,
-            equityInt: `$${Number(intPart).toLocaleString('en-US')}`,
-            equityDec: `.${decPart}`,
+            equityInt,
+            equityDec,
             balance: formatCurrency(nextBal),
-            freeMargin: formatCurrency(Math.max(0, eq - marginNum)),
+            freeMargin: formatCurrency(eq - marginNum),
+            marginLevel:
+              marginNum > 0
+                ? `${((eq / marginNum) * 100).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}%`
+                : '-',
           };
         })
       );
-    }
-  }, []);
+
+      const formattedAmt = amountUsd.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      const transferTx: TransactionItem = {
+        id: `tx-${Date.now().toString().slice(-6)}`,
+        type: 'Transfer',
+        method: `Internal Transfer (#${fromId} → #${toId})`,
+        amount: `$${formattedAmt}`,
+        status: 'Completed',
+        date: formatNowTimestamp(),
+        accountId: fromId,
+      };
+      setTransactions((prev) => [transferTx, ...prev]);
+
+      pushNotification({
+        category: 'Account',
+        title: 'Internal Transfer Completed',
+        body: `Transferred $${formattedAmt} from #${fromId} to #${toId}.`,
+      });
+      return true;
+    },
+    [accounts, getWithdrawableAmount, pushNotification, showToast]
+  );
 
   const markAllRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => (n.read ? n : { ...n, read: true })));
@@ -1085,6 +1945,8 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
       rightDrawer,
       setRightDrawer,
       toggleRightDrawer,
+      fundingInitialView,
+      openFundingDrawer,
       selectedSymbol,
       setSelectedSymbol,
       accounts: liveAccounts,
@@ -1092,26 +1954,35 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
       setSelectedAccountId,
       isSwitchingAccount,
       updateDemoBalance,
+      updateAccountLeverage,
+      addAccountCredit,
+      getWithdrawableAmount,
+      realTradingVolumeUsd,
       createRealAccount,
       createTradingAccount,
       masked,
       toggleMasked,
       positions,
       pendingOrders,
-      closedPositions,
-      priceAlerts,
+      closedPositions: accountClosedPositions,
+      priceAlerts: accountPriceAlerts,
       placeTrade,
       placePendingOrder,
+      updatePendingOrder,
       cancelPendingOrder,
       closePosition,
+      reversePosition,
       updatePositionTpSl,
+      setPositionTpSlPrices,
       addPriceAlert,
+      updatePriceAlert,
       removePriceAlert,
       getPositionEntryPrice,
       favorites,
       toggleFavorite,
       transactions,
       addTransaction,
+      transferBetweenAccounts,
       notifications,
       markAllRead,
       markRead,
@@ -1138,32 +2009,43 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
       rightDrawer,
       setRightDrawer,
       toggleRightDrawer,
+      fundingInitialView,
+      openFundingDrawer,
       selectedSymbol,
       liveAccounts,
       selectedAccount,
       setSelectedAccountId,
       isSwitchingAccount,
       updateDemoBalance,
+      updateAccountLeverage,
+      addAccountCredit,
+      getWithdrawableAmount,
+      realTradingVolumeUsd,
       createRealAccount,
       createTradingAccount,
       masked,
       toggleMasked,
       positions,
       pendingOrders,
-      closedPositions,
-      priceAlerts,
+      accountClosedPositions,
+      accountPriceAlerts,
       placeTrade,
       placePendingOrder,
+      updatePendingOrder,
       cancelPendingOrder,
       closePosition,
+      reversePosition,
       updatePositionTpSl,
+      setPositionTpSlPrices,
       addPriceAlert,
+      updatePriceAlert,
       removePriceAlert,
       getPositionEntryPrice,
       favorites,
       toggleFavorite,
       transactions,
       addTransaction,
+      transferBetweenAccounts,
       notifications,
       markAllRead,
       markRead,

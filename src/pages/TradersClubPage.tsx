@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useAppState } from '../context/AppStateContext';
 import { XmcCoinArtwork, TierMedalArtwork } from '../components/Icons';
 import {
@@ -36,141 +36,24 @@ const InfoDotIcon: React.FC<{ className?: string }> = ({ className = 'w-[15px] h
   </svg>
 );
 
-/* Gold Rosette Medal Artwork (matching Bronze & Silver sculpted rosette geometry) */
-const GoldMedalArtwork: React.FC<{ className?: string }> = ({
-  className = 'w-[46px] h-[56px]',
-}) => {
-  const uid = useId();
-  const rosettePath =
-    'M40 5.5C44.5 5.5 47.5 9.2 51.5 10.6C55.5 12 60.4 10.8 63.6 14.1C66.8 17.4 66 22.3 68 26.2C70 30.1 74.2 32.8 74.2 37.5C74.2 42.2 70 44.9 68 48.8C66 52.7 66.8 57.6 63.6 60.9C60.4 64.2 55.5 63 51.5 64.4C47.5 65.8 44.5 69.5 40 69.5C35.5 69.5 32.5 65.8 28.5 64.4C24.5 63 19.6 64.2 16.4 60.9C13.2 57.6 14 52.7 12 48.8C10 44.9 5.8 42.2 5.8 37.5C5.8 32.8 10 30.1 12 26.2C14 22.3 13.2 17.4 16.4 14.1C19.6 10.8 24.5 12 28.5 10.6C32.5 9.2 35.5 5.5 40 5.5Z';
-
-  return (
-    <svg
-      viewBox="0 0 80 100"
-      className={`${className} shrink-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]`}
-      fill="none"
-    >
-      <defs>
-        <linearGradient id={`${uid}-g-crest`} x1="12" y1="8" x2="68" y2="68" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#fffbeb" />
-          <stop offset="25%" stopColor="#f3e0b5" />
-          <stop offset="55%" stopColor="#c9a86a" />
-          <stop offset="82%" stopColor="#7c6334" />
-          <stop offset="100%" stopColor="#e5cf9c" />
-        </linearGradient>
-        <radialGradient id={`${uid}-g-dish`} cx="38%" cy="32%" r="68%">
-          <stop offset="0%" stopColor="#fef3c7" />
-          <stop offset="52%" stopColor="#bfa065" />
-          <stop offset="100%" stopColor="#5a451f" />
-        </radialGradient>
-        <linearGradient id={`${uid}-g-rib`} x1="20" y1="62" x2="58" y2="95" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#7a6232" />
-          <stop offset="50%" stopColor="#d9be83" />
-          <stop offset="100%" stopColor="#5e4921" />
-        </linearGradient>
-        <linearGradient id={`${uid}-g-star`} x1="24" y1="20" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#475569" />
-          <stop offset="42%" stopColor="#1e293b" />
-          <stop offset="100%" stopColor="#090d16" />
-        </linearGradient>
-      </defs>
-      <path d="M25 60L18.5 94.5L30.5 87.5L38 94L39.5 64Z" fill={`url(#${uid}-g-rib)`} stroke="#f3e0b5" strokeWidth="0.6" strokeOpacity="0.6" />
-      <path d="M55 60L61.5 94.5L49.5 87.5L42 94L40.5 64Z" fill={`url(#${uid}-g-rib)`} stroke="#f3e0b5" strokeWidth="0.6" strokeOpacity="0.6" />
-      <ellipse cx="40" cy="65" rx="18" ry="6" fill="#000000" opacity="0.35" />
-      <path d={rosettePath} fill={`url(#${uid}-g-crest)`} stroke="#fef3c7" strokeOpacity="0.8" strokeWidth="1.2" />
-      <circle cx="40" cy="37.5" r="22.5" fill={`url(#${uid}-g-dish)`} stroke="#fef3c7" strokeOpacity="0.7" strokeWidth="1.4" />
-      <polygon
-        points="40,18.5 45.4,30.2 58.2,31.6 48.6,40.3 51.3,53 40,46.4 28.7,53 31.4,40.3 21.8,31.6 34.6,30.2"
-        fill={`url(#${uid}-g-star)`}
-        stroke="#fef3c7"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
-      <polygon points="40,18.5 40,37.5 34.6,30.2" fill="#64748b" opacity="0.45" />
-    </svg>
-  );
-};
-
-/* 3D Faceted Brilliant-Cut Diamond Artwork for Platinum (silver-blue) & Elite (obsidian charcoal) */
-const TierDiamondArtwork: React.FC<{
-  variant: 'platinum' | 'elite';
-  className?: string;
-}> = ({ variant, className = 'w-[48px] h-[44px]' }) => {
-  const uid = useId();
-  const isPlatinum = variant === 'platinum';
-
-  return (
-    <svg
-      viewBox="0 0 64 56"
-      className={`${className} shrink-0 drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]`}
-      fill="none"
-    >
-      <defs>
-        <linearGradient id={`${uid}-top`} x1="16" y1="6" x2="48" y2="20" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isPlatinum ? '#f8fafc' : '#cbd5e1'} />
-          <stop offset="50%" stopColor={isPlatinum ? '#cbd5e1' : '#64748b'} />
-          <stop offset="100%" stopColor={isPlatinum ? '#94a3b8' : '#334155'} />
-        </linearGradient>
-        <linearGradient id={`${uid}-left`} x1="6" y1="18" x2="32" y2="52" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isPlatinum ? '#e2e8f0' : '#475569'} />
-          <stop offset="100%" stopColor={isPlatinum ? '#64748b' : '#0f172a'} />
-        </linearGradient>
-        <linearGradient id={`${uid}-center`} x1="20" y1="20" x2="44" y2="52" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isPlatinum ? '#94a3b8' : '#334155'} />
-          <stop offset="55%" stopColor={isPlatinum ? '#475569' : '#1e293b'} />
-          <stop offset="100%" stopColor={isPlatinum ? '#1e293b' : '#020617'} />
-        </linearGradient>
-        <linearGradient id={`${uid}-right`} x1="42" y1="18" x2="58" y2="48" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isPlatinum ? '#cbd5e1' : '#64748b'} />
-          <stop offset="100%" stopColor={isPlatinum ? '#334155' : '#090d16'} />
-        </linearGradient>
-      </defs>
-
-      {/* Crown Table & Side Facets */}
-      <polygon points="18,8 46,8 57,21 7,21" fill={`url(#${uid}-top)`} />
-      <polygon points="18,8 25,21 7,21" fill={isPlatinum ? '#cbd5e1' : '#94a3b8'} opacity="0.8" />
-      <polygon points="46,8 57,21 39,21" fill={isPlatinum ? '#64748b' : '#1e293b'} opacity="0.85" />
-      <polygon points="18,8 46,8 39,21 25,21" fill={isPlatinum ? '#f1f5f9' : '#94a3b8'} opacity="0.92" />
-
-      {/* Pavilion Lower Facets */}
-      <polygon points="7,21 25,21 32,51" fill={`url(#${uid}-left)`} />
-      <polygon points="25,21 39,21 32,51" fill={`url(#${uid}-center)`} />
-      <polygon points="39,21 57,21 32,51" fill={`url(#${uid}-right)`} />
-
-      {/* Crisp Specular Bevel Edges */}
-      <path
-        d="M18 8H46L57 21L32 51L7 21L18 8Z"
-        stroke={isPlatinum ? '#e2e8f0' : '#94a3b8'}
-        strokeOpacity={isPlatinum ? '0.65' : '0.45'}
-        strokeWidth="1"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M7 21H57M18 8L25 21L32 51L39 21L46 8"
-        stroke="#ffffff"
-        strokeOpacity={isPlatinum ? '0.35' : '0.22'}
-        strokeWidth="0.75"
-      />
-    </svg>
-  );
-};
-
 const JourneyTierArtwork: React.FC<{ tierId: LoyaltyTierId; size?: 'sm' | 'md' }> = ({
   tierId,
   size = 'md',
 }) => {
-  const medalClass = size === 'sm' ? 'w-[38px] h-[46px]' : 'w-[44px] h-[54px]';
-  const diamondClass = size === 'sm' ? 'w-[40px] h-[36px]' : 'w-[46px] h-[42px]';
-
-  if (tierId === 'bronze') return <TierMedalArtwork tier="bronze" className={medalClass} />;
-  if (tierId === 'silver') return <TierMedalArtwork tier="silver" className={medalClass} />;
-  if (tierId === 'gold') return <GoldMedalArtwork className={medalClass} />;
-  if (tierId === 'platinum') return <TierDiamondArtwork variant="platinum" className={diamondClass} />;
-  return <TierDiamondArtwork variant="elite" className={diamondClass} />;
+  const sizeClass = size === 'sm' ? 'h-[40px] w-auto' : 'h-[48px] w-auto';
+  return <TierMedalArtwork tier={tierId} className={sizeClass} />;
 };
 
 export const TradersClubPage: React.FC = () => {
-  const { navigate, selectedAccount, showToast } = useAppState();
+  const {
+    navigate,
+    selectedAccount,
+    accounts,
+    realTradingVolumeUsd,
+    addAccountCredit,
+    addTransaction,
+    showToast,
+  } = useAppState();
   const [activeTab, setActiveTab] = useState<TradersClubTab>('home');
   const [inspectedTierId, setInspectedTierId] = useState<LoyaltyTierId | null>(null);
   const [dashboardTierId, setDashboardTierId] = useState<LoyaltyTierId>('bronze');
@@ -178,9 +61,11 @@ export const TradersClubPage: React.FC = () => {
   const [previewRewardId, setPreviewRewardId] = useState<string | null>(null);
   const [calcLots, setCalcLots] = useState<number>(25);
   const [activeTooltip, setActiveTooltip] = useState<'balance' | 'current' | 'target' | null>(null);
+  const [spentXmc, setSpentXmc] = useState<number>(0);
 
-  const xmcBalance = 0;
-  const currentVolume = 0;
+  const currentVolume = realTradingVolumeUsd;
+  const earnedXmc = Math.floor((currentVolume / 100_000) * 10);
+  const xmcBalance = Math.max(0, earnedXmc - spentXmc);
   const targetVolume = 1_000_000;
 
   const inspectedTier: LoyaltyTier | null = useMemo(
@@ -210,6 +95,28 @@ export const TradersClubPage: React.FC = () => {
       showToast(
         `You need ${reward.xmcCost} XMC to redeem ${reward.title}. Trade on a Real account to earn XMC.`
       );
+      return;
+    }
+    const targetRealAcc =
+      selectedAccount.accountType === 'Real'
+        ? selectedAccount
+        : accounts.find((a) => a.accountType === 'Real') ?? selectedAccount;
+
+    setSpentXmc((prev) => prev + reward.xmcCost);
+    if (reward.id === 'credit-bonus') {
+      addAccountCredit(targetRealAcc.id, 100, 'XM Traders Club Credit Bonus');
+      showToast(`+$100.00 Trading Credit Bonus added to #${targetRealAcc.id}!`);
+      return;
+    }
+    if (reward.id === 'cash-bonus') {
+      addTransaction({
+        type: 'Deposit',
+        method: 'XM Traders Club Cash Redemption',
+        amount: '+$100.00',
+        status: 'Completed',
+        accountId: targetRealAcc.id,
+      });
+      showToast(`+$100.00 Withdrawable Cash credited to #${targetRealAcc.id}!`);
       return;
     }
     showToast(`${reward.title} redeemed for ${reward.xmcCost} XMC!`);
@@ -345,10 +252,10 @@ export const TradersClubPage: React.FC = () => {
 
                 {/* Progress Bar with Bronze -> Silver Medallions */}
                 <div className="my-[16px] flex items-center">
-                  <div className="relative z-10 -mr-[6px]">
-                    <TierMedalArtwork tier="bronze" className="w-[28px] h-[34px]" />
+                  <div className="relative z-10 shrink-0">
+                    <TierMedalArtwork tier="bronze" className="h-[32px] w-auto" />
                   </div>
-                  <div className="flex-1 h-[7px] rounded-full bg-[#2a1d17]/55 overflow-hidden relative">
+                  <div className="flex-1 h-[8px] rounded-full bg-[#2a1d17]/55 -mx-[14px] overflow-hidden relative">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
@@ -357,8 +264,8 @@ export const TradersClubPage: React.FC = () => {
                       }}
                     />
                   </div>
-                  <div className="relative z-10 -ml-[6px]">
-                    <TierMedalArtwork tier="silver" className="w-[28px] h-[34px]" />
+                  <div className="relative z-10 shrink-0">
+                    <TierMedalArtwork tier="silver" className="h-[32px] w-auto" />
                   </div>
                 </div>
 
@@ -409,11 +316,12 @@ export const TradersClubPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Right Huge 3D Bronze Medal */}
+              {/* Right Huge 3D Bronze Medal (official 160.59x202 bronze-status.webp) */}
               <div className="shrink-0 z-10 hidden sm:flex items-center justify-center pr-[4px]">
                 <TierMedalArtwork
                   tier="bronze"
-                  className="w-[140px] h-[165px] drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]"
+                  variant="status"
+                  className="h-[192px] w-auto drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]"
                 />
               </div>
             </div>

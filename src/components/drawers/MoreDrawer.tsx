@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useAppState } from '../../context/AppStateContext';
-import { CompetitionsArtwork, UltraLowArtwork } from '../Icons';
+import { XClose24Icon } from '../Icons';
+import { VerbatimMoreTileIcon, type MoreTileIconKey } from './MoreDrawerIcons';
 import {
   CALCULATOR_INSTRUMENTS,
   LEVERAGE_OPTIONS,
@@ -21,8 +22,7 @@ type InlineToolView = null | 'calculator' | 'quick-start';
 interface MoreTileItem {
   id: string;
   label: string;
-  iconColor: string;
-  icon: React.ReactNode;
+  iconKey: MoreTileIconKey;
   onClick: () => void;
 }
 
@@ -33,7 +33,8 @@ interface MoreSectionConfig {
 }
 
 export const MoreDrawer: React.FC = () => {
-  const { navigate, setLeftDrawer, setRightDrawer, openSupport, showToast } = useAppState();
+  const { navigate, setLeftDrawer, setRightDrawer, openFundingDrawer, openSupport, showToast } =
+    useAppState();
   const [activeCategory, setActiveCategory] = useState<MoreSectionId>('popular');
   const [inlineTool, setInlineTool] = useState<InlineToolView>(null);
 
@@ -63,19 +64,7 @@ export const MoreDrawer: React.FC = () => {
         {
           id: 'copy-trading',
           label: 'Copy Trading',
-          iconColor: '#38bdf8',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <rect x="4" y="9" width="10.5" height="10.5" rx="2.4" stroke="currentColor" strokeWidth="1.8" />
-              <path
-                d="M9.5 6.8V6.2C9.5 5 10.5 4 11.7 4H17.8C19 4 20 5 20 6.2V12.3C20 13.5 19 14.5 17.8 14.5H17.2"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeDasharray="2.6 2.4"
-              />
-            </svg>
-          ),
+          iconKey: 'popular_copy_trading',
           onClick: () => {
             navigate('copy-trading');
             setLeftDrawer(null);
@@ -84,24 +73,7 @@ export const MoreDrawer: React.FC = () => {
         {
           id: 'competitions',
           label: 'Competitions',
-          iconColor: '#38bdf8',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <path
-                d="M7.5 4.8H16.5V10.4C16.5 13 14.5 15 12 15C9.5 15 7.5 13 7.5 10.4V4.8Z"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M7.5 6.8H5.4C4.7 6.8 4.2 7.3 4.3 8C4.5 10.2 5.6 11.4 7.5 11.6M16.5 6.8H18.6C19.3 6.8 19.8 7.3 19.7 8C19.5 10.2 18.4 11.4 16.5 11.6"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-              />
-              <path d="M12 15V19M8.5 19.3H15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-          ),
+          iconKey: 'popular_competitions',
           onClick: () => {
             navigate('competitions');
             setLeftDrawer(null);
@@ -114,20 +86,18 @@ export const MoreDrawer: React.FC = () => {
       title: 'Rewards',
       tiles: [
         {
+          id: 'refer-friend',
+          label: 'Refer a Friend',
+          iconKey: 'rewards_refer_a_friend',
+          onClick: () => {
+            setLeftDrawer(null);
+            showToast('Refer a Friend — Earn up to $80 per qualified referral');
+          },
+        },
+        {
           id: 'traders-club',
           label: 'XM Traders Club',
-          iconColor: '#a78bfa',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <path
-                d="M6.4 5H17.6L21 9.8L12 19.8L3 9.8L6.4 5Z"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinejoin="round"
-              />
-              <path d="M3 9.8H21M12 5L8.6 9.8L12 19.8L15.4 9.8L12 5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-            </svg>
-          ),
+          iconKey: 'rewards_xm_traders_club',
           onClick: () => {
             navigate('traders-club');
             setLeftDrawer(null);
@@ -136,24 +106,7 @@ export const MoreDrawer: React.FC = () => {
         {
           id: 'marketplace',
           label: 'Marketplace',
-          iconColor: '#a78bfa',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <path
-                d="M4 9.2L5.5 5H18.5L20 9.2C20 10.7 18.8 11.8 17.3 11.8C15.9 11.8 14.8 10.8 14.6 9.5C14.3 10.8 13.3 11.8 12 11.8C10.7 11.8 9.7 10.8 9.4 9.5C9.2 10.8 8.1 11.8 6.7 11.8C5.2 11.8 4 10.7 4 9.2Z"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M5.5 11.8V19H18.5V11.8M10 19V14.8H14V19"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          ),
+          iconKey: 'rewards_marketplace',
           onClick: () => {
             navigate('traders-club');
             setLeftDrawer(null);
@@ -169,31 +122,13 @@ export const MoreDrawer: React.FC = () => {
         {
           id: 'news',
           label: 'News',
-          iconColor: '#e879f9',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <rect x="4" y="5" width="13" height="14" rx="2" stroke="currentColor" strokeWidth="1.7" />
-              <path
-                d="M17 8.5H19C19.8 8.5 20.5 9.2 20.5 10V17C20.5 18.1 19.6 19 18.5 19H17"
-                stroke="currentColor"
-                strokeWidth="1.7"
-              />
-              <path d="M7.5 9H13.5M7.5 12.2H13.5M7.5 15.2H11" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          ),
+          iconKey: 'tools_news',
           onClick: () => setLeftDrawer('news'),
         },
         {
           id: 'analysis',
           label: 'Analysis',
-          iconColor: '#e879f9',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <circle cx="11" cy="11" r="6.2" stroke="currentColor" strokeWidth="1.75" />
-              <path d="M15.8 15.8L19.8 19.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-              <path d="M8.2 12.5L10.2 10.3L11.8 11.7L13.8 9.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          ),
+          iconKey: 'tools_analysis',
           onClick: () => {
             setLeftDrawer('news');
             showToast('Market Analysis & Reuters AI Briefings opened');
@@ -202,14 +137,7 @@ export const MoreDrawer: React.FC = () => {
         {
           id: 'economic-calendar',
           label: 'Economic Calendar',
-          iconColor: '#e879f9',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" stroke="currentColor" strokeWidth="1.7" />
-              <path d="M8 3.5V6.5M16 3.5V6.5M4 9.5H20" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-              <path d="M12 12.2V17.2M10.5 13.5C10.5 12.8 11.2 12.4 12 12.4C12.8 12.4 13.5 12.8 13.5 13.5C13.5 14.5 10.5 14.5 10.5 15.6C10.5 16.3 11.2 16.8 12 16.8C12.8 16.8 13.5 16.3 13.5 15.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
-          ),
+          iconKey: 'tools_economic_calendar',
           onClick: () => {
             setLeftDrawer('news');
             showToast('Economic Calendar events synced with Reuters feed');
@@ -218,13 +146,7 @@ export const MoreDrawer: React.FC = () => {
         {
           id: 'trading-central',
           label: 'Trading Central',
-          iconColor: '#e879f9',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <path d="M6 18V12M12 18V7M18 18V10" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-              <path d="M4.5 9.5L12 5L19.5 8.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          ),
+          iconKey: 'tools_trading_central',
           onClick: () => {
             navigate('markets');
             setLeftDrawer(null);
@@ -233,21 +155,33 @@ export const MoreDrawer: React.FC = () => {
         },
         {
           id: 'calculators',
-          label: 'Calculators',
-          iconColor: '#e879f9',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <rect x="5" y="3.8" width="14" height="16.4" rx="2.5" stroke="currentColor" strokeWidth="1.7" />
-              <rect x="8" y="6.8" width="8" height="3" rx="0.8" stroke="currentColor" strokeWidth="1.4" />
-              <circle cx="9" cy="13.2" r="0.9" fill="currentColor" />
-              <circle cx="12" cy="13.2" r="0.9" fill="currentColor" />
-              <circle cx="15" cy="13.2" r="0.9" fill="currentColor" />
-              <circle cx="9" cy="16.5" r="0.9" fill="currentColor" />
-              <circle cx="12" cy="16.5" r="0.9" fill="currentColor" />
-              <circle cx="15" cy="16.5" r="0.9" fill="currentColor" />
-            </svg>
-          ),
+          label: 'Forex Calculators',
+          iconKey: 'tools_forex_calculators',
           onClick: () => setInlineTool('calculator'),
+        },
+        {
+          id: 'vps',
+          label: 'VPS',
+          iconKey: 'tools_vps',
+          onClick: () => showToast('XM Virtual Private Server (VPS) — ultra-low latency execution'),
+        },
+        {
+          id: 'corporate-events',
+          label: 'Corporate Events',
+          iconKey: 'tools_corporate_events',
+          onClick: () => showToast('Corporate Events & earnings schedule synced'),
+        },
+        {
+          id: 'index-dividends',
+          label: 'Index Dividends',
+          iconKey: 'tools_index_dividends',
+          onClick: () => showToast('Cash & Future Index Dividend adjustments table'),
+        },
+        {
+          id: 'bank-holidays',
+          label: 'Bank Holidays',
+          iconKey: 'tools_bank_holidays',
+          onClick: () => showToast('Upcoming market & bank holiday trading hours'),
         },
       ],
     },
@@ -256,40 +190,46 @@ export const MoreDrawer: React.FC = () => {
       title: 'Education',
       tiles: [
         {
-          id: 'live-education',
-          label: 'Live Education',
-          iconColor: '#818cf8',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <path d="M12 4.5L3.5 8.8L12 13L20.5 8.8L12 4.5Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-              <path d="M6.5 10.6V15.6C6.5 17.2 9 18.5 12 18.5C15 18.5 17.5 17.2 17.5 15.6V10.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-            </svg>
-          ),
-          onClick: () => showToast('XM Live Education rooms — next session today at 16:00 GMT'),
-        },
-        {
           id: 'videos',
-          label: 'Videos',
-          iconColor: '#818cf8',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <rect x="3.8" y="5.5" width="16.4" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.7" />
-              <polygon points="10,9.2 15.5,12 10,14.8" fill="currentColor" />
-            </svg>
-          ),
+          label: 'Educational Videos',
+          iconKey: 'education_educational_videos',
           onClick: () => showToast('XM Video Academy — 85+ platform & strategy tutorials'),
         },
         {
           id: 'quick-start',
           label: 'Quick Start',
-          iconColor: '#818cf8',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <circle cx="13.5" cy="13.2" r="6" stroke="currentColor" strokeWidth="1.7" />
-              <path d="M13.5 10.2V13.2L15.8 11.8M11.6 4.8H15.4M13.5 4.8V7.2M4.2 10.6H6M2.8 13.2H5.4M4.4 15.8H6.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          ),
+          iconKey: 'education_quick_start',
           onClick: () => setInlineTool('quick-start'),
+        },
+        {
+          id: 'webinars',
+          label: 'Webinars',
+          iconKey: 'education_webinars',
+          onClick: () => showToast('XM Webinars — multilingual daily sessions with market instructors'),
+        },
+        {
+          id: 'live-education',
+          label: 'Live Education',
+          iconKey: 'education_live_education',
+          onClick: () => showToast('XM Live Education rooms — next session today at 16:00 GMT'),
+        },
+        {
+          id: 'event-schedule',
+          label: 'Event Schedule',
+          iconKey: 'education_event_schedule',
+          onClick: () => showToast('XM Live Education & Webinar Event Schedule'),
+        },
+        {
+          id: 'interactive-tutorials',
+          label: 'Interactive Tutorials',
+          iconKey: 'education_interactive_tutorials',
+          onClick: () => showToast('Interactive trading tutorials ready'),
+        },
+        {
+          id: 'platform-tutorials',
+          label: 'Platform Tutorials',
+          iconKey: 'education_platform_tutorials',
+          onClick: () => showToast('Platform video walkthroughs opened'),
         },
       ],
     },
@@ -298,47 +238,27 @@ export const MoreDrawer: React.FC = () => {
       title: 'Funding',
       tiles: [
         {
-          id: 'deposits',
-          label: 'Deposits',
-          iconColor: '#34d399',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <path d="M12 4.5V14.5M12 14.5L8.2 10.7M12 14.5L15.8 10.7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M4.5 15.5V17.5C4.5 18.6 5.4 19.5 6.5 19.5H17.5C18.6 19.5 19.5 18.6 19.5 17.5V15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-          ),
+          id: 'deposit',
+          label: 'Deposit',
+          iconKey: 'funding_deposit',
           onClick: () => {
-            setLeftDrawer(null);
-            setRightDrawer('funding');
+            openFundingDrawer('methods');
           },
         },
         {
-          id: 'withdrawals',
-          label: 'Withdrawals',
-          iconColor: '#34d399',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <path d="M12 14.5V4.5M12 4.5L8.2 8.3M12 4.5L15.8 8.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M4.5 15.5V17.5C4.5 18.6 5.4 19.5 6.5 19.5H17.5C18.6 19.5 19.5 18.6 19.5 17.5V15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-          ),
+          id: 'withdraw',
+          label: 'Withdraw',
+          iconKey: 'funding_withdraw',
           onClick: () => {
-            setLeftDrawer(null);
-            setRightDrawer('funding');
+            openFundingDrawer('withdraw');
           },
         },
         {
-          id: 'transfers',
-          label: 'Transfers',
-          iconColor: '#34d399',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <path d="M5 9H19M19 9L15.5 5.5M19 15H5M5 15L8.5 18.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          ),
+          id: 'mywallet',
+          label: 'MyWallet',
+          iconKey: 'funding_mywallet',
           onClick: () => {
-            setLeftDrawer(null);
-            setRightDrawer('funding');
+            openFundingDrawer('hub');
           },
         },
       ],
@@ -349,45 +269,21 @@ export const MoreDrawer: React.FC = () => {
       tiles: [
         {
           id: 'mt5',
-          label: 'MT5',
-          iconColor: '#60a5fa',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <rect x="3.8" y="4.8" width="16.4" height="11.4" rx="2" stroke="currentColor" strokeWidth="1.7" />
-              <path d="M8.5 19.5H15.5M12 16.2V19.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-              <path d="M7.5 12L10.2 9.4L12.6 11.4L16.2 7.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          ),
+          label: 'MT5 Platform',
+          iconKey: 'platforms_mt5_platform',
           onClick: () => showToast('MetaTrader 5 installer ready for macOS / Windows'),
         },
         {
           id: 'mt4',
-          label: 'MT4',
-          iconColor: '#60a5fa',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <rect x="3.8" y="4.8" width="16.4" height="11.4" rx="2" stroke="currentColor" strokeWidth="1.7" />
-              <path d="M8.5 19.5H15.5M12 16.2V19.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-              <path d="M8 12.5V9.5M12 12.5V8M16 12.5V10.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-          ),
+          label: 'MT4 Platform',
+          iconKey: 'platforms_mt4_platform',
           onClick: () => showToast('MetaTrader 4 installer ready for macOS / Windows'),
         },
         {
-          id: 'webtrader',
-          label: 'WebTrader',
-          iconColor: '#60a5fa',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <circle cx="12" cy="12" r="8.2" stroke="currentColor" strokeWidth="1.7" />
-              <ellipse cx="12" cy="12" rx="3.8" ry="8.2" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M4.2 12H19.8" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          ),
-          onClick: () => {
-            navigate('markets');
-            setLeftDrawer(null);
-          },
+          id: 'xm-app',
+          label: 'XM App',
+          iconKey: 'platforms_xm_app',
+          onClick: () => showToast('XM App available on iOS App Store & Google Play'),
         },
       ],
     },
@@ -396,43 +292,27 @@ export const MoreDrawer: React.FC = () => {
       title: 'Support',
       tiles: [
         {
-          id: 'livechat',
-          label: 'LiveChat',
-          iconColor: '#38bdf8',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <path
-                d="M5 12.2V11.2C5 7.6 8.1 4.6 12 4.6C15.9 4.6 19 7.6 19 11.2V12.2"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-              />
-              <rect x="3.8" y="11.6" width="3.2" height="5.4" rx="1.6" stroke="currentColor" strokeWidth="1.7" />
-              <rect x="17" y="11.6" width="3.2" height="5.4" rx="1.6" stroke="currentColor" strokeWidth="1.7" />
-              <path d="M17.8 17C17.2 18.7 15.7 19.7 13.8 19.7H12.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-            </svg>
-          ),
+          id: 'help-center',
+          label: 'Help Center',
+          iconKey: 'support_help_center',
           onClick: () => {
             setLeftDrawer(null);
             openSupport();
           },
         },
         {
-          id: 'help-center',
-          label: 'Help Center',
-          iconColor: '#38bdf8',
-          icon: (
-            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-              <circle cx="12" cy="12" r="8.2" stroke="currentColor" strokeWidth="1.75" />
-              <path
-                d="M9.6 9.5C9.8 8.3 10.8 7.5 12.1 7.5C13.4 7.5 14.4 8.3 14.4 9.5C14.4 10.5 13.8 11 12.9 11.5C12.3 11.8 12 12.2 12 13"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-              />
-              <circle cx="12" cy="16" r="1" fill="currentColor" />
-            </svg>
-          ),
+          id: 'live-chat',
+          label: 'Live Chat',
+          iconKey: 'support_live_chat',
+          onClick: () => {
+            setLeftDrawer(null);
+            openSupport();
+          },
+        },
+        {
+          id: 'submit-question',
+          label: 'Submit a Question',
+          iconKey: 'support_submit_a_question',
           onClick: () => {
             setLeftDrawer(null);
             openSupport();
@@ -487,14 +367,7 @@ export const MoreDrawer: React.FC = () => {
           onClick={() => setLeftDrawer(null)}
           className="w-[32px] h-[32px] rounded-full flex items-center justify-center text-[#cbd5e1] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
         >
-          <svg viewBox="0 0 20 20" className="w-[18px] h-[18px]" fill="none">
-            <path
-              d="M5 5L15 15M15 5L5 15"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
+          <XClose24Icon className="w-[24px] h-[24px]" />
         </button>
       </div>
 
@@ -643,64 +516,77 @@ export const MoreDrawer: React.FC = () => {
       {/* Main More Drawer Feed (matches step_126_shot_2_more.png pixel-for-pixel) */}
       {!inlineTool && (
         <>
-          {/* Mini Horizontal Promo Cards (XM Competitions purple & Ultra Low pink, h-[82px]) */}
+          {/* Mini Horizontal Promo Cards (Exact live XM .small 258x88 full-bleed 3D WebP cards) */}
           <div className="px-[16px] pb-[14px] shrink-0">
-            <div className="flex items-center gap-[10px] overflow-x-auto no-scrollbar">
-              {/* Compact XM Competitions Promo */}
-              <button
-                type="button"
-                onClick={() => {
-                  navigate('competitions');
-                  setLeftDrawer(null);
-                }}
-                className="w-[244px] h-[82px] shrink-0 rounded-[14px] overflow-hidden pl-[14px] pr-[4px] py-[10px] flex items-center justify-between text-left relative group cursor-pointer"
-                style={{
-                  background:
-                    'radial-gradient(circle at 80% 48%, rgba(124, 58, 237, 0.56) 0%, rgba(17, 2, 71, 0) 58%), linear-gradient(68deg, #110247 0%, #240c68 48%, #481c96 100%)',
-                }}
-              >
-                <div className="flex flex-col justify-center gap-[4px] z-10 max-w-[158px]">
-                  <div className="text-[12.5px] font-semibold leading-[16px] text-white">
-                    XM Competitions
+            <div className="flex items-center gap-[12px] overflow-x-auto no-scrollbar">
+              {[
+                {
+                  id: 'more-eoy',
+                  title: 'End-of-Year Deposit Bonus',
+                  desc: 'Claim your 100% Deposit Bonus up to $500 before 4 January',
+                  img: 'https://apigw.tp-serv.com/pubapi/trading/v1/xm-bonus/assets/landing-page-images/pwa/brand/seasonal-promos/nrc-db-dec2026-v1.webp',
+                  bg: 'linear-gradient(102deg, #11151d 0%, #1f2631 58%, #2e3644 100%)',
+                  onClick: () => {
+                    openFundingDrawer('methods');
+                  },
+                },
+                {
+                  id: 'more-comp',
+                  title: 'XM Competitions',
+                  desc: '100 winners each week. $25,000 guaranteed prize pool.',
+                  img: 'https://apigw.tp-serv.com/pubapi/trading/v1/xm-bonus/assets/landing-page-images/pwa/global/ongoing-promos/xm_competitions_v5.webp',
+                  bg: 'linear-gradient(68deg, #110247 0%, #240c68 48%, #481c96 100%)',
+                  onClick: () => {
+                    navigate('competitions');
+                    setLeftDrawer(null);
+                  },
+                },
+                {
+                  id: 'more-copy',
+                  title: 'Copy Proven Trading Strategies',
+                  desc: 'Earn when they do.',
+                  img: 'https://apigw.tp-serv.com/pubapi/trading/v1/xm-bonus/assets/landing-page-images/pwa/brand/ongoing-promos/global-promo-copy-trading-v5.webp',
+                  bg: 'linear-gradient(102deg, #0b1320 0%, #142238 60%, #1d3557 100%)',
+                  onClick: () => {
+                    navigate('copy-trading');
+                    setLeftDrawer(null);
+                  },
+                },
+                {
+                  id: 'more-raf',
+                  title: 'Refer a Friend',
+                  desc: 'Earn $80 for every successful referral',
+                  img: 'https://apigw.tp-serv.com/pubapi/trading/v1/xm-bonus/assets/landing-page-images/pwa/global/ongoing-promos/global-promo-raf-v1.webp',
+                  bg: 'linear-gradient(102deg, #0b3c9c 0%, #155eef 58%, #2e90fa 100%)',
+                  onClick: () => {
+                    setLeftDrawer(null);
+                    showToast('Refer a Friend — Earn $80 for every successful referral');
+                  },
+                },
+              ].map((card) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={card.onClick}
+                  className="w-[258px] h-[88px] shrink-0 rounded-[20px] overflow-hidden p-[12px] inline-flex items-start text-left relative group cursor-pointer"
+                  style={{ background: card.bg }}
+                >
+                  <img
+                    src={card.img}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-0 group-hover:scale-[1.02] transition-transform duration-300"
+                  />
+                  <div className="relative z-10 w-[158px] shrink-0 flex flex-col gap-[4px]">
+                    <div className="text-[12.5px] font-semibold leading-[16px] text-white line-clamp-2">
+                      {card.title}
+                    </div>
+                    <div className="text-[11px] leading-[14px] text-white font-normal line-clamp-2">
+                      {card.desc}
+                    </div>
                   </div>
-                  <div className="text-[10.5px] leading-[14px] text-white/90 font-normal">
-                    100 winners each week.
-                    <br />
-                    $25,000 guaranteed priz...
-                  </div>
-                </div>
-                <div className="absolute right-[-6px] top-1/2 -translate-y-1/2 scale-[0.72] origin-right pointer-events-none group-hover:scale-[0.76] transition-transform">
-                  <CompetitionsArtwork />
-                </div>
-              </button>
-
-              {/* Compact Ultra Low Account Promo */}
-              <button
-                type="button"
-                onClick={() => {
-                  setLeftDrawer(null);
-                  setRightDrawer('funding');
-                }}
-                className="w-[244px] h-[82px] shrink-0 rounded-[14px] overflow-hidden pl-[14px] pr-[4px] py-[10px] flex items-center justify-between text-left relative group cursor-pointer"
-                style={{
-                  background:
-                    'radial-gradient(circle at 84% 48%, rgba(244, 63, 206, 0.58) 0%, rgba(149, 27, 80, 0) 56%), linear-gradient(68deg, #911a4d 0%, #b52473 46%, #d62da2 78%, #ef34c8 100%)',
-                }}
-              >
-                <div className="flex flex-col justify-center gap-[4px] z-10 max-w-[154px]">
-                  <div className="text-[12.5px] font-semibold leading-[16px] text-white">
-                    Ultra Low Account
-                  </div>
-                  <div className="text-[10.5px] leading-[14px] text-white/95 font-normal">
-                    Benefit from some of the
-                    <br />
-                    lowest trading costs on...
-                  </div>
-                </div>
-                <div className="absolute right-[-4px] top-1/2 -translate-y-1/2 scale-[0.72] origin-right pointer-events-none group-hover:scale-[0.76] transition-transform">
-                  <UltraLowArtwork />
-                </div>
-              </button>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -753,11 +639,8 @@ export const MoreDrawer: React.FC = () => {
                       onClick={tile.onClick}
                       className="rounded-[14px] bg-[#171f33] hover:bg-[#1f2942] border border-white/[0.03] px-[10px] py-[14px] h-[106px] flex flex-col items-center justify-center gap-[10px] transition-colors cursor-pointer group"
                     >
-                      <div
-                        className="w-[38px] h-[38px] rounded-[10px] bg-[#0f1626] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform"
-                        style={{ color: tile.iconColor }}
-                      >
-                        {tile.icon}
+                      <div className="w-[40px] h-[40px] rounded-[10px] bg-[#0f1626] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <VerbatimMoreTileIcon iconKey={tile.iconKey} />
                       </div>
                       <span className="text-[11.5px] font-medium text-[#e2e8f0] text-center leading-[15px]">
                         {tile.label}

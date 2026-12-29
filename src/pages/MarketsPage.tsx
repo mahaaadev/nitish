@@ -10,12 +10,12 @@ import {
 } from '../data/marketsData';
 import { MarketInstrumentIcon, TradingWorkspace } from '../components/TradingWorkspace';
 import { MarketSearchModal } from '../components/MarketsToolPanels';
+import { ChevronDown16Icon, Plus24Icon, XClose24Icon } from '../components/Icons';
 
 const CATEGORY_EMOJI: Record<string, string> = {
   Popular: '🔥',
   Forex: '💸',
   'Stocks CFDs': '📊',
-  'Turbo Stocks': '⚡',
   'Equity Indices': '🌍',
   'Thematic Indices': '🧩',
   ETFs: '🧺',
@@ -35,7 +35,7 @@ const WatchlistCategoryIcon: React.FC<{ category: string; size?: number }> = ({
     return (
       <span
         style={{ width: size, height: size }}
-        className="shrink-0 inline-flex items-center justify-center text-[15px] font-bold text-[#e2e8f0] leading-none"
+        className="shrink-0 inline-flex items-center justify-center text-[18px] font-semibold text-white leading-none"
       >
         ₿
       </span>
@@ -44,7 +44,7 @@ const WatchlistCategoryIcon: React.FC<{ category: string; size?: number }> = ({
   if (emoji) {
     return (
       <span
-        style={{ width: size, height: size, fontSize: Math.round(size * 0.85) }}
+        style={{ width: size, height: size, fontSize: Math.round(size * 0.92) }}
         className="shrink-0 inline-flex items-center justify-center leading-none select-none"
         aria-hidden="true"
       >
@@ -70,16 +70,19 @@ export const MarketsPage: React.FC = () => {
     toggleFavorite,
     showToast,
   } = useAppState();
-  const { instruments, getInstrument, tickDirections } = useLiveMarketFeed();
+  const { instruments, getInstrument } = useLiveMarketFeed();
 
   const [category, setCategory] = useState<string>('Popular');
   const [customWatchlists, setCustomWatchlists] = useState<string[]>([]);
   const [creatingWatchlist, setCreatingWatchlist] = useState<boolean>(false);
+  const [manageWatchlistsOpen, setManageWatchlistsOpen] = useState<boolean>(false);
   const [newWatchlistName, setNewWatchlistName] = useState<string>('');
   const [categoryOpen, setCategoryOpen] = useState<boolean>(false);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [watchlistCollapsed, setWatchlistCollapsed] = useState<boolean>(false);
   const [mobileView, setMobileView] = useState<'list' | 'chart'>('list');
+  const [stockCountryFilter, setStockCountryFilter] = useState<string>('All');
+  const [stockSectorFilter, setStockSectorFilter] = useState<string>('All');
 
   const categoryRef = useRef<HTMLDivElement | null>(null);
   const newWlInputRef = useRef<HTMLInputElement | null>(null);
@@ -108,13 +111,22 @@ export const MarketsPage: React.FC = () => {
 
   const filteredInstruments = useMemo(() => {
     const isBuiltIn = (WATCHLIST_CATEGORIES as readonly string[]).includes(category);
-    if (isBuiltIn) {
-      return instruments.filter((item) =>
-        matchesWatchlistCategory(item, category as WatchlistCategory, favorites)
-      );
+    let list = isBuiltIn
+      ? instruments.filter((item) =>
+          matchesWatchlistCategory(item, category as WatchlistCategory, favorites)
+        )
+      : instruments.filter((item) => favorites.includes(item.symbol));
+
+    if (category === 'Stocks CFDs') {
+      if (stockCountryFilter !== 'All') {
+        list = list.filter((i) => (i.stockCountry ?? 'United States') === stockCountryFilter);
+      }
+      if (stockSectorFilter !== 'All') {
+        list = list.filter((i) => (i.stockSector ?? 'Technology') === stockSectorFilter);
+      }
     }
-    return instruments.filter((item) => favorites.includes(item.symbol));
-  }, [instruments, category, favorites]);
+    return list;
+  }, [instruments, category, favorites, stockCountryFilter, stockSectorFilter]);
 
   const handleSelectInstrument = (symbol: string) => {
     setSelectedSymbol(symbol);
@@ -136,14 +148,14 @@ export const MarketsPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full h-full flex overflow-hidden bg-[#101729]">
-      {/* === LEFT 319px WATCHLIST SIDEBAR (Exact live XM: 319px width, 76px header, 65px rows) === */}
+    <div className="w-full h-full flex overflow-hidden bg-[#0f172a]">
+      {/* === LEFT 320px WATCHLIST SIDEBAR (Exact live XM: 320px width, 76px header, 65px rows, 14px/12px font) === */}
       {!watchlistCollapsed && (
         <aside
           aria-label="Markets Watchlist"
           className={`${
             mobileView === 'list' ? 'flex' : 'hidden desktop:flex'
-          } w-full desktop:w-[319px] h-full shrink-0 border-r border-[#1d263a] bg-[#101729] flex-col overflow-hidden select-none`}
+          } w-full desktop:w-[320px] h-full shrink-0 border-r border-[#253048] bg-[#0f172a] flex-col overflow-hidden select-none`}
         >
           {/* Top 76px Header (matches app-watchlists-header-desktop: 311x76) */}
           <div className="h-[76px] shrink-0 px-[16px] flex items-center justify-between gap-[8px] relative z-40">
@@ -156,36 +168,26 @@ export const MarketsPage: React.FC = () => {
                   setCategoryOpen((o) => !o);
                   setCreatingWatchlist(false);
                 }}
-                className="flex items-center gap-[10px] py-[4px] pr-[4px] rounded-[8px] hover:bg-white/[0.04] transition-colors cursor-pointer"
+                className="flex items-center gap-[10px] py-[4px] pr-[4px] rounded-[8px] hover:bg-white/[0.04] outline-none focus:outline-none transition-colors cursor-pointer"
               >
                 <WatchlistCategoryIcon category={category} size={20} />
                 <span className="text-[16px] font-semibold leading-[24px] text-white truncate max-w-[156px]">
                   {category}
                 </span>
-                <svg
-                  viewBox="0 0 16 16"
+                <ChevronDown16Icon
                   className={`w-[16px] h-[16px] text-[#94a3b8] transition-transform ${
                     categoryOpen ? 'rotate-180' : ''
                   }`}
-                  fill="none"
-                >
-                  <path
-                    d="M4.2 6.2L8 10L11.8 6.2"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                />
               </button>
 
               {categoryOpen && (
                 <div
                   role="menu"
                   aria-label="Watchlist Categories"
-                  className="absolute -left-[16px] top-[48px] w-[316px] rounded-[16px] bg-[#242d41] shadow-2xl overflow-hidden z-50"
+                  className="absolute left-0 top-[48px] w-[294px] rounded-[16px] bg-[#242d41] shadow-2xl overflow-hidden z-50"
                 >
-                  <div className="max-h-[624px] overflow-y-auto xm-scroll-container">
+                  <div className="max-h-[680px] overflow-y-auto xm-scroll-container">
                     {[...WATCHLIST_CATEGORIES, ...customWatchlists].map((cat, idx) => {
                       const isSelected = category === cat;
                       return (
@@ -197,7 +199,7 @@ export const MarketsPage: React.FC = () => {
                               setCategory(cat);
                               setCategoryOpen(false);
                             }}
-                            className={`w-full h-[48px] px-[16px] text-left text-[15px] leading-[22px] flex items-center gap-[12px] transition-colors cursor-pointer ${
+                            className={`w-full h-[46px] px-[16px] text-left text-[14.5px] leading-[22px] flex items-center gap-[12px] transition-colors cursor-pointer ${
                               isSelected
                                 ? 'bg-[#313d56] text-white font-semibold'
                                 : 'text-[#e2e8f0] hover:bg-white/[0.05] font-normal'
@@ -240,19 +242,39 @@ export const MarketsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setCreatingWatchlist(true)}
-                        className="w-full h-[48px] px-[16px] text-left text-[15px] font-medium text-white hover:bg-white/[0.05] flex items-center gap-[12px] transition-colors cursor-pointer"
+                        className="w-full h-[46px] px-[16px] text-left text-[14.5px] font-normal text-white hover:bg-white/[0.05] flex items-center gap-[12px] transition-colors cursor-pointer"
                       >
-                        <svg viewBox="0 0 20 20" className="w-[20px] h-[20px] text-[#cbd5e1] shrink-0" fill="none">
-                          <path
-                            d="M10 4.5V15.5M4.5 10H15.5"
-                            stroke="currentColor"
-                            strokeWidth="1.75"
-                            strokeLinecap="round"
-                          />
-                        </svg>
+                        <Plus24Icon className="w-[20px] h-[20px] text-[#cbd5e1] shrink-0 block" />
                         <span>New Watchlist</span>
                       </button>
                     )}
+
+                    <div className="ml-[48px] h-[1px] bg-white/[0.07]" />
+
+                    {/* Manage Watchlists Action (Matches step_36_shot_2.png) */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategoryOpen(false);
+                        setManageWatchlistsOpen(true);
+                      }}
+                      className="w-full h-[46px] px-[16px] text-left text-[14.5px] font-normal text-white hover:bg-white/[0.05] flex items-center gap-[12px] transition-colors cursor-pointer"
+                    >
+                      <svg
+                        viewBox="0 0 20 20"
+                        className="w-[20px] h-[20px] text-[#cbd5e1] shrink-0 block"
+                        fill="none"
+                      >
+                        <path
+                          d="M14.166 2.917a1.768 1.768 0 0 1 2.5 2.5L6.25 15.833l-3.333.834.833-3.334L14.166 2.917Z"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <span>Manage Watchlists</span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -266,9 +288,14 @@ export const MarketsPage: React.FC = () => {
                 onClick={() => setSearchOpen(true)}
                 className="w-[24px] h-[24px] rounded-full hover:bg-white/[0.06] flex items-center justify-center hover:text-white transition-colors cursor-pointer"
               >
-                <svg viewBox="0 0 24 24" className="w-[22px] h-[22px]" fill="none">
-                  <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" strokeWidth="1.8" />
-                  <path d="M15.8 15.8L20 20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block" fill="none">
+                  <path
+                    d="M21 21L17.5001 17.5M20 11.5C20 16.1944 16.1944 20 11.5 20C6.80558 20 3 16.1944 3 11.5C3 6.80558 6.80558 3 11.5 3C16.1944 3 20 6.80558 20 11.5Z"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
                 </svg>
               </button>
               <button
@@ -277,12 +304,42 @@ export const MarketsPage: React.FC = () => {
                 onClick={() => setWatchlistCollapsed(true)}
                 className="hidden desktop:flex w-[24px] h-[24px] rounded-full hover:bg-white/[0.06] items-center justify-center hover:text-white transition-colors cursor-pointer"
               >
-                <svg viewBox="0 0 24 24" className="w-[21px] h-[21px]" fill="none">
-                  <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                </svg>
+                <XClose24Icon className="w-[24px] h-[24px]" />
               </button>
             </div>
           </div>
+
+          {/* Stocks CFDs Countries / Sectors Sub-Filter Bar (Matches step_38_shot_1.png) */}
+          {category === 'Stocks CFDs' && (
+            <div className="px-[16px] pb-[10px] shrink-0">
+              <div className="h-[38px] rounded-[10px] bg-[#182135] px-[12px] flex items-center gap-[14px] text-[12.5px] text-[#e2e8f0]">
+                <label className="inline-flex items-center gap-[4px] cursor-pointer">
+                  <select
+                    aria-label="Filter by Country"
+                    value={stockCountryFilter}
+                    onChange={(e) => setStockCountryFilter(e.target.value)}
+                    className="bg-transparent text-[#e2e8f0] font-medium outline-none cursor-pointer"
+                  >
+                    <option value="All" className="bg-[#182135]">Countries</option>
+                    <option value="United States" className="bg-[#182135]">United States</option>
+                  </select>
+                </label>
+                <label className="inline-flex items-center gap-[4px] cursor-pointer">
+                  <select
+                    aria-label="Filter by Sector"
+                    value={stockSectorFilter}
+                    onChange={(e) => setStockSectorFilter(e.target.value)}
+                    className="bg-transparent text-[#e2e8f0] font-medium outline-none cursor-pointer"
+                  >
+                    <option value="All" className="bg-[#182135]">Sectors</option>
+                    <option value="Technology" className="bg-[#182135]">Technology</option>
+                    <option value="Consumer" className="bg-[#182135]">Consumer</option>
+                    <option value="Aerospace & Technology" className="bg-[#182135]">Aerospace</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          )}
 
           {/* Scrollable Instrument Watchlist Rows (311px inner + 8px right scrollbar gutter, 65px row, inset hairline dividers) */}
           <div className="flex-1 overflow-y-auto xm-scroll-container pr-[2px]">
@@ -305,32 +362,27 @@ export const MarketsPage: React.FC = () => {
                 ))}
               </div>
             ) : filteredInstruments.length === 0 ? (
-              <div className="px-[20px] py-[40px] text-center">
-                <div className="text-[14px] font-semibold text-white">No instruments in {category}</div>
-                <p className="text-[13px] text-[#64758b] mt-[6px]">
-                  Add instruments using the search button or switch back to Popular.
+              <div className="h-full px-[24px] py-[40px] flex flex-col items-center justify-center text-center">
+                <p className="text-[14px] leading-[20px] text-[#94a3b8] m-0 max-w-[240px]">
+                  Your watchlist is empty. Add instruments that interest you for easy access.
                 </p>
                 <button
                   type="button"
-                  onClick={() => setCategory('Popular')}
-                  className="mt-[12px] px-[14px] py-[7px] rounded-full bg-white text-[#0f172a] text-[12px] font-semibold cursor-pointer"
+                  onClick={() => setSearchOpen(true)}
+                  className="mt-[16px] h-[38px] px-[16px] rounded-[10px] border border-white/[0.16] hover:bg-white/[0.06] text-white text-[13px] font-semibold inline-flex items-center gap-[6px] cursor-pointer transition-colors"
                 >
-                  Show Popular
+                  <Plus24Icon className="w-[18px] h-[18px]" />
+                  <span>Add Instrument</span>
                 </button>
               </div>
             ) : (
               filteredInstruments.map((item, idx) => {
                 const isSelected = activeInstrument.id === item.id;
                 const isPos = item.changePercent >= 0;
-                const tickDir = tickDirections[item.id];
+                const isClosed = Boolean(item.marketClosed);
                 const displaySym = formatDisplaySymbol(item.symbol, selectedAccount);
 
-                const priceColor =
-                  tickDir === 'up'
-                    ? 'text-[#47cd89]'
-                    : tickDir === 'down'
-                      ? 'text-[#f97066]'
-                      : 'text-white';
+                const priceColor = 'text-white';
                 const pctColor = isPos ? 'text-[#17b26a]' : 'text-[#f04438]';
 
                 return (
@@ -339,35 +391,35 @@ export const MarketsPage: React.FC = () => {
                       type="button"
                       onClick={() => handleSelectInstrument(item.symbol)}
                       className={`w-full h-[65px] px-[16px] flex items-center justify-between gap-[4px] text-left transition-colors cursor-pointer ${
-                        isSelected ? 'bg-[#1f283a]' : 'hover:bg-[#151e30]'
-                      }`}
+                        isSelected
+                          ? 'bg-[#94a3b8]/[0.12]'
+                          : 'hover:bg-[#94a3b8]/[0.08]'
+                      } ${isClosed ? 'opacity-[0.38]' : ''}`}
                     >
                       <div className="flex items-center gap-[12px] min-w-0 flex-1">
                         <MarketInstrumentIcon instrument={item} size={32} />
                         <div className="min-w-0 flex-1">
-                          <div className="text-[16px] font-semibold text-white leading-[24px] truncate">
+                          <div className="text-[14px] font-semibold text-white leading-[20px] truncate">
                             {displaySym}
                           </div>
-                          <div className="text-[14px] font-normal text-[#64758b] leading-[20px] truncate">
-                            {item.shortSubtitle ?? item.name}
+                          <div className="text-[12px] font-normal text-[#64758b] leading-[16px] truncate">
+                            {isClosed ? 'Market Closed' : (item.shortSubtitle ?? item.name)}
                           </div>
                         </div>
                       </div>
 
                       <div className="text-right tabular-nums shrink-0 pl-[4px]">
-                        <div
-                          className={`text-[16px] font-semibold leading-[24px] transition-colors duration-200 ${priceColor}`}
-                        >
+                        <div className={`text-[14px] font-semibold leading-[20px] ${priceColor}`}>
                           {formatPrice(item.bid, item.decimals)}
                         </div>
-                        <div className={`text-[14px] font-normal leading-[20px] ${pctColor}`}>
+                        <div className={`text-[12px] font-normal leading-[16px] ${pctColor}`}>
                           {item.changeLabel}
                         </div>
                       </div>
                     </button>
-                    {/* Ionic text-aligned inset hairline divider starting under symbol text */}
-                    {idx < filteredInstruments.length - 1 && !isSelected && (
-                      <div className="ml-[60px] mr-[16px] h-[1px] bg-[#1b2438]" />
+                    {/* Ionic bottom 1px row divider (--inner-border-width: 0 0 1px 0) */}
+                    {idx < filteredInstruments.length - 1 && (
+                      <div className="ml-[60px] mr-[16px] h-[1px] bg-[#253048]/70" />
                     )}
                   </div>
                 );
@@ -391,6 +443,58 @@ export const MarketsPage: React.FC = () => {
           showOnboardingTour
         />
       </div>
+
+      {/* === MANAGE WATCHLISTS MODAL === */}
+      {manageWatchlistsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Manage Watchlists"
+          onClick={() => setManageWatchlistsOpen(false)}
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/55 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[420px] rounded-[20px] bg-[#232d42] p-[22px] shadow-2xl"
+          >
+            <div className="flex items-center justify-between mb-[16px]">
+              <h3 className="text-[16px] font-semibold text-white m-0">Manage Watchlists</h3>
+              <button
+                type="button"
+                aria-label="Close Manage Watchlists"
+                onClick={() => setManageWatchlistsOpen(false)}
+                className="w-[28px] h-[28px] rounded-lg hover:bg-white/10 text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+              >
+                <XClose24Icon className="w-[18px] h-[18px]" />
+              </button>
+            </div>
+            {customWatchlists.length === 0 ? (
+              <p className="text-[13.5px] text-[#94a3b8] m-0 py-[16px] text-center">
+                You haven&apos;t created any custom watchlists yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-white/[0.08]">
+                {customWatchlists.map((wl) => (
+                  <div key={wl} className="py-[10px] flex items-center justify-between">
+                    <span className="text-[14px] font-medium text-white">{wl}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomWatchlists((prev) => prev.filter((x) => x !== wl));
+                        if (category === wl) setCategory('Popular');
+                        showToast(`Deleted watchlist "${wl}"`);
+                      }}
+                      className="text-[12.5px] font-semibold text-[#f97066] hover:text-[#f04438] cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* === CENTERED MARKET SEARCH MODAL === */}
       {searchOpen && (

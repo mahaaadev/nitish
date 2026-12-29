@@ -16,6 +16,7 @@ import { PortfolioWidget } from './components/PortfolioWidget';
 import { TradersClubWidget } from './components/TradersClubWidget';
 import { MarketsOverviewWidget } from './components/MarketsOverviewWidget';
 import { TopStoriesWidget } from './components/TopStoriesWidget';
+import { CustomiseHome19Icon, XClose24Icon } from './components/Icons';
 import { DashboardModal, type ModalState } from './components/DashboardModal';
 
 import { MarketsPage } from './pages/MarketsPage';
@@ -31,12 +32,28 @@ import { ProfileDrawer } from './components/drawers/ProfileDrawer';
 import { FundingDrawer } from './components/drawers/FundingDrawer';
 import { CreateAccountDrawer } from './components/drawers/CreateAccountDrawer';
 
+type HomeWidgetId = 'portfolio' | 'traders-club' | 'top-movers' | 'top-stories';
+
+const DEFAULT_HOME_WIDGETS: readonly { id: HomeWidgetId; label: string }[] = [
+  { id: 'portfolio', label: 'Portfolio' },
+  { id: 'traders-club', label: 'XM Traders Club' },
+  { id: 'top-movers', label: 'Top Movers' },
+  { id: 'top-stories', label: 'Top Stories' },
+] as const;
+
 interface AppShellContentProps {
   modal: ModalState;
   setModal: React.Dispatch<React.SetStateAction<ModalState>>;
 }
 
 const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) => {
+  const [customiseOpen, setCustomiseOpen] = useState(false);
+  const [visibleWidgets, setVisibleWidgets] = useState<Record<HomeWidgetId, boolean>>({
+    portfolio: true,
+    'traders-club': true,
+    'top-movers': true,
+    'top-stories': true,
+  });
   const {
     activePage,
     navigate,
@@ -46,12 +63,14 @@ const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) =>
     rightDrawer,
     setRightDrawer,
     toggleRightDrawer,
+    openFundingDrawer,
     selectedSymbol,
     accounts,
     selectedAccount,
     setSelectedAccountId,
     isSwitchingAccount,
     updateDemoBalance,
+    updateAccountLeverage,
     masked,
     toggleMasked,
     positions,
@@ -131,7 +150,7 @@ const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) =>
               onCreateAccount={() => setRightDrawer('create-account')}
               onOpenModal={(kind) => {
                 if (kind === 'deposit') {
-                  setRightDrawer('funding');
+                  openFundingDrawer('methods');
                 } else if (kind === 'open-account') {
                   setRightDrawer('create-account');
                 } else if (kind === 'manage') {
@@ -146,28 +165,48 @@ const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) =>
               accountType={selectedAccount.accountType}
               onNavigate={(page) => navigate(page)}
               onOpenMore={() => toggleLeftDrawer('more')}
-              onOpenFunding={() => setRightDrawer('funding')}
+              onOpenFunding={() => openFundingDrawer('methods')}
             />
 
-            <PortfolioWidget
-              positions={positions}
-              masked={masked}
-              onOpenPortfolio={() => navigate('portfolio')}
-              onTradeNow={() => navigate('markets')}
-            />
+            {visibleWidgets.portfolio && (
+              <PortfolioWidget
+                positions={positions}
+                masked={masked}
+                onOpenPortfolio={() => navigate('portfolio')}
+                onTradeNow={() => navigate('markets')}
+              />
+            )}
 
-            <TradersClubWidget onOpenClub={() => navigate('traders-club')} />
+            {visibleWidgets['traders-club'] && (
+              <TradersClubWidget onOpenClub={() => navigate('traders-club')} />
+            )}
 
-            <MarketsOverviewWidget
-              onSelectInstrument={(item) => navigate('markets', { symbol: item.symbol })}
-            />
+            {visibleWidgets['top-movers'] && (
+              <MarketsOverviewWidget
+                onSelectInstrument={(item) => navigate('markets', { symbol: item.symbol })}
+              />
+            )}
 
-            <TopStoriesWidget
-              stories={TOP_STORIES}
-              onOpenAiSummary={(story) => setModal({ type: 'ai-summary', story })}
-              onSeeAll={() => toggleLeftDrawer('news')}
-              onSelectSymbol={(symbol) => navigate('markets', { symbol })}
-            />
+            {visibleWidgets['top-stories'] && (
+              <TopStoriesWidget
+                stories={TOP_STORIES}
+                onOpenAiSummary={(story) => setModal({ type: 'ai-summary', story })}
+                onSeeAll={() => toggleLeftDrawer('news')}
+                onSelectSymbol={(symbol) => navigate('markets', { symbol })}
+              />
+            )}
+
+            {/* Centered 200x46 Customise Home Pill Button (exact match to live my.xm.com/member size-48 border pill) */}
+            <div className="w-full flex justify-center pt-[4px]">
+              <button
+                type="button"
+                onClick={() => setCustomiseOpen(true)}
+                className="w-[200px] h-[46px] rounded-full border border-[#4a5061] hover:border-[#646c82] bg-transparent hover:bg-[#94a3b8]/[0.12] text-white text-[16px] leading-[24px] font-semibold inline-flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
+              >
+                <CustomiseHome19Icon className="w-[19px] h-[19px] text-white shrink-0" />
+                <span>Customise Home</span>
+              </button>
+            </div>
           </div>
         );
     }
@@ -282,14 +321,105 @@ const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) =>
         </div>
       )}
 
+      {/* Customise Home Modal */}
+      {customiseOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Customise Home"
+          onClick={() => setCustomiseOpen(false)}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[420px] rounded-[20px] bg-[#1a2236] border border-[#2a3650] p-[24px] shadow-2xl flex flex-col gap-[16px]"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] font-bold text-white m-0">Customise Home</h2>
+              <button
+                type="button"
+                aria-label="Close Customise Home"
+                onClick={() => setCustomiseOpen(false)}
+                className="text-[#94a3b8] hover:text-white transition-colors cursor-pointer"
+              >
+                <XClose24Icon className="w-[22px] h-[22px]" />
+              </button>
+            </div>
+            <p className="text-[13px] text-[#94a3b8] m-0 leading-[19px]">
+              Choose which widgets appear on your Home dashboard.
+            </p>
+            <div className="flex flex-col gap-[10px]">
+              {DEFAULT_HOME_WIDGETS.map((w) => {
+                const enabled = visibleWidgets[w.id];
+                return (
+                  <div
+                    key={w.id}
+                    className="h-[48px] px-[14px] rounded-[12px] bg-[#131a2c] border border-[#232d45] flex items-center justify-between"
+                  >
+                    <span className="text-[13.5px] font-medium text-white">{w.label}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={enabled}
+                      onClick={() =>
+                        setVisibleWidgets((prev) => ({ ...prev, [w.id]: !prev[w.id] }))
+                      }
+                      className={`w-[42px] h-[24px] rounded-full p-[2px] transition-colors cursor-pointer ${
+                        enabled ? 'bg-[#1570ef]' : 'bg-[#2a3449]'
+                      }`}
+                    >
+                      <span
+                        className={`block w-[20px] h-[20px] rounded-full bg-white transition-transform ${
+                          enabled ? 'translate-x-[18px]' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-[10px] pt-[4px]">
+              <button
+                type="button"
+                onClick={() =>
+                  setVisibleWidgets({
+                    portfolio: true,
+                    'traders-club': true,
+                    'top-movers': true,
+                    'top-stories': true,
+                  })
+                }
+                className="flex-1 h-[42px] rounded-full border border-[#2d3850] hover:bg-white/[0.04] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomiseOpen(false);
+                  showToast('Home layout preferences saved');
+                }}
+                className="flex-1 h-[42px] rounded-full bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Interactive Modal / Bottom Sheet */}
       <DashboardModal
         modal={modal}
+        liveAccount={selectedAccount}
         onClose={() => setModal(null)}
         onUpdateDemoBalance={(val) => {
           updateDemoBalance(val);
-          showToast(`Demo balance updated to $${val.toLocaleString('en-US')}`);
         }}
+        onUpdateLeverage={(accId, nextLev) => {
+          updateAccountLeverage(accId, nextLev);
+        }}
+        onOpenFundingView={(view) => openFundingDrawer(view)}
       />
     </div>
   );
