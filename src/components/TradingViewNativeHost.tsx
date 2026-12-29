@@ -23,7 +23,7 @@ const CL_SAVED_CHARTS_KEY = 'xm_tv_cl_saved_charts_v1';
 
 const XM_TV_CSS_VARS: Record<string, string> = {
   '--tv-color-pane-background': '#0f172a',
-  '--tv-color-platform-background': '#1d263a',
+  '--tv-color-platform-background': '#253048',
   '--tv-color-toolbar-divider-background': '#222f46',
   '--tv-color-toolbar-button-text': '#d1d4dc',
   '--tv-color-toolbar-button-text-hover': '#ffffff',
@@ -824,9 +824,9 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           return;
         }
         const info: TvSymbolInfo = {
-          name: found.symbol,
+          name: found.chartTitle || found.name,
           ticker: found.symbol,
-          description: found.name,
+          description: found.chartTitle || found.name,
           type:
             found.category === 'Commodities'
               ? 'commodity'
@@ -837,8 +837,8 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
                   : found.category.toLowerCase(),
           session: '24x7',
           timezone: 'Europe/Athens',
-          exchange: 'XM',
-          listed_exchange: 'XM',
+          exchange: '',
+          listed_exchange: '',
           format: 'price',
           minmov: 1,
           pricescale: Math.pow(10, Math.max(0, Math.min(6, found.decimals))),
@@ -979,13 +979,32 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           },
           disabled_features: [
             'use_localstorage_for_settings',
-            'header_compare',
+            // XM already provides the symbol header & fullscreen button directly above the chart
+            'header_symbol_search',
+            'symbol_search_hot_key',
+            'header_quick_search',
+            'header_fullscreen_button',
+            // Keep main pane clean on initial open (Volume remains available in fx Indicators)
+            'create_volume_indicator_by_default',
+            // Keep Left Drawing Rail ending cleanly at the Trash Remove button without bottom clipping
+            'show_object_tree',
+            'hide_object_tree_and_price_scale_exchange_label',
             'display_market_status',
           ],
           enabled_features: [
             'study_templates',
+            'header_compare',
             'side_toolbar_in_fullscreen_mode',
             'header_in_fullscreen_mode',
+          ],
+          time_frames: [
+            { text: '1d', resolution: '5', description: '1 Day', title: '1D' },
+            { text: '5d', resolution: '15', description: '5 Days', title: '5D' },
+            { text: '1m', resolution: '60', description: '1 Month', title: '1M' },
+            { text: '3m', resolution: '240', description: '3 Months', title: '3M' },
+            { text: '6m', resolution: '1D', description: '6 Months', title: '6M' },
+            { text: '1y', resolution: '1D', description: '1 Year', title: '1Y' },
+            { text: '5y', resolution: '1W', description: 'All', title: 'ALL' },
           ],
           save_load_adapter: createLocalSaveLoadAdapter(),
           overrides: {
@@ -996,6 +1015,8 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             'paneProperties.vertGridProperties.color': '#1a2438',
             'paneProperties.horzGridProperties.color': '#1a2438',
             'paneProperties.crossHairProperties.color': '#9ba0aa',
+            'paneProperties.legendProperties.showExchange': false,
+            'paneProperties.legendProperties.showStudyArguments': true,
             'scalesProperties.backgroundColor': '#0f172a',
             'scalesProperties.textColor': '#94a3b8',
             'scalesProperties.lineColor': '#252e42',
@@ -1162,11 +1183,15 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
         try {
           const color = pos.pnlPositive ? '#089981' : '#f23645';
           const sideColor = pos.direction === 'buy' ? '#089981' : '#f23645';
+          const compactQty =
+            typeof pos.units === 'number' && pos.units > 0
+              ? String(pos.units)
+              : String((pos.quantityShort || pos.quantityFull || '1').split(' ')[0]);
           const pLine = chart.createPositionLine();
           pLine
             .setPrice(entry)
-            .setQuantity(pos.quantityShort || pos.quantityFull)
-            .setText(`${pos.direction.toUpperCase()} · ${pos.pnl}`)
+            .setQuantity(compactQty)
+            .setText(`${pos.direction.toUpperCase()} ${pos.pnl}`)
             .setBodyBackgroundColor('#0f172a')
             .setBodyBorderColor(color)
             .setLineColor(sideColor);
@@ -1379,34 +1404,34 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     <div className="w-full h-full relative bg-[#0f172a] overflow-hidden">
       <div id={containerId} className="w-full h-full" />
 
-      {/* Quick Sell / Spread / Buy floating overlay when Order Ticket is collapsed */}
+      {/* Quick SELL | spread | BUY floating overlay matching my.xm.com when Order Ticket is collapsed */}
       {status === 'ready' && showQuickOverlay && onQuickOrder && (
-        <div className="pointer-events-auto absolute top-[46px] left-[62px] z-20 flex items-center gap-[6px] bg-[#0f172a]/90 backdrop-blur-sm border border-[#222f46] rounded-[6px] p-[3px] shadow-lg">
+        <div className="pointer-events-auto absolute top-[72px] left-[64px] z-20 flex items-center gap-[5px] select-none">
           <button
             type="button"
             onClick={() => onQuickOrder('sell')}
-            className="min-w-[76px] h-[32px] px-[8px] rounded-[4px] bg-[#f23645] hover:bg-[#e12d3c] text-white flex flex-col items-center justify-center transition-colors cursor-pointer"
+            className="min-w-[78px] h-[34px] px-[8px] rounded-[4px] bg-[#ef5350] hover:bg-[#e53935] text-white flex flex-col items-center justify-center transition-colors cursor-pointer shadow-md"
           >
-            <span className="text-[9.5px] font-semibold uppercase leading-[11px] opacity-90">
-              Sell
-            </span>
-            <span className="text-[11.5px] font-bold tabular-nums leading-[13px]">
+            <span className="text-[12px] font-semibold tabular-nums leading-[14px]">
               {formatPrice(instrument.bid, instrument.decimals)}
             </span>
+            <span className="text-[9.5px] font-medium uppercase tracking-[0.03em] text-white/95 leading-[11px]">
+              SELL
+            </span>
           </button>
-          <span className="min-w-[26px] px-[3px] text-center text-[11px] font-semibold text-[#cbd5e1] tabular-nums">
+          <span className="min-w-[24px] text-center text-[11px] font-medium text-[#e2e8f0] tabular-nums">
             {instrument.spreadInt}
           </span>
           <button
             type="button"
             onClick={() => onQuickOrder('buy')}
-            className="min-w-[76px] h-[32px] px-[8px] rounded-[4px] bg-[#089981] hover:bg-[#078570] text-white flex flex-col items-center justify-center transition-colors cursor-pointer"
+            className="min-w-[78px] h-[34px] px-[8px] rounded-[4px] bg-[#3bbf8c] hover:bg-[#34b180] text-white flex flex-col items-center justify-center transition-colors cursor-pointer shadow-md"
           >
-            <span className="text-[9.5px] font-semibold uppercase leading-[11px] opacity-90">
-              Buy
-            </span>
-            <span className="text-[11.5px] font-bold tabular-nums leading-[13px]">
+            <span className="text-[12px] font-semibold tabular-nums leading-[14px]">
               {formatPrice(instrument.ask, instrument.decimals)}
+            </span>
+            <span className="text-[9.5px] font-medium uppercase tracking-[0.03em] text-white/95 leading-[11px]">
+              BUY
             </span>
           </button>
         </div>

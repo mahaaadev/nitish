@@ -1,12 +1,13 @@
 /* ==========================================================================
-   XM Dark Theme (#0f172a) Custom Stylesheet for TradingView Charting Library v27
-   Matches tvCandleCatalog.tsx, TvLeftDrawingRail.tsx & TradingWorkspace.tsx 1:1
+   XM Dark Theme (#0f172a / #253048) Custom CSS for TradingView Charting Library v27
+   Matches live my.xm.com/markets 1:1 pixel-for-pixel
    ========================================================================== */
 
 :root:not(.theme-light),
 html.theme-dark {
   --tv-color-pane-background: #0f172a !important;
-  --tv-color-platform-background: #1d263a !important;
+  /* Signature 4px TradingView splitter gutter & bottom-bar border matching XM #253048 */
+  --tv-color-platform-background: #253048 !important;
   --tv-color-toolbar-divider-background: #222f46 !important;
   --tv-color-toolbar-button-text: #d1d4dc !important;
   --tv-color-toolbar-button-text-hover: #ffffff !important;
@@ -43,8 +44,15 @@ html.theme-dark {
 html.theme-dark body,
 html.theme-dark .chart-page,
 html.theme-dark .chart-container,
-html.theme-dark .tv-LoadingScreen {
+html.theme-dark .tv-LoadingScreen,
+html.theme-dark .chart-controls-bar,
+html.theme-dark #footer-chart-panel {
   background-color: #0f172a !important;
+}
+
+/* Match my.xm.com single-line "Save" button (hide duplicate stacked blue "Save" sub-caption) */
+[class*="saveString-"] {
+  display: none !important;
 }
 
 /* Price axis currency pill & A/L scale buttons in bottom-right corner */
