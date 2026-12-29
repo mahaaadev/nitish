@@ -92,8 +92,8 @@ export const PortfolioWidget: React.FC<PortfolioWidgetProps> = ({
       </button>
 
       {isEmpty ? (
-        /* Authentic Live XM Empty State (matches xm-my-portfolio-empty.full, 250px card) */
-        <div className="w-full min-h-[250px] rounded-[24px] desktop:rounded-[32px] bg-[#182135] px-[24px] py-[28px] flex flex-col items-center justify-center text-center gap-[16px]">
+        /* Authentic Live XM Empty State (matches xm-my-portfolio-empty.full: 664px outer card, 300x163 animated Rive composition) */
+        <div className="w-full min-h-[296px] rounded-[24px] desktop:rounded-[32px] bg-[#182135] px-[24px] py-[28px] flex flex-col items-center justify-center text-center gap-[16px]">
           <PortfolioEmptyArtwork />
           <p className="text-[13.5px] leading-[20px] text-[#8e9bb0] max-w-[300px] m-0">
             No active trades at the moment. Once you create a trade, it will appear here.

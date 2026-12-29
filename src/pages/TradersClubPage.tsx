@@ -4,9 +4,9 @@ import {
   ChevronDown16Icon,
   TierMedalArtwork,
   XClose24Icon,
+  XmAnimatedRippleEmptyIcon,
   XmcCoinArtwork,
 } from '../components/Icons';
-import { ConcentricRingsEmptySvg } from '../components/CopyTradingSubViews';
 import {
   LOYALTY_TIERS,
   XMC_REWARDS,
@@ -664,10 +664,10 @@ export const TradersClubPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Your XM Traders Club Journey Card (Matches step_99_shot_1.png) */}
+          {/* Your XM Traders Club Journey Card (Exact 960x270 on desktop matching live my.xm.com) */}
           <section
             aria-label="Your XM Traders Club Journey"
-            className="mt-[18px] rounded-[24px] bg-[#161e31] p-[22px] desktop:p-[24px]"
+            className="mt-[18px] min-h-[270px] rounded-[24px] bg-[#161e31] p-[22px] desktop:p-[24px]"
           >
             <div className="flex items-center justify-between gap-[12px]">
               <h3 className="text-[14.5px] font-semibold text-white m-0">
@@ -683,7 +683,7 @@ export const TradersClubPage: React.FC = () => {
             </div>
 
             {/* Desktop 5 Connected Tier Cards with Horizontal Connector Bars */}
-            <div className="hidden sm:flex items-center mt-[20px]">
+            <div className="hidden sm:flex items-center mt-[22px]">
               {LOYALTY_TIERS.map((tier, idx) => {
                 const isBronzeActive = tier.id === 'bronze';
                 const isInspected = inspectedTierId === tier.id;
@@ -696,7 +696,7 @@ export const TradersClubPage: React.FC = () => {
                       onClick={() =>
                         setInspectedTierId((prev) => (prev === tier.id ? null : tier.id))
                       }
-                      className={`relative flex-1 min-w-0 h-[152px] rounded-[18px] px-[10px] py-[16px] flex flex-col items-center justify-center transition-all cursor-pointer ${
+                      className={`relative flex-1 min-w-0 h-[160px] rounded-[18px] px-[10px] py-[16px] flex flex-col items-center justify-center transition-all cursor-pointer ${
                         isBronzeActive
                           ? 'bg-[#1d2538] border-2 border-[#dea485]'
                           : isInspected
@@ -823,16 +823,16 @@ export const TradersClubPage: React.FC = () => {
             )}
           </section>
 
-          {/* 2-Column History Cards (Matches step_99_shot_2.png: Concentric Rings + "There's nothing here yet." + "View All") */}
+          {/* 2-Column 472x436 History Cards (16px gap, animated 148x148 XmAnimatedRippleEmptyIcon) */}
           <div className="mt-[18px] grid grid-cols-1 desktop:grid-cols-2 gap-[16px]">
             {/* XMC History */}
-            <div className="rounded-[20px] bg-[#161e31] p-[24px] flex flex-col justify-between min-h-[410px]">
+            <div className="rounded-[20px] bg-[#161e31] p-[24px] flex flex-col justify-between min-h-[436px]">
               <div className="flex items-center justify-between gap-[12px]">
                 <h3 className="text-[15px] font-semibold text-white m-0">XMC History</h3>
                 <span className="text-[13px] text-[#94a3b8]">Last 7 days</span>
               </div>
               <div className="flex-1 flex flex-col items-center justify-center py-[32px] text-center">
-                <ConcentricRingsEmptySvg size={148} />
+                <XmAnimatedRippleEmptyIcon size={148} />
                 <p className="mt-[22px] text-[13.5px] text-[#94a3b8] m-0">
                   There&apos;s nothing here yet.
                 </p>
@@ -849,13 +849,13 @@ export const TradersClubPage: React.FC = () => {
             </div>
 
             {/* Transaction History */}
-            <div className="rounded-[20px] bg-[#161e31] p-[24px] flex flex-col justify-between min-h-[410px]">
+            <div className="rounded-[20px] bg-[#161e31] p-[24px] flex flex-col justify-between min-h-[436px]">
               <div className="flex items-center justify-between gap-[12px]">
                 <h3 className="text-[15px] font-semibold text-white m-0">Transaction History</h3>
                 <span className="text-[13px] text-[#94a3b8]">Last 7 days</span>
               </div>
               <div className="flex-1 flex flex-col items-center justify-center py-[32px] text-center">
-                <ConcentricRingsEmptySvg size={148} />
+                <XmAnimatedRippleEmptyIcon size={148} />
                 <p className="mt-[22px] text-[13.5px] text-[#94a3b8] m-0">
                   There&apos;s nothing here yet.
                 </p>
@@ -1081,14 +1081,14 @@ export const TradersClubPage: React.FC = () => {
         <div className="mt-[20px] flex flex-col gap-[16px]">
           <div className="grid grid-cols-1 desktop:grid-cols-12 gap-[16px]">
             {/* Left 5-col XMC Balance Card */}
-            <div className="desktop:col-span-5 rounded-[20px] bg-[#161e31] p-[24px] min-h-[430px] flex flex-col">
+            <div className="desktop:col-span-5 rounded-[20px] bg-[#161e31] p-[24px] min-h-[436px] flex flex-col">
               <div className="flex items-center justify-between gap-[12px]">
                 <h2 className="text-[15px] font-semibold text-white m-0">XMC Balance</h2>
                 <span className="text-[13.5px] text-[#94a3b8]">All History</span>
               </div>
 
               <div className="flex-1 flex flex-col items-center justify-center py-[32px] text-center">
-                <ConcentricRingsEmptySvg size={148} />
+                <XmAnimatedRippleEmptyIcon size={148} />
                 <p className="mt-[22px] text-[13.5px] text-[#94a3b8] m-0">
                   There&apos;s nothing here yet.
                 </p>
@@ -1096,7 +1096,7 @@ export const TradersClubPage: React.FC = () => {
             </div>
 
             {/* Right 7-col XMC History Card */}
-            <div className="desktop:col-span-7 rounded-[20px] bg-[#161e31] p-[24px] min-h-[430px] flex flex-col">
+            <div className="desktop:col-span-7 rounded-[20px] bg-[#161e31] p-[24px] min-h-[436px] flex flex-col">
               <div className="flex items-center justify-between gap-[12px]">
                 <h2 className="text-[15px] font-semibold text-white m-0">XMC History</h2>
 
@@ -1140,7 +1140,7 @@ export const TradersClubPage: React.FC = () => {
               </div>
 
               <div className="flex-1 flex flex-col items-center justify-center py-[32px] text-center">
-                <ConcentricRingsEmptySvg size={148} />
+                <XmAnimatedRippleEmptyIcon size={148} />
                 <p className="mt-[22px] text-[13.5px] text-[#94a3b8] m-0">
                   There&apos;s nothing here yet.
                 </p>
@@ -1232,7 +1232,7 @@ export const TradersClubPage: React.FC = () => {
               </div>
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center py-[36px] text-center">
-                <ConcentricRingsEmptySvg size={148} />
+                <XmAnimatedRippleEmptyIcon size={148} />
                 <p className="mt-[22px] text-[13.5px] text-[#94a3b8] m-0">
                   There&apos;s nothing here yet.
                 </p>

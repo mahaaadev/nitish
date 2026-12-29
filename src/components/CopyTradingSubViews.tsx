@@ -4,7 +4,12 @@ import type {
   RiskLevel,
   StrategyManager,
 } from '../data/socialCompData';
-import { ChevronDown16Icon, XClose24Icon } from './Icons';
+import {
+  ChevronDown16Icon,
+  XClose24Icon,
+  XmAnimatedRadarPlusEmptyIcon,
+  XmAnimatedRippleEmptyIcon,
+} from './Icons';
 
 /* ==========================================================================
    Shared Formatters & Risk Pill Styles (xm-ion-badge.pill.size-20)
@@ -30,53 +35,15 @@ export const getRiskPillClasses = (risk: RiskLevel): string => {
 };
 
 /* ==========================================================================
-   Verbatim 148x148 Concentric-Rings Empty State SVG (#animated-svg-icon-watchlists-u-no-results-v2)
+   Live 148x148 SVGator Outward Conveyor-Belt Ripple Empty State (#animated-svg-icon-watchlists-u-no-results-v2)
    ========================================================================== */
+export { XmAnimatedRadarPlusEmptyIcon, XmAnimatedRippleEmptyIcon };
+
 export const ConcentricRingsEmptySvg: React.FC<{
   size?: number;
   className?: string;
 }> = ({ size = 148, className = 'text-[#475569]' }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 150 150"
-    fill="none"
-    aria-hidden="true"
-    className={`shrink-0 block ${className}`}
-  >
-    <g transform="translate(75,75) scale(0.859375,0.859375)">
-      <circle
-        r="67.5"
-        opacity="0.16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </g>
-    <g transform="translate(75,75) scale(0.625,0.625)">
-      <circle
-        r="67.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </g>
-    <g transform="translate(75,75) scale(0.390625,0.390625)">
-      <circle
-        r="67.5"
-        opacity="0.449"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </g>
-  </svg>
+  <XmAnimatedRippleEmptyIcon size={size} className={className} />
 );
 
 /* ==========================================================================
@@ -1462,7 +1429,7 @@ export const ManagerAreaView: React.FC<{
       {/* Strategies Empty / Created State */}
       {createdStrategies.length === 0 ? (
         <div className="py-[38px] flex flex-col items-center justify-center text-center">
-          <ConcentricRingsEmptySvg size={148} />
+          <XmAnimatedRadarPlusEmptyIcon size={148} />
           <div className="mt-[22px] text-[13.5px] text-[#94a3b8]">
             There&apos;s nothing here yet.
           </div>
@@ -1611,7 +1578,7 @@ export const ManagerAreaView: React.FC<{
           </div>
 
           <div className="flex-1 flex flex-col items-center justify-center text-center py-[20px]">
-            <ConcentricRingsEmptySvg size={132} />
+            <XmAnimatedRadarPlusEmptyIcon size={148} />
             <div className="mt-[18px] text-[13px] text-[#94a3b8]">
               There&apos;s nothing here yet.
             </div>

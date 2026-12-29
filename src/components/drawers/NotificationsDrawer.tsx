@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppState } from '../../context/AppStateContext';
-import { ChevronRight24Icon, XClose24Icon } from '../Icons';
+import { ChevronRight24Icon, XClose24Icon, XmAnimatedRippleEmptyIcon } from '../Icons';
 
 type NotificationFilterPill =
   | 'All'
@@ -454,21 +454,11 @@ export const NotificationsDrawer: React.FC = () => {
             )}
           </div>
 
-          {/* Body: Feed Rows OR Concentric Radar Empty State (step_28_shot_2.png) */}
+          {/* Body: Feed Rows OR Live SVGator Outward Conveyor-Belt Ripple Empty State */}
           <div className="flex-1 flex flex-col min-h-0 overflow-y-auto xm-scroll-container">
             {filteredNotifications.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center px-[28px] py-[28px] text-center">
-                {/* Exact Live XM Concentric 3-Ring Radar SVG (step_28_shot_2.png) */}
-                <svg
-                  viewBox="0 0 120 120"
-                  className="w-[116px] h-[116px] shrink-0"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <circle cx="60" cy="60" r="52" stroke="#243046" strokeWidth="2.6" />
-                  <circle cx="60" cy="60" r="37" stroke="#475569" strokeWidth="2.1" />
-                  <circle cx="60" cy="60" r="23" stroke="#334155" strokeWidth="1.6" />
-                </svg>
+                <XmAnimatedRippleEmptyIcon size={148} />
 
                 <p className="mt-[22px] mb-0 text-[13.5px] leading-[20px] text-[#94a3b8] max-w-[268px]">
                   You&apos;re all caught up! We&apos;ll notify you here when there&apos;s something

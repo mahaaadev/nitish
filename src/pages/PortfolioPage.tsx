@@ -15,7 +15,11 @@ import {
   parseCurrencyNum,
 } from '../components/TradingWorkspace';
 import { getQuoteToUsdRate, resolvePositionUnits } from '../utils/accountMath';
-import { ChevronDown16Icon, XClose24Icon } from '../components/Icons';
+import {
+  ChevronDown16Icon,
+  XClose24Icon,
+  XmAnimatedRadarPlusEmptyIcon,
+} from '../components/Icons';
 
 type BlotterTab = 'open' | 'pending' | 'history' | 'alerts';
 type VolumeViewMode = 'quantity' | 'lots';
@@ -130,55 +134,14 @@ const BlotterSliders24Icon: React.FC<{ className?: string }> = ({
   </svg>
 );
 
-/* Exact xm-ion-empty-state: 148x148 concentric-plus SVG (--borders-400 #475569) + 32px gap + "Nothing here yet!" (--text-500 #94a3b8) + 24px gap + optional CTA */
+/* Exact xm-ion-empty-state: 148x148 animated SVGator concentric-plus SVG (--borders-400 #475569) + 32px gap + "Nothing here yet!" (--text-500 #94a3b8) + 24px gap + optional CTA */
 const EmptyBlotterState: React.FC<{
   actionLabel?: string;
   actionWidthClass?: string;
   onAction?: () => void;
 }> = ({ actionLabel, actionWidthClass = 'w-[184px]', onAction }) => (
   <div className="flex-1 flex flex-col items-center justify-center text-center">
-    <svg
-      viewBox="0 0 150 150"
-      className="w-[148px] h-[148px] text-[#475569] shrink-0 block"
-      fill="none"
-      aria-hidden="true"
-    >
-      <g transform="translate(0.000001 0.000001)">
-        <g transform="translate(151.475143 -7.01)">
-          <g transform="translate(-76.475143,82.01) scale(0.99982,0.99982)">
-            <circle fill="none" stroke="currentColor" strokeWidth="4" r="35" />
-          </g>
-          <g transform="translate(-76.475143,82.01) scale(0.999205,0.999205)">
-            <circle opacity="0.3" fill="none" stroke="currentColor" strokeWidth="4" r="52.5" />
-          </g>
-          <g transform="translate(-76.475143,82.01) scale(0.998017,0.998017)">
-            <circle opacity="0.1" fill="none" stroke="currentColor" strokeWidth="4" r="70" />
-          </g>
-          <g transform="translate(-76.475143,82.01) scale(1,1)">
-            <g transform="translate(-96.024864,-91.010002)">
-              <path
-                d="M82.452383,60.151879v28"
-                transform="translate(13.572474 16.858121)"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M82.452383,60.151879v28"
-                transform="matrix(0 1 -1 0 170.176736 8.557617)"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </g>
-          </g>
-        </g>
-      </g>
-    </svg>
+    <XmAnimatedRadarPlusEmptyIcon size={148} className="mt-0 text-[#475569]" />
 
     <div className="mt-[32px] text-[14px] leading-[20px] font-normal text-[#94a3b8]">
       Nothing here yet!
@@ -1019,14 +982,14 @@ export const PortfolioPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full h-full flex overflow-hidden bg-[#101729]">
-      {/* === LEFT 319px TRADES BLOTTER SIDEBAR (Exact live my.xm.com/trades/positions) === */}
+    <div className="w-full h-full flex overflow-hidden bg-[#0f172a]">
+      {/* === LEFT 320px TRADES BLOTTER SIDEBAR (Exact live my.xm.com/trades/positions: x=81..401, 0px delta with Markets Watchlist) === */}
       {!blotterCollapsed && (
         <aside
           aria-label="Trades Blotter"
           className={`${
             mobileView === 'blotter' ? 'flex' : 'hidden desktop:flex'
-          } w-full desktop:w-[319px] h-full shrink-0 border-r border-[#1d263a] bg-[#101729] flex-col overflow-hidden select-none relative`}
+          } w-full desktop:w-[320px] h-full shrink-0 border-r border-[#253048] bg-[#0f172a] flex-col overflow-hidden select-none relative`}
         >
           {/* Blotter Header (pt-8px, 56px toolbar, px-24px, gap-16px right 24x24 icons) */}
           <div className="pt-[8px] shrink-0">
@@ -1111,7 +1074,7 @@ export const PortfolioPage: React.FC = () => {
                   className={`w-[32px] h-[32px] rounded-[8px] border flex items-center justify-center transition-colors cursor-pointer ${
                     sortAsc
                       ? 'border-[#3b82f6] bg-[#1a243b] text-[#60a5fa]'
-                      : 'border-[#263149] bg-[#101729] hover:bg-[#182135] text-[#cbd5e1]'
+                      : 'border-[#263149] bg-[#0f172a] hover:bg-[#182135] text-[#cbd5e1]'
                   }`}
                 >
                   <svg viewBox="0 0 18 18" className="w-[15px] h-[15px]" fill="none">
@@ -1143,7 +1106,7 @@ export const PortfolioPage: React.FC = () => {
                   aria-label="Position options"
                   aria-expanded={menuOpen}
                   onClick={() => setMenuOpen((o) => !o)}
-                  className="w-[32px] h-[32px] rounded-[8px] border border-[#263149] bg-[#101729] hover:bg-[#182135] text-[#cbd5e1] flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-[32px] h-[32px] rounded-[8px] border border-[#263149] bg-[#0f172a] hover:bg-[#182135] text-[#cbd5e1] flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <svg viewBox="0 0 18 18" className="w-[15px] h-[15px]" fill="currentColor">
                     <circle cx="9" cy="4.5" r="1.2" />
@@ -1451,7 +1414,7 @@ export const PortfolioPage: React.FC = () => {
                         className={`w-[32px] h-[32px] rounded-[8px] border flex items-center justify-center transition-colors cursor-pointer ${
                           historySortAsc
                             ? 'border-[#3b82f6] bg-[#1a243b] text-[#60a5fa]'
-                            : 'border-[#263149] bg-[#101729] hover:bg-[#182135] text-[#cbd5e1]'
+                            : 'border-[#263149] bg-[#0f172a] hover:bg-[#182135] text-[#cbd5e1]'
                         }`}
                       >
                         <svg viewBox="0 0 18 18" className="w-[15px] h-[15px]" fill="none">

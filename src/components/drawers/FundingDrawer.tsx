@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppState } from '../../context/AppStateContext';
 import { useLiveMarketFeed } from '../../context/LiveMarketFeedContext';
+import { XmAnimatedRippleEmptyIcon } from '../Icons';
 import { TxnPaymentLinkPage } from './TxnPaymentLinkPage';
 
 /* ==========================================================================
@@ -2680,15 +2681,10 @@ export const FundingDrawer: React.FC = () => {
                 />
               </div>
 
-              {/* Results or Concentric 3-Ring Radar Empty State */}
+              {/* Results or Live SVGator Outward Conveyor-Belt Ripple Empty State */}
               {accountTransactions.length === 0 ? (
                 <div className="mt-[38px] flex flex-col items-center text-center">
-                  <svg viewBox="0 0 136 136" className="w-[136px] h-[136px] block" fill="none">
-                    <circle cx="68" cy="68" r="61" stroke="#182135" strokeWidth="1.5" />
-                    <circle cx="68" cy="68" r="41" stroke="#475569" strokeWidth="2.2" />
-                    <circle cx="68" cy="68" r="27" stroke="#334155" strokeWidth="1.5" />
-                    <circle cx="68" cy="68" r="14" stroke="#182135" strokeWidth="1.2" />
-                  </svg>
+                  <XmAnimatedRippleEmptyIcon size={148} />
                   <p className="mt-[22px] mb-0 max-w-[250px] text-[13.5px] leading-[20px] text-[#94a3b8]">
                     We could not find any transactions for the selected date
                   </p>

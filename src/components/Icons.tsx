@@ -1059,6 +1059,17 @@ export const AiSummaryIcon: React.FC<{ className?: string }> = ({
   const sparkGradId = useId();
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none">
+      <style>{`
+        @keyframes xm-ai-sparkle-shimmer {
+          0%, 100% { transform: scale(0.92); opacity: 0.84; }
+          50% { transform: scale(1.08); opacity: 1; }
+        }
+        .xm-ai-sparkle-star {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: xm-ai-sparkle-shimmer 2400ms ease-in-out infinite;
+        }
+      `}</style>
       <defs>
         <linearGradient
           id={sparkGradId}
@@ -1093,6 +1104,7 @@ export const AiSummaryIcon: React.FC<{ className?: string }> = ({
         fill="currentColor"
       />
       <path
+        className="xm-ai-sparkle-star"
         d="M18.7466 0.859131C18.7846 0.886981 18.8745 1.19442 18.8955 1.25921C18.9539 1.44454 19.0206 1.62695 19.0957 1.80584C19.6576 3.14795 20.6845 4.22852 21.9776 4.83858C22.3683 5.02283 22.6811 5.09376 23.0502 5.24443C22.7606 5.35621 22.4643 5.44592 22.1786 5.56662C20.8566 6.12601 19.7859 7.17216 19.1765 8.49992C19.0923 8.68502 19.0176 8.87455 18.9528 9.06773C18.8915 9.25062 18.8284 9.46612 18.7575 9.64084C18.7538 9.64159 18.7466 9.63868 18.7421 9.63738C18.6606 9.33062 18.4906 8.84931 18.366 8.56728C17.8054 7.29509 16.8209 6.26999 15.5896 5.67634C15.2017 5.49012 14.8481 5.38788 14.4502 5.23451C14.5754 5.21752 14.692 5.16528 14.8127 5.1252C15.1806 5.00308 15.5204 4.86031 15.8617 4.67268C16.9469 4.07536 17.8158 3.135 18.3394 1.991C18.4923 1.65756 18.6414 1.21606 18.7466 0.859131Z"
         fill={`url(#${sparkGradId})`}
       />
@@ -2931,34 +2943,366 @@ export const ReferFriendPromoArtwork: React.FC = () => {
   );
 };
 
-/* --- Dark Stylized Animated Stacked-Cards Illustration (Matches live XM 300x163 Rive composition) --- */
-export const PortfolioEmptyArtwork: React.FC = () => (
+/* --- Live XM SVGator Radar '+' Empty State (2000ms continuous asymmetrical pulse around (75,75)) --- */
+export const XmAnimatedRadarPlusEmptyIcon: React.FC<{
+  size?: number;
+  className?: string;
+}> = ({ size = 148, className = 'text-[#475569]' }) => (
   <svg
-    viewBox="0 0 240 124"
-    className="w-[220px] h-[114px] shrink-0 select-none"
+    width={size}
+    height={size}
+    viewBox="0 0 150 150"
     fill="none"
     aria-hidden="true"
+    data-xm-animated-icon="radar-plus"
+    className={`shrink-0 block ${className}`}
   >
-    <defs>
-      <radialGradient id="xm-empty-glow" cx="50%" cy="52%" r="50%">
-        <stop offset="0%" stopColor="#2e90fa" stopOpacity="0.16" />
-        <stop offset="100%" stopColor="#1a2134" stopOpacity="0" />
-      </radialGradient>
-    </defs>
-    <ellipse cx="120" cy="64" rx="96" ry="46" fill="url(#xm-empty-glow)" />
-    {/* Back stacked muted card */}
-    <rect x="44" y="64" width="152" height="38" rx="10" fill="#141b2c" stroke="#253048" strokeWidth="1" />
-    {/* Middle stacked card */}
-    <rect x="34" y="44" width="172" height="42" rx="11" fill="#161f33" stroke="#2b3752" strokeWidth="1.1" />
-    {/* Top foreground trade skeleton card */}
-    <g className="animate-[pulse_3.6s_ease-in-out_infinite]">
-      <rect x="24" y="22" width="192" height="52" rx="13" fill="#131b2e" stroke="#354463" strokeWidth="1.25" />
-      <circle cx="48" cy="48" r="11" fill="#28354f" />
-      <circle cx="56" cy="48" r="8" fill="#1f2a40" stroke="#354463" strokeWidth="0.9" />
-      <rect x="73" y="38" width="56" height="7" rx="3.5" fill="#32415f" />
-      <rect x="73" y="51" width="76" height="5" rx="2.5" fill="#232f47" />
-      <rect x="166" y="39" width="34" height="6.5" rx="3.25" fill="#224e3f" />
-      <rect x="174" y="51" width="26" height="4.5" rx="2.25" fill="#232f47" />
+    <style>{`
+      @keyframes xm-radar-plus-pulse {
+        0% {
+          transform: scale(1);
+          animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1);
+        }
+        23% {
+          transform: scale(0.7);
+          animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+      @keyframes xm-radar-ring-pulse {
+        0% {
+          transform: scale(1);
+          animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1);
+        }
+        23% {
+          transform: scale(0.75);
+          animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+      .xm-radar-ring {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: xm-radar-ring-pulse 2000ms infinite;
+        will-change: transform;
+      }
+      .xm-radar-ring--inner {
+        animation-delay: -1945ms;
+      }
+      .xm-radar-ring--mid {
+        animation-delay: -1850ms;
+      }
+      .xm-radar-ring--outer {
+        animation-delay: -1755ms;
+      }
+      .xm-radar-plus-cross {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: xm-radar-plus-pulse 2000ms infinite;
+        animation-delay: 0ms;
+        will-change: transform;
+      }
+    `}</style>
+    <g transform="translate(75, 75)">
+      <circle
+        cx="0"
+        cy="0"
+        r="35"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        className="xm-radar-ring xm-radar-ring--inner"
+      />
+      <circle
+        cx="0"
+        cy="0"
+        r="52.5"
+        opacity="0.3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        className="xm-radar-ring xm-radar-ring--mid"
+      />
+      <circle
+        cx="0"
+        cy="0"
+        r="70"
+        opacity="0.1"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        className="xm-radar-ring xm-radar-ring--outer"
+      />
+      <path
+        d="M0 -14V14M-14 0H14"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="xm-radar-plus-cross"
+      />
     </g>
   </svg>
 );
+
+/* --- Live XM SVGator Outward Conveyor-Belt Ripple Empty State (1500ms 4-ring continuous outward ripple) --- */
+export const XmAnimatedRippleEmptyIcon: React.FC<{
+  size?: number;
+  className?: string;
+}> = ({ size = 148, className = 'text-[#475569]' }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 150 150"
+    fill="none"
+    aria-hidden="true"
+    data-xm-animated-icon="conveyor-ripple"
+    className={`shrink-0 block ${className}`}
+  >
+    <style>{`
+      @keyframes xm-conveyor-ripple {
+        0% {
+          transform: scale(0.25);
+          opacity: 0;
+        }
+        20% {
+          transform: scale(0.39);
+          opacity: 0.45;
+        }
+        50% {
+          transform: scale(0.625);
+          opacity: 1;
+        }
+        81% {
+          transform: scale(0.86);
+          opacity: 0.45;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 0;
+        }
+      }
+      .xm-ripple-ring {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: xm-conveyor-ripple 1500ms linear infinite;
+        will-change: transform, opacity;
+      }
+      .xm-ripple-ring--1 {
+        animation-delay: 0ms;
+      }
+      .xm-ripple-ring--2 {
+        animation-delay: -375ms;
+      }
+      .xm-ripple-ring--3 {
+        animation-delay: -750ms;
+      }
+      .xm-ripple-ring--4 {
+        animation-delay: -1125ms;
+      }
+    `}</style>
+    <g transform="translate(75, 75)">
+      <circle
+        cx="0"
+        cy="0"
+        r="67.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="xm-ripple-ring xm-ripple-ring--1"
+      />
+      <circle
+        cx="0"
+        cy="0"
+        r="67.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="xm-ripple-ring xm-ripple-ring--2"
+      />
+      <circle
+        cx="0"
+        cy="0"
+        r="67.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="xm-ripple-ring xm-ripple-ring--3"
+      />
+      <circle
+        cx="0"
+        cy="0"
+        r="67.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="xm-ripple-ring xm-ripple-ring--4"
+      />
+    </g>
+  </svg>
+);
+
+/* --- Dark Stylized Animated Stacked-Cards Illustration (Matches live XM 300x163 <xm-rive-animation> composition) --- */
+export const PortfolioEmptyArtwork: React.FC = () => {
+  const uid = useId();
+  const glowId = `${uid}-empty-glow`;
+  return (
+    <svg
+      width="300"
+      height="163"
+      viewBox="0 0 300 163"
+      data-xm-animated-icon="portfolio-rive"
+      className="w-[300px] h-[163px] max-w-full shrink-0 select-none block"
+      fill="none"
+      aria-hidden="true"
+    >
+      <style>{`
+        @keyframes xm-rive-glow-breathe {
+          0%, 100% {
+            transform: scale(0.95);
+            opacity: 0.72;
+          }
+          50% {
+            transform: scale(1.06);
+            opacity: 1;
+          }
+        }
+        @keyframes xm-rive-card-back {
+          0%, 100% {
+            transform: translateY(0px) scale(1);
+          }
+          50% {
+            transform: translateY(-2.5px) scale(0.99);
+          }
+        }
+        @keyframes xm-rive-card-mid {
+          0%, 100% {
+            transform: translateY(0px) scale(1);
+          }
+          50% {
+            transform: translateY(-4.5px) scale(1.008);
+          }
+        }
+        @keyframes xm-rive-card-top {
+          0%, 100% {
+            transform: translateY(0px) scale(1);
+          }
+          50% {
+            transform: translateY(-7px) scale(1.02);
+          }
+        }
+        @keyframes xm-rive-pill-pulse {
+          0%, 100% {
+            opacity: 0.7;
+          }
+          50% {
+            opacity: 1;
+          }
+        }
+        .xm-rive-glow {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: xm-rive-glow-breathe 3200ms ease-in-out infinite;
+          will-change: transform, opacity;
+        }
+        .xm-rive-back {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: xm-rive-card-back 3200ms ease-in-out -480ms infinite;
+          will-change: transform;
+        }
+        .xm-rive-mid {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: xm-rive-card-mid 3200ms ease-in-out -240ms infinite;
+          will-change: transform;
+        }
+        .xm-rive-top {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: xm-rive-card-top 3200ms ease-in-out infinite;
+          will-change: transform;
+        }
+        .xm-rive-pill {
+          animation: xm-rive-pill-pulse 3200ms ease-in-out infinite;
+          will-change: opacity;
+        }
+      `}</style>
+      <defs>
+        <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#2e90fa" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#1a2134" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <g transform="translate(150, 82)">
+        <ellipse cx="0" cy="4" rx="118" ry="58" fill={`url(#${glowId})`} className="xm-rive-glow" />
+        {/* Back stacked muted card */}
+        <g className="xm-rive-back">
+          <rect
+            x="-92"
+            y="8"
+            width="184"
+            height="46"
+            rx="12"
+            fill="#141b2c"
+            stroke="#253048"
+            strokeWidth="1.1"
+          />
+        </g>
+        {/* Middle stacked card */}
+        <g className="xm-rive-mid">
+          <rect
+            x="-104"
+            y="-18"
+            width="208"
+            height="50"
+            rx="13"
+            fill="#161f33"
+            stroke="#2b3752"
+            strokeWidth="1.2"
+          />
+        </g>
+        {/* Top foreground floating trade skeleton card */}
+        <g className="xm-rive-top">
+          <rect
+            x="-118"
+            y="-46"
+            width="236"
+            height="64"
+            rx="15"
+            fill="#131b2e"
+            stroke="#354463"
+            strokeWidth="1.35"
+          />
+          <circle cx="-88" cy="-14" r="13.5" fill="#28354f" />
+          <circle cx="-78" cy="-14" r="9.8" fill="#1f2a40" stroke="#354463" strokeWidth="1" />
+          <rect x="-56" y="-26" width="68" height="8.5" rx="4.25" fill="#32415f" />
+          <rect x="-56" y="-10" width="94" height="6" rx="3" fill="#232f47" />
+          <rect
+            x="56"
+            y="-25"
+            width="44"
+            height="8"
+            rx="4"
+            fill="#224e3f"
+            className="xm-rive-pill"
+          />
+          <rect x="68" y="-10" width="32" height="5.5" rx="2.75" fill="#232f47" />
+        </g>
+      </g>
+    </svg>
+  );
+};
