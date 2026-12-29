@@ -141,7 +141,8 @@ export interface StrategyManager {
   tradingFrequency: TradingFrequencyLevel;
   riskLevel: RiskLevel;
   riskScore: number; // 1-10
-  return1M: number; // e.g. 38.91 -> 38.91%, -6.02 -> -6.02%
+  return1M: number; // e.g. 43.75 -> 43.75%, -6.02 -> -6.02%
+  return30D?: number; // e.g. 43.34 -> 43.34% shown on 30 Days chart header
   returnAllTime: number;
   ownFunds: number;
   minInvestment: number;
@@ -312,13 +313,14 @@ export const STRATEGY_MANAGERS: StrategyManager[] = [
     tradingFrequency: 'Medium',
     riskLevel: 'Low Risk',
     riskScore: 2,
-    return1M: 38.91,
+    return1M: 43.75,
+    return30D: 43.34,
     returnAllTime: 224.6,
     ownFunds: 1008,
     minInvestment: 110,
-    invested: 299779,
+    invested: 299996,
     fee: 18,
-    investors: 538,
+    investors: 542,
     drawdown: 42,
     winRate: 74.0,
     leverage: 500,
@@ -329,19 +331,19 @@ export const STRATEGY_MANAGERS: StrategyManager[] = [
     description: 'fortune',
     equityCurve: [
       22, 23.1, 24.0, 25.0, 26.8, 28.5, 30.4, 30.4, 31.2, 34.2, 34.9, 35.7, 36.4, 37.1, 38.1, 39.2,
-      40.5, 42.4, 42.5, 43.4, 43.4, 43.4,
+      40.5, 42.4, 42.5, 43.4, 43.6, 43.75,
     ],
-    totalTrades: 1245,
-    tradesWon: 917,
+    totalTrades: 1263,
+    tradesWon: 930,
     bestTrade: 53.28,
-    tradesLost: 327,
+    tradesLost: 332,
     worstTrade: -47.61,
     sharpeRatio: 0.49,
     avgDuration: '20 minutes',
     maxDrawdownDate: '04.11.2026',
     avgProfitPerTrade: '$4.34',
     avgLossPerTrade: '-$5.15',
-    monthlyReturns2026: [0.4, 0.3, 0.4, 0.3, 0.5, 4.2, 42.0, 56.4, 50.1, 77.8, 2.8, 38.91],
+    monthlyReturns2026: [0.4, 0.3, 0.4, 0.3, 0.5, 4.2, 42.0, 56.4, 50.1, 77.8, 2.8, 43.75],
     topWinners: [
       { symbol: 'GOLD#', pct: 91, color: '#1570ef' },
       { symbol: 'GOLD.c#', pct: 9, color: '#c4b5fd' },
@@ -353,8 +355,59 @@ export const STRATEGY_MANAGERS: StrategyManager[] = [
     closedTrades: DEFAULT_CLOSED_GOLD_TRADES,
   },
   {
-    id: 'whites-no01',
+    id: 'goldminer-ai',
     featuredRank: 2,
+    name: 'GoldMinerAi',
+    handle: '@GoldMinerAi',
+    avatarUrl: 'https://cloud.xm-cdn.com/avatars/661166998/a54621d3f567b5113f5572324c92f0aa.jpeg',
+    avatarVariant: 'winbot',
+    strategyType: 'Algo',
+    tradingFrequency: 'Medium',
+    riskLevel: 'Low Risk',
+    riskScore: 2,
+    return1M: 24.6,
+    returnAllTime: 186.3,
+    ownFunds: 3008,
+    minInvestment: 50,
+    invested: 270235,
+    fee: 33,
+    investors: 657,
+    drawdown: 12,
+    winRate: 81.5,
+    leverage: 500,
+    activeDays: 410,
+    assetClasses: ['Commodities', 'Algorithmic'],
+    primaryInstruments: ['GOLD#', 'SILVER#'],
+    managerBio: 'Quantitative automated bullion momentum system.',
+    description: 'Low-drawdown algorithmic spot gold trend system with strict equity risk caps.',
+    equityCurve: [
+      22, 23.2, 24.8, 25.4, 27.6, 29.0, 31.2, 33.4, 34.8, 36.5, 38.0, 39.6, 41.0, 42.1, 42.8, 43.2,
+      43.5, 43.6, 43.8, 44.0,
+    ],
+    totalTrades: 1890,
+    tradesWon: 1540,
+    bestTrade: 62.1,
+    tradesLost: 350,
+    worstTrade: -28.4,
+    sharpeRatio: 1.12,
+    avgDuration: '42 minutes',
+    maxDrawdownDate: '12.09.2026',
+    avgProfitPerTrade: '$6.18',
+    avgLossPerTrade: '-$4.95',
+    monthlyReturns2026: [8.4, 11.2, 9.8, 14.5, 12.1, 16.4, 19.8, 22.4, 17.9, 25.1, 21.0, 24.6],
+    topWinners: [
+      { symbol: 'GOLD#', pct: 94, color: '#1570ef' },
+      { symbol: 'SILVER#', pct: 6, color: '#c4b5fd' },
+    ],
+    topLosers: [
+      { symbol: 'GOLD#', pct: 89, color: '#1570ef' },
+      { symbol: 'SILVER#', pct: 11, color: '#17b26a' },
+    ],
+    closedTrades: DEFAULT_CLOSED_GOLD_TRADES,
+  },
+  {
+    id: 'whites-no01',
+    featuredRank: 3,
     name: "White's 🐎 NO.01",
     handle: '@White1688',
     avatarUrl: '/avatars/white1688.png',
@@ -363,11 +416,11 @@ export const STRATEGY_MANAGERS: StrategyManager[] = [
     tradingFrequency: 'Medium',
     riskLevel: 'Medium Risk',
     riskScore: 5,
-    return1M: 24.08,
+    return1M: 22.36,
     returnAllTime: 164.8,
-    ownFunds: 1986,
+    ownFunds: 1000,
     minInvestment: 500,
-    invested: 7717,
+    invested: 7117,
     fee: 10,
     investors: 8,
     drawdown: 26,
@@ -392,7 +445,7 @@ export const STRATEGY_MANAGERS: StrategyManager[] = [
     maxDrawdownDate: '19.10.2026',
     avgProfitPerTrade: '$8.92',
     avgLossPerTrade: '-$7.40',
-    monthlyReturns2026: [2.1, 4.8, 6.2, 11.4, 8.9, 14.2, 18.5, 21.0, 15.6, 28.4, 19.2, 24.08],
+    monthlyReturns2026: [2.1, 4.8, 6.2, 11.4, 8.9, 14.2, 18.5, 21.0, 15.6, 28.4, 19.2, 22.36],
     topWinners: [
       { symbol: 'EURUSD#', pct: 64, color: '#1570ef' },
       { symbol: 'GOLD#', pct: 36, color: '#c4b5fd' },
@@ -404,59 +457,59 @@ export const STRATEGY_MANAGERS: StrategyManager[] = [
     closedTrades: DEFAULT_CLOSED_GOLD_TRADES,
   },
   {
-    id: 'goldminer-ai',
-    featuredRank: 3,
-    name: 'GoldMinerAi',
-    handle: '@GoldMinerAi',
-    avatarUrl: 'https://cloud.xm-cdn.com/avatars/661166998/a54621d3f567b5113f5572324c92f0aa.jpeg',
-    avatarVariant: 'winbot',
-    strategyType: 'Algo',
+    id: 'akc-golden-group',
+    featuredRank: 4,
+    name: 'AKC Golden Group',
+    handle: '@AKC_GG',
+    avatarUrl: 'https://cloud.xm-cdn.com/avatars/661176612/9482c2aa1047450b72aabd86e13ae997.jpeg',
+    avatarVariant: 'shield',
+    strategyType: 'Human',
     tradingFrequency: 'Medium',
     riskLevel: 'Low Risk',
-    riskScore: 2,
-    return1M: 23.89,
-    returnAllTime: 186.3,
-    ownFunds: 3000,
-    minInvestment: 50,
-    invested: 256380,
-    fee: 33,
-    investors: 565,
-    drawdown: 12,
-    winRate: 81.5,
+    riskScore: 3,
+    return1M: 21.62,
+    returnAllTime: 128.4,
+    ownFunds: 1316,
+    minInvestment: 250,
+    invested: 3110,
+    fee: 25,
+    investors: 15,
+    drawdown: 40,
+    winRate: 70.4,
     leverage: 500,
-    activeDays: 410,
-    assetClasses: ['Commodities', 'Algorithmic'],
-    primaryInstruments: ['GOLD#', 'SILVER#'],
-    managerBio: 'Quantitative automated bullion momentum system.',
-    description: 'Low-drawdown algorithmic spot gold trend system with strict equity risk caps.',
+    activeDays: 175,
+    assetClasses: ['Commodities'],
+    primaryInstruments: ['GOLD#'],
+    managerBio: 'AKC Golden Group precious metals desk.',
+    description: 'Intraday XAUUSD price-action and key liquidity zone execution.',
     equityCurve: [
-      22, 23.2, 24.8, 25.4, 27.6, 29.0, 31.2, 33.4, 34.8, 36.5, 38.0, 39.6, 41.0, 42.1, 42.8, 43.2,
-      43.5, 43.6, 43.8, 44.0,
+      24, 24.2, 24.6, 25.0, 25.5, 25.8, 26.2, 26.9, 27.8, 27.5, 25.6, 23.8, 24.5, 27.4, 30.8, 34.5,
+      38.9, 41.6, 42.2, 42.2,
     ],
-    totalTrades: 1890,
-    tradesWon: 1540,
-    bestTrade: 62.1,
-    tradesLost: 350,
-    worstTrade: -28.4,
-    sharpeRatio: 1.12,
-    avgDuration: '42 minutes',
-    maxDrawdownDate: '12.09.2026',
-    avgProfitPerTrade: '$6.18',
-    avgLossPerTrade: '-$4.95',
-    monthlyReturns2026: [8.4, 11.2, 9.8, 14.5, 12.1, 16.4, 19.8, 22.4, 17.9, 25.1, 21.0, 23.89],
+    totalTrades: 518,
+    tradesWon: 365,
+    bestTrade: 59.4,
+    tradesLost: 153,
+    worstTrade: -44.1,
+    sharpeRatio: 0.47,
+    avgDuration: '50 minutes',
+    maxDrawdownDate: '14.11.2026',
+    avgProfitPerTrade: '$5.75',
+    avgLossPerTrade: '-$6.10',
+    monthlyReturns2026: [0, 0, 2.4, 6.8, 9.2, 11.5, 14.0, 19.2, 13.8, 22.4, 15.1, 21.62],
     topWinners: [
-      { symbol: 'GOLD#', pct: 94, color: '#1570ef' },
-      { symbol: 'SILVER#', pct: 6, color: '#c4b5fd' },
+      { symbol: 'GOLD#', pct: 95, color: '#1570ef' },
+      { symbol: 'SILVER#', pct: 5, color: '#c4b5fd' },
     ],
     topLosers: [
-      { symbol: 'GOLD#', pct: 89, color: '#1570ef' },
-      { symbol: 'SILVER#', pct: 11, color: '#17b26a' },
+      { symbol: 'GOLD#', pct: 96, color: '#1570ef' },
+      { symbol: 'SILVER#', pct: 4, color: '#17b26a' },
     ],
     closedTrades: DEFAULT_CLOSED_GOLD_TRADES,
   },
   {
     id: 'gold-hunter-mt5',
-    featuredRank: 4,
+    featuredRank: 5,
     name: 'Gold Hunter MT5',
     handle: '@x9ti3',
     avatarUrl: 'https://cloud.xm-cdn.com/avatars/default/default_avatar_4.png',
@@ -502,57 +555,6 @@ export const STRATEGY_MANAGERS: StrategyManager[] = [
     topLosers: [
       { symbol: 'GOLD#', pct: 90, color: '#1570ef' },
       { symbol: 'EURUSD#', pct: 10, color: '#17b26a' },
-    ],
-    closedTrades: DEFAULT_CLOSED_GOLD_TRADES,
-  },
-  {
-    id: 'akc-golden-group',
-    featuredRank: 5,
-    name: 'AKC Golden Group',
-    handle: '@AKC_GG',
-    avatarUrl: 'https://cloud.xm-cdn.com/avatars/661176612/9482c2aa1047450b72aabd86e13ae997.jpeg',
-    avatarVariant: 'shield',
-    strategyType: 'Human',
-    tradingFrequency: 'Medium',
-    riskLevel: 'Medium Risk',
-    riskScore: 5,
-    return1M: 17.1,
-    returnAllTime: 128.4,
-    ownFunds: 1267,
-    minInvestment: 250,
-    invested: 2353,
-    fee: 25,
-    investors: 13,
-    drawdown: 40,
-    winRate: 70.4,
-    leverage: 500,
-    activeDays: 175,
-    assetClasses: ['Commodities'],
-    primaryInstruments: ['GOLD#'],
-    managerBio: 'AKC Golden Group precious metals desk.',
-    description: 'Intraday XAUUSD price-action and key liquidity zone execution.',
-    equityCurve: [
-      24, 24.2, 24.6, 25.0, 25.5, 25.8, 26.2, 26.9, 27.8, 27.5, 25.6, 23.8, 24.5, 27.4, 30.8, 34.5,
-      38.9, 41.6, 42.2, 42.2,
-    ],
-    totalTrades: 518,
-    tradesWon: 365,
-    bestTrade: 59.4,
-    tradesLost: 153,
-    worstTrade: -44.1,
-    sharpeRatio: 0.47,
-    avgDuration: '50 minutes',
-    maxDrawdownDate: '14.11.2026',
-    avgProfitPerTrade: '$5.75',
-    avgLossPerTrade: '-$6.10',
-    monthlyReturns2026: [0, 0, 2.4, 6.8, 9.2, 11.5, 14.0, 19.2, 13.8, 22.4, 15.1, 17.1],
-    topWinners: [
-      { symbol: 'GOLD#', pct: 95, color: '#1570ef' },
-      { symbol: 'SILVER#', pct: 5, color: '#c4b5fd' },
-    ],
-    topLosers: [
-      { symbol: 'GOLD#', pct: 96, color: '#1570ef' },
-      { symbol: 'SILVER#', pct: 4, color: '#17b26a' },
     ],
     closedTrades: DEFAULT_CLOSED_GOLD_TRADES,
   },
@@ -1298,32 +1300,7 @@ export const STRATEGY_MANAGERS: StrategyManager[] = [
   },
 ];
 
-export const INITIAL_COPIED_STRATEGIES: CopiedStrategy[] = [
-  {
-    id: 'copy-seed-1',
-    strategyId: 'goldminer-ai',
-    allocatedAmount: 500,
-    stopLossPercent: 15,
-    copyMode: 'Proportional',
-    status: 'Active',
-    currentPnl: 46.8,
-    currentPnlPercent: 9.36,
-    copiedSince: '12 Dec 2026',
-    accountId: '92800828',
-  },
-  {
-    id: 'copy-seed-2',
-    strategyId: '111588',
-    allocatedAmount: 750,
-    stopLossPercent: 20,
-    copyMode: 'Proportional',
-    status: 'Active',
-    currentPnl: 128.45,
-    currentPnlPercent: 17.13,
-    copiedSince: '15 Dec 2026',
-    accountId: '92800828',
-  },
-];
+export const INITIAL_COPIED_STRATEGIES: CopiedStrategy[] = [];
 
 /* ==========================================================================
    XM Competitions Data — Exact 1:1 match to my.xm.com/competitions/*
@@ -1560,7 +1537,7 @@ const DEMO_WEEKLY_DESCRIPTION =
 const DAILY_ARENA_DESCRIPTION =
   'Compete every weekday, Monday – Friday, with virtual funds for a guaranteed $1,000 minimum prize pool, growing to $5,000 based on participation. Prize pool resets every day. Top 10 win. Limited spots. $5 entry.';
 
-/* Live XM In Progress Tab — 1 active competition card (final_step_67.png) */
+/* Live XM In Progress Tab — 2 active competition cards (step_95_shot_1.png) */
 export const IN_PROGRESS_COMPETITIONS: CompetitionItem[] = [
   {
     id: 'a34a33f7-b4f1-4731-aa24-c3e6acdb481c',
@@ -1573,44 +1550,44 @@ export const IN_PROGRESS_COMPETITIONS: CompetitionItem[] = [
     gradientColor: '#260864',
     entryBadge: 'FREE ENTRY',
     entryFeeAmount: 0,
-    initialSecondsLeft: 2 * 86400 + 18 * 3600 + 38 * 60 + 33,
+    initialSecondsLeft: 19 * 3600 + 22 * 60 + 53,
     countdownPrefix: 'ENDS IN',
     dateRange: '23 Dec 17:30 - 30 Dec 17:30',
     prizePool: '$25,000',
     prizePoolNumeric: 25000,
-    participants: 5023,
+    participants: 7400,
     featuredSymbol: 'GOLD.i#',
     accountDetails: DEFAULT_ACCOUNT_DETAILS,
     rules: DEMO_WEEKLY_RULES,
     prizes: DEMO_WEEKLY_PRIZES,
   },
-];
-
-/* Live XM Upcoming Tab — 2 upcoming competition cards (step_19.png) */
-export const UPCOMING_COMPETITIONS: CompetitionItem[] = [
   {
-    id: 'a34a3b16-8491-475e-86c9-dd7e898ad372',
+    id: 'a34a3990-7712-4c11-9b82-c912d84a9102',
     title: '$5,000 Daily Arena',
     description: DAILY_ARENA_DESCRIPTION,
-    status: 'upcoming',
+    status: 'in-progress',
     theme: 'daily-arena',
     bannerUrl: DAILY_ARENA_BANNER_URL,
     videoUrl: DAILY_ARENA_VIDEO_URL,
     gradientColor: '#000000',
     entryBadge: 'ENTRY FEE $5',
     entryFeeAmount: 5,
-    initialSecondsLeft: 21 * 3600 + 41 * 60 + 57,
-    countdownPrefix: 'STARTS IN',
-    dateRange: '28 Dec 20:30 - 29 Dec 20:30',
+    initialSecondsLeft: 22 * 3600 + 22 * 60 + 53,
+    countdownPrefix: 'ENDS IN',
+    dateRange: '29 Dec 20:30 - 30 Dec 20:30',
     prizePool: '$1,000',
     prizePoolNumeric: 1000,
-    participants: 3,
+    participants: 197,
     maxParticipants: 1335,
     featuredSymbol: 'BTCUSD#',
     accountDetails: DEFAULT_ACCOUNT_DETAILS,
     rules: DAILY_ARENA_RULES,
     prizes: DAILY_ARENA_PRIZES,
   },
+];
+
+/* Live XM Upcoming Tab — 2 upcoming competition cards (step_95_shot_2.png) */
+export const UPCOMING_COMPETITIONS: CompetitionItem[] = [
   {
     id: 'a34a3f92-6210-4b88-9a51-f7c218d0441e',
     title: 'DEMO WEEKLY',
@@ -1622,20 +1599,43 @@ export const UPCOMING_COMPETITIONS: CompetitionItem[] = [
     gradientColor: '#260864',
     entryBadge: 'FREE ENTRY',
     entryFeeAmount: 0,
-    initialSecondsLeft: 2 * 86400 + 18 * 3600 + 41 * 60 + 57,
+    initialSecondsLeft: 19 * 3600 + 22 * 60 + 52,
     countdownPrefix: 'STARTS IN',
     dateRange: '30 Dec 17:30 - 06 Jan 17:30',
     prizePool: '$25,000',
     prizePoolNumeric: 25000,
-    participants: 270,
+    participants: 517,
     featuredSymbol: 'GOLD.i#',
     accountDetails: DEFAULT_ACCOUNT_DETAILS,
     rules: DEMO_WEEKLY_RULES,
     prizes: DEMO_WEEKLY_PRIZES,
   },
+  {
+    id: 'a34a3b16-8491-475e-86c9-dd7e898ad372',
+    title: '$5,000 Daily Arena',
+    description: DAILY_ARENA_DESCRIPTION,
+    status: 'upcoming',
+    theme: 'daily-arena',
+    bannerUrl: DAILY_ARENA_BANNER_URL,
+    videoUrl: DAILY_ARENA_VIDEO_URL,
+    gradientColor: '#000000',
+    entryBadge: 'ENTRY FEE $5',
+    entryFeeAmount: 5,
+    initialSecondsLeft: 22 * 3600 + 22 * 60 + 52,
+    countdownPrefix: 'STARTS IN',
+    dateRange: '30 Dec 20:30 - 31 Dec 20:30',
+    prizePool: '$1,000',
+    prizePoolNumeric: 1000,
+    participants: 3,
+    maxParticipants: 1335,
+    featuredSymbol: 'BTCUSD#',
+    accountDetails: DEFAULT_ACCOUNT_DETAILS,
+    rules: DAILY_ARENA_RULES,
+    prizes: DAILY_ARENA_PRIZES,
+  },
 ];
 
-/* Live XM Ended Tab — Real historical cards extracted from step_23.json */
+/* Live XM Ended Tab — Real historical cards extracted from step_95_shot_3.png & step_23.json */
 const ENDED_CARD_SPECS: ReadonlyArray<{
   id: string;
   theme: CompetitionArtTheme;
@@ -1645,6 +1645,7 @@ const ENDED_CARD_SPECS: ReadonlyArray<{
   maxParticipants?: number;
   gradientColor: string;
 }> = [
+  { id: 'ended-00', theme: 'daily-arena', prizePool: '$1,534', prizePoolNumeric: 1534, participants: 317, maxParticipants: 1335, gradientColor: '#000000' },
   { id: 'ended-01', theme: 'daily-arena', prizePool: '$1,646', prizePoolNumeric: 1646, participants: 237, maxParticipants: 1335, gradientColor: '#000000' },
   { id: 'ended-02', theme: 'daily-arena', prizePool: '$1,646', prizePoolNumeric: 1646, participants: 300, maxParticipants: 1335, gradientColor: '#000000' },
   { id: 'ended-03', theme: 'daily-arena', prizePool: '$1,905', prizePoolNumeric: 1905, participants: 320, maxParticipants: 1335, gradientColor: '#000000' },
@@ -1705,7 +1706,6 @@ export const HALL_OF_FAME_PODIUM: HallOfFamePodiumTrader[] = [
     earningsDisplay: '48.8K',
     podiums: 10,
     avatarVariant: 'diamond',
-    avatarUrl: 'https://cloud.xm-cdn.com/avatars/603509874/254172af09bc2385d4a9745ab4c225fc.png',
   },
   {
     rank: 1,
@@ -1733,7 +1733,7 @@ export const HALL_OF_FAME_PODIUM: HallOfFamePodiumTrader[] = [
 /* Live XM Hall of Fame Table Rows (step_52.json & step_30.png) */
 export const HALL_OF_FAME_ROWS: HallOfFameRow[] = [
   { rank: 1, trader: 'zhuan', wins: 9, prizes: 27, earnings: 51900, podiums: 12, joined: '26/03/25', avatarVariant: 'zhuan' },
-  { rank: 2, trader: '600706523', wins: 2, prizes: 33, earnings: 48822, podiums: 10, joined: '26/03/25', avatarVariant: 'diamond', avatarUrl: 'https://cloud.xm-cdn.com/avatars/603509874/254172af09bc2385d4a9745ab4c225fc.png' },
+  { rank: 2, trader: '600706523', wins: 2, prizes: 33, earnings: 48822, podiums: 10, joined: '26/03/25', avatarVariant: 'diamond' },
   { rank: 3, trader: 'BN3fd', wins: 6, prizes: 26, earnings: 45663, podiums: 11, joined: '26/03/25', avatarVariant: 'bitcoin', avatarUrl: 'https://cloud.xm-cdn.com/avatars/601156415/6040e942628dccbff0e84f633a278941.png' },
   { rank: 4, trader: '1rQDr', wins: 3, prizes: 14, earnings: 34245, podiums: 7, joined: '26/03/25', avatarVariant: 'fox' },
   { rank: 5, trader: 'Amonette', wins: 1, prizes: 22, earnings: 30850, podiums: 7, joined: '26/03/25', avatarVariant: 'thai', avatarUrl: 'https://cloud.xm-cdn.com/avatars/600379257/c38173978c943ae1272a9f913359342a.png' },
@@ -1762,4 +1762,36 @@ export const HALL_OF_FAME_ROWS: HallOfFameRow[] = [
   { rank: 28, trader: 'VUnjR', wins: 1, prizes: 8, earnings: 12550, podiums: 2, joined: '26/03/25', avatarVariant: 'wolf', avatarUrl: 'https://cloud.xm-cdn.com/avatars/default/default_avatar_1.png' },
   { rank: 29, trader: 'T5S3c', wins: 1, prizes: 12, earnings: 12439, podiums: 2, joined: '26/03/25', avatarVariant: 'fox', avatarUrl: 'https://cloud.xm-cdn.com/avatars/default/default_avatar_2.png' },
   { rank: 30, trader: 'SxWYD', wins: 1, prizes: 15, earnings: 12430, podiums: 3, joined: '26/03/25', avatarVariant: 'bull', avatarUrl: 'https://cloud.xm-cdn.com/avatars/default/default_avatar_3.png' },
+];
+
+/* Live XM Competitions History Table Rows (step_97_shot_3.png & step_97.json) */
+export interface CompetitionHistoryRow {
+  id: string;
+  competition: string;
+  startDate: string;
+  endDate: string;
+  accountType: string;
+  rank: number;
+  prize: string;
+}
+
+export const COMPETITION_HISTORY_ROWS: CompetitionHistoryRow[] = [
+  {
+    id: 'hist-1',
+    competition: 'DEMO WEEKLY',
+    startDate: '05/08/26, 16:30',
+    endDate: '12/08/26, 16:30',
+    accountType: 'Standard',
+    rank: 4907,
+    prize: '$0',
+  },
+  {
+    id: 'hist-2',
+    competition: 'Tradearn Pro League',
+    startDate: '29/09/25, 14:30',
+    endDate: '04/10/25, 05:29',
+    accountType: 'Standard',
+    rank: 0,
+    prize: '$0',
+  },
 ];

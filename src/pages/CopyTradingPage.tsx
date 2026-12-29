@@ -51,7 +51,10 @@ function parseCopyTradingRouteFromHash(): ParsedCopyRoute {
   if (normalizedPath === 'copy-trading/manager-area') {
     return { topTab: 'manager', categoryTab, detailId: null };
   }
-  if (normalizedPath === 'copy-trading/portfolio') {
+  if (
+    normalizedPath === 'copy-trading/portfolio' ||
+    normalizedPath.startsWith('copy-trading/portfolio/')
+  ) {
     return { topTab: 'portfolio', categoryTab, detailId: null };
   }
 
@@ -131,6 +134,14 @@ export const CopyTradingPage: React.FC = () => {
   // Watchlist strategy IDs (starts empty matching step_57_shot_2_tab_watchlist_1440x900.png)
   const [watchlistIds, setWatchlistIds] = useState<string[]>([]);
 
+  // Portfolio sub-tabs (Matches step_93_shot_1.png: Subscriptions 0 | Positions 0 + Active | History)
+  const [portfolioSection, setPortfolioSection] = useState<'subscriptions' | 'positions'>(
+    'subscriptions'
+  );
+  const [subscriptionsView, setSubscriptionsView] = useState<'active' | 'history'>('active');
+  const [positionsView, setPositionsView] = useState<'open' | 'closed'>('open');
+  const [stoppedHistory, setStoppedHistory] = useState<CopiedStrategy[]>([]);
+
   // Copy Investment Modal (for Verified account flow)
   const [copyModalStrategy, setCopyModalStrategy] = useState<StrategyManager | null>(null);
   const [investAmount, setInvestAmount] = useState<string>('250');
@@ -202,7 +213,7 @@ export const CopyTradingPage: React.FC = () => {
     if (tab === 'strategies') {
       updateRouteHash(`#/copy-trading/strategies?tab=${categoryTab}`);
     } else if (tab === 'portfolio') {
-      updateRouteHash('#/copy-trading/portfolio');
+      updateRouteHash('#/copy-trading/portfolio/subscriptions');
     } else {
       updateRouteHash('#/copy-trading/manager-area');
     }
@@ -455,18 +466,17 @@ export const CopyTradingPage: React.FC = () => {
     handleSelectTopTab('portfolio');
   };
 
-  const totalInvested = useMemo(
-    () => copiedStrategies.reduce((acc, item) => acc + item.allocatedAmount, 0),
-    [copiedStrategies]
-  );
-
-  const totalFloatingPnl = useMemo(
-    () => copiedStrategies.reduce((acc, item) => acc + item.currentPnl, 0),
+  // Filter out any legacy demo seed IDs from older browser localStorage snapshots
+  const userCopiedStrategies = useMemo(
+    () =>
+      copiedStrategies.filter(
+        (c) => c.id !== 'copy-seed-1' && c.id !== 'copy-seed-2'
+      ),
     [copiedStrategies]
   );
 
   const handleTogglePause = (id: string) => {
-    const target = copiedStrategies.find((c) => c.id === id);
+    const target = userCopiedStrategies.find((c) => c.id === id);
     if (!target) return;
     const strat = strategyMap.get(target.strategyId);
     const nextStatus = target.status === 'Active' ? 'Paused' : 'Active';
@@ -481,9 +491,10 @@ export const CopyTradingPage: React.FC = () => {
   };
 
   const handleStopCopy = (id: string) => {
-    const target = copiedStrategies.find((c) => c.id === id);
+    const target = userCopiedStrategies.find((c) => c.id === id);
     if (!target) return;
     const strat = strategyMap.get(target.strategyId);
+    setStoppedHistory((prev) => [target, ...prev]);
     setCopiedStrategies((prev) => prev.filter((item) => item.id !== id));
 
     const returnUsd = Math.max(0, Number((target.allocatedAmount + target.currentPnl).toFixed(2)));
@@ -509,20 +520,20 @@ export const CopyTradingPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-[1102px] mx-auto px-[16px] desktop:px-0 pb-[44px]">
-      {/* Page Title (ctTitleBox: 1102x56 at y=67 -> flex items-center h-[56px]) */}
+    <div className="w-full max-w-[1150px] mx-auto px-[16px] desktop:px-[24px] pb-[44px]">
+      {/* Page Title (ctTitleBox: h=56 at y=67 -> flex items-center h-[56px]) */}
       <div className="h-[56px] flex items-center">
         <h1 className="text-[20px] desktop:text-[20px] font-semibold text-white leading-[24px] m-0">
           Copy Trading
         </h1>
       </div>
 
-      {/* Top-Level Copy Trading Underline Tabs: Strategies | Portfolio | Manager Area (ctTablistBox: h=32 at y=123) */}
-      <div className="mb-[14px]">
+      {/* Top-Level Copy Trading Underline Tabs: Strategies | Portfolio | Manager Area (ctTablistBox: h=32 at y=123, gap=12px) */}
+      <div className="mb-[16px]">
         <div
           role="tablist"
           aria-label="Copy Trading Sections"
-          className="inline-flex items-center gap-[20px] border-b border-[#1d263a]"
+          className="inline-flex items-center gap-[12px] border-b border-[#1d263a]"
         >
           {(
             [
@@ -895,7 +906,7 @@ export const CopyTradingPage: React.FC = () => {
               ) : (
                 <section
                   aria-label="Copy Trading Strategies"
-                  className="grid grid-cols-1 md:grid-cols-2 desktop:grid-cols-3 gap-[16px]"
+                  className="grid grid-cols-1 md:grid-cols-2 min-[1366px]:grid-cols-3 gap-[16px]"
                 >
                   {visibleStrategies.map((strategy) => {
                     const isPos = strategy.return1M >= 0;
@@ -911,7 +922,7 @@ export const CopyTradingPage: React.FC = () => {
                             handleOpenStrategyDetail(strategy);
                           }
                         }}
-                        className="rounded-[16px] bg-[#182136] border border-[#242e44] hover:border-[#364463] px-[16px] pt-[20px] pb-[24px] cursor-pointer transition-colors flex flex-col text-left focus:outline-none focus:border-[#2e90fa]"
+                        className="min-h-[436px] rounded-[16px] bg-[#161e31] border border-[#242e44] hover:border-[#364463] px-[16px] pt-[18px] pb-[18px] cursor-pointer transition-colors flex flex-col text-left focus:outline-none focus:border-[#2e90fa]"
                       >
                         {/* Card Header: 48x48 Avatar + Strategy Name / @handle + Vertically-Centered Rounded-full Risk Pill */}
                         <div className="flex items-center justify-between gap-[10px] min-h-[48px]">
@@ -994,9 +1005,9 @@ export const CopyTradingPage: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* 3-Column Footer: Fee | Investors | Drawdown (layout-third px-12px py-8px aligns vertically with stat boxes above) */}
-                        <div className="grid grid-cols-3 gap-[8px] text-left mt-auto">
-                          <div className="px-[12px] py-[8px]">
+                        {/* 3-Column Stats Row: Fee | Investors | Drawdown */}
+                        <div className="grid grid-cols-3 gap-[8px] text-left mb-[14px]">
+                          <div className="px-[4px] py-[4px]">
                             <div className="text-[12px] text-[#94a3b8] leading-[16px]">
                               Fee
                             </div>
@@ -1004,7 +1015,7 @@ export const CopyTradingPage: React.FC = () => {
                               {strategy.fee}%
                             </div>
                           </div>
-                          <div className="px-[12px] py-[8px]">
+                          <div className="px-[4px] py-[4px]">
                             <div className="text-[12px] text-[#94a3b8] leading-[16px]">
                               Investors
                             </div>
@@ -1012,7 +1023,7 @@ export const CopyTradingPage: React.FC = () => {
                               {strategy.investors.toLocaleString('en-US')}
                             </div>
                           </div>
-                          <div className="px-[12px] py-[8px]">
+                          <div className="px-[4px] py-[4px]">
                             <div className="text-[12px] text-[#94a3b8] leading-[16px]">
                               Drawdown
                             </div>
@@ -1021,6 +1032,18 @@ export const CopyTradingPage: React.FC = () => {
                             </div>
                           </div>
                         </div>
+
+                        {/* Full-Width 48px Blue Copy CTA Button (489x48 inside 523px card — Matches step_85_shot_1.png) */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openCopyModal(strategy);
+                          }}
+                          className="mt-auto pt-0 w-full h-[48px] rounded-[8px] bg-[#0b7eff] hover:bg-[#2e90fa] text-white text-[14px] font-semibold flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          Copy
+                        </button>
                       </article>
                     );
                   })}
@@ -1032,182 +1055,248 @@ export const CopyTradingPage: React.FC = () => {
       )}
 
       {/* ====================================================================
-          TAB 2: PORTFOLIO (Verified Account Active Copied Strategies)
+          TAB 2: PORTFOLIO (1:1 Match to step_93_shot_1.png — Subscriptions 0 | Positions 0)
           ==================================================================== */}
       {activeTab === 'portfolio' && (
         <section aria-label="Copy Trading Portfolio" className="flex flex-col gap-[16px]">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-[14px]">
-            <div className="rounded-[16px] bg-[#182032] border border-[#263147] p-[18px]">
-              <div className="text-[12px] text-[#94a3b8]">Total Invested</div>
-              <div className="text-[22px] font-semibold text-white tabular-nums mt-[4px]">
-                ${totalInvested.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-              </div>
-              <div className="text-[11.5px] text-[#64758b] mt-[4px]">
-                Investor Account #{selectedAccount.id} · Verified
-              </div>
-            </div>
+          {/* Top Pill Sub-Tabs: Subscriptions [0] | Positions [0] */}
+          <div role="tablist" aria-label="Portfolio sections" className="flex items-center gap-[8px]">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={portfolioSection === 'subscriptions'}
+              onClick={() => {
+                setPortfolioSection('subscriptions');
+                updateRouteHash('#/copy-trading/portfolio/subscriptions');
+              }}
+              className={`h-[38px] px-[16px] rounded-full text-[13.5px] font-semibold inline-flex items-center gap-[8px] transition-colors cursor-pointer ${
+                portfolioSection === 'subscriptions'
+                  ? 'bg-[#f8f9fd] text-[#0c111d]'
+                  : 'bg-[#1e273c] text-[#94a3b8] hover:text-white'
+              }`}
+            >
+              <span>Subscriptions</span>
+              <span className="min-w-[20px] h-[20px] px-[6px] rounded-full bg-[#9a4a06] text-white text-[11.5px] font-semibold inline-flex items-center justify-center leading-none tabular-nums">
+                {userCopiedStrategies.length}
+              </span>
+            </button>
 
-            <div className="rounded-[16px] bg-[#182032] border border-[#263147] p-[18px]">
-              <div className="text-[12px] text-[#94a3b8]">Floating P/L</div>
-              <div
-                className={`text-[22px] font-semibold tabular-nums mt-[4px] ${
-                  totalFloatingPnl >= 0 ? 'text-[#47cd89]' : 'text-[#f04438]'
-                }`}
-              >
-                {totalFloatingPnl >= 0 ? '+' : '-'}$
-                {Math.abs(totalFloatingPnl).toLocaleString('en-US', {
-                  minimumFractionDigits: 2,
-                })}
-              </div>
-              <div className="text-[11.5px] text-[#47cd89] tabular-nums mt-[4px]">
-                {totalInvested > 0
-                  ? `+${((totalFloatingPnl / totalInvested) * 100).toFixed(2)}% net return`
-                  : '0.00% net return'}
-              </div>
-            </div>
-
-            <div className="rounded-[16px] bg-[#182032] border border-[#263147] p-[18px]">
-              <div className="text-[12px] text-[#94a3b8]">Active Subscriptions</div>
-              <div className="text-[22px] font-semibold text-white tabular-nums mt-[4px]">
-                {copiedStrategies.filter((c) => c.status === 'Active').length} /{' '}
-                {copiedStrategies.length}
-              </div>
-              <div className="text-[11.5px] text-[#64758b] mt-[4px]">
-                Live trade mirroring enabled
-              </div>
-            </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={portfolioSection === 'positions'}
+              onClick={() => {
+                setPortfolioSection('positions');
+                updateRouteHash('#/copy-trading/portfolio/positions');
+              }}
+              className={`h-[38px] px-[16px] rounded-full text-[13.5px] font-semibold inline-flex items-center gap-[8px] transition-colors cursor-pointer ${
+                portfolioSection === 'positions'
+                  ? 'bg-[#f8f9fd] text-[#0c111d]'
+                  : 'bg-[#1e273c] text-[#94a3b8] hover:text-white'
+              }`}
+            >
+              <span>Positions</span>
+              <span className="min-w-[20px] h-[20px] px-[6px] rounded-full bg-[#b54708] text-white text-[11.5px] font-semibold inline-flex items-center justify-center leading-none tabular-nums">
+                0
+              </span>
+            </button>
           </div>
 
-          {copiedStrategies.length === 0 ? (
-            <div className="rounded-[16px] bg-[#182032] border border-[#263147] py-[56px] px-[20px] flex flex-col items-center justify-center text-center">
-              <ConcentricRingsEmptySvg size={136} />
-              <div className="mt-[20px] text-[14px] text-[#94a3b8]">
-                There&apos;s nothing here yet.
-              </div>
-              <button
-                type="button"
-                onClick={() => handleSelectTopTab('strategies')}
-                className="mt-[20px] h-[40px] px-[18px] rounded-[8px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
-              >
-                Explore Strategies
-              </button>
+          {/* Main Subscriptions / Positions Card */}
+          <div className="rounded-[16px] bg-[#161e31] border border-[#242f46] overflow-hidden">
+            {/* Card Header with Segmented Toggle */}
+            <div className="h-[64px] px-[24px] border-b border-[#242f46] flex items-center justify-between gap-[12px]">
+              <h2 className="text-[16px] font-medium text-white m-0">
+                {portfolioSection === 'subscriptions' ? 'Subscriptions' : 'Positions'}
+              </h2>
+
+              {portfolioSection === 'subscriptions' ? (
+                <div className="p-[3px] rounded-[8px] bg-[#101729] border border-[#263147] inline-flex items-center">
+                  {(['active', 'history'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setSubscriptionsView(mode)}
+                      className={`h-[30px] px-[16px] rounded-[6px] text-[13px] font-medium capitalize transition-colors cursor-pointer ${
+                        subscriptionsView === mode
+                          ? 'bg-[#3b475e] text-white'
+                          : 'text-[#cbd5e1] hover:text-white'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-[3px] rounded-[8px] bg-[#101729] border border-[#263147] inline-flex items-center">
+                  {(['open', 'closed'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setPositionsView(mode)}
+                      className={`h-[30px] px-[16px] rounded-[6px] text-[13px] font-medium capitalize transition-colors cursor-pointer ${
+                        positionsView === mode
+                          ? 'bg-[#3b475e] text-white'
+                          : 'text-[#cbd5e1] hover:text-white'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="flex flex-col gap-[14px]">
-              {copiedStrategies.map((item) => {
-                const strat = strategyMap.get(item.strategyId);
-                if (!strat) return null;
-                const isPaused = item.status === 'Paused';
 
-                return (
-                  <div
-                    key={item.id}
-                    className="rounded-[16px] bg-[#182032] border border-[#263147] p-[18px] flex flex-col gap-[14px]"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[12px]">
-                      <div
-                        onClick={() => handleOpenStrategyDetail(strat)}
-                        className="flex items-center gap-[12px] min-w-0 cursor-pointer"
-                      >
-                        <CopyTradingAvatar
-                          avatarUrl={strat.avatarUrl}
-                          variant={strat.avatarVariant}
-                          alt={strat.handle.replace(/^@/, '')}
-                          size={44}
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-[8px] flex-wrap">
-                            <span className="text-[15px] font-semibold text-white truncate hover:underline">
-                              {strat.name}
-                            </span>
-                            <span
-                              className={`h-[20px] px-[10px] rounded-full text-[11.5px] font-medium inline-flex items-center ${
-                                isPaused
-                                  ? 'bg-[#45270d] text-[#f79009]'
-                                  : 'bg-[#093824] text-[#47cd89]'
-                              }`}
-                            >
-                              {item.status}
-                            </span>
-                            <span
-                              className={`h-[20px] px-[10px] rounded-full text-[11.5px] font-medium inline-flex items-center ${getRiskPillClasses(
-                                strat.riskLevel
-                              )}`}
-                            >
-                              {strat.riskLevel}
-                            </span>
-                          </div>
-                          <div className="text-[12px] text-[#94a3b8] mt-[2px]">
-                            {strat.handle} · {item.copyMode} · Since {item.copiedSince}
-                          </div>
-                        </div>
-                      </div>
+            {/* Card Body */}
+            {portfolioSection === 'subscriptions' &&
+            subscriptionsView === 'active' &&
+            userCopiedStrategies.length > 0 ? (
+              <div className="p-[20px] flex flex-col gap-[14px]">
+                {userCopiedStrategies.map((item) => {
+                  const strat = strategyMap.get(item.strategyId);
+                  if (!strat) return null;
+                  const isPaused = item.status === 'Paused';
 
-                      <div className="flex items-center gap-[8px] shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => openCopyModal(strat)}
-                          className="h-[34px] px-[12px] rounded-[8px] bg-[#243046] hover:bg-[#2f3e59] text-white text-[12.5px] font-semibold transition-colors cursor-pointer"
-                        >
-                          + Add Funds
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePause(item.id)}
-                          className={`h-[34px] px-[12px] rounded-[8px] text-[12.5px] font-semibold transition-colors cursor-pointer ${
-                            isPaused
-                              ? 'bg-[#1570ef] hover:bg-[#2e90fa] text-white'
-                              : 'border border-[#334155] hover:bg-white/[0.05] text-[#cbd5e1]'
-                          }`}
-                        >
-                          {isPaused ? 'Resume' : 'Pause'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleStopCopy(item.id)}
-                          className="h-[34px] px-[12px] rounded-[8px] bg-[#48181d] hover:bg-[#5f1f26] text-[#f97066] text-[12.5px] font-semibold transition-colors cursor-pointer"
-                        >
-                          Stop
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-[8px]">
-                      <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
-                        <div className="text-[11.5px] text-[#94a3b8]">Invested</div>
-                        <div className="text-[15px] font-semibold text-white tabular-nums mt-[2px]">
-                          ${item.allocatedAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                        </div>
-                      </div>
-                      <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
-                        <div className="text-[11.5px] text-[#94a3b8]">Floating P/L</div>
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-[14px] bg-[#182136] border border-[#263147] p-[18px] flex flex-col gap-[14px]"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[12px]">
                         <div
-                          className={`text-[15px] font-semibold tabular-nums mt-[2px] ${
-                            item.currentPnl >= 0 ? 'text-[#47cd89]' : 'text-[#f04438]'
-                          }`}
+                          onClick={() => handleOpenStrategyDetail(strat)}
+                          className="flex items-center gap-[12px] min-w-0 cursor-pointer"
                         >
-                          {item.currentPnl >= 0 ? '+' : '-'}$
-                          {Math.abs(item.currentPnl).toFixed(2)}
+                          <CopyTradingAvatar
+                            avatarUrl={strat.avatarUrl}
+                            variant={strat.avatarVariant}
+                            alt={strat.handle.replace(/^@/, '')}
+                            size={44}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-[8px] flex-wrap">
+                              <span className="text-[15px] font-semibold text-white truncate hover:underline">
+                                {strat.name}
+                              </span>
+                              <span
+                                className={`h-[20px] px-[10px] rounded-full text-[11.5px] font-medium inline-flex items-center ${
+                                  isPaused
+                                    ? 'bg-[#45270d] text-[#f79009]'
+                                    : 'bg-[#093824] text-[#47cd89]'
+                                }`}
+                              >
+                                {item.status}
+                              </span>
+                              <span
+                                className={`h-[20px] px-[10px] rounded-full text-[11.5px] font-medium inline-flex items-center ${getRiskPillClasses(
+                                  strat.riskLevel
+                                )}`}
+                              >
+                                {strat.riskLevel}
+                              </span>
+                            </div>
+                            <div className="text-[12px] text-[#94a3b8] mt-[2px]">
+                              {strat.handle} · {item.copyMode} · Since {item.copiedSince}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-[8px] shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openCopyModal(strat)}
+                            className="h-[34px] px-[12px] rounded-[8px] bg-[#243046] hover:bg-[#2f3e59] text-white text-[12.5px] font-semibold transition-colors cursor-pointer"
+                          >
+                            + Add Funds
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePause(item.id)}
+                            className={`h-[34px] px-[12px] rounded-[8px] text-[12.5px] font-semibold transition-colors cursor-pointer ${
+                              isPaused
+                                ? 'bg-[#0b7eff] hover:bg-[#2e90fa] text-white'
+                                : 'border border-[#334155] hover:bg-white/[0.05] text-[#cbd5e1]'
+                            }`}
+                          >
+                            {isPaused ? 'Resume' : 'Pause'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStopCopy(item.id)}
+                            className="h-[34px] px-[12px] rounded-[8px] bg-[#48181d] hover:bg-[#5f1f26] text-[#f97066] text-[12.5px] font-semibold transition-colors cursor-pointer"
+                          >
+                            Stop
+                          </button>
                         </div>
                       </div>
-                      <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
-                        <div className="text-[11.5px] text-[#94a3b8]">Return</div>
-                        <div className="text-[15px] font-semibold text-[#47cd89] tabular-nums mt-[2px]">
-                          +{item.currentPnlPercent.toFixed(2)}%
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-[8px]">
+                        <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
+                          <div className="text-[11.5px] text-[#94a3b8]">Invested</div>
+                          <div className="text-[15px] font-semibold text-white tabular-nums mt-[2px]">
+                            ${item.allocatedAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </div>
                         </div>
-                      </div>
-                      <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
-                        <div className="text-[11.5px] text-[#94a3b8]">Stop-Loss</div>
-                        <div className="text-[15px] font-semibold text-[#f79009] tabular-nums mt-[2px]">
-                          -{item.stopLossPercent}%
+                        <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
+                          <div className="text-[11.5px] text-[#94a3b8]">Floating P/L</div>
+                          <div
+                            className={`text-[15px] font-semibold tabular-nums mt-[2px] ${
+                              item.currentPnl >= 0 ? 'text-[#47cd89]' : 'text-[#f04438]'
+                            }`}
+                          >
+                            {item.currentPnl >= 0 ? '+' : '-'}$
+                            {Math.abs(item.currentPnl).toFixed(2)}
+                          </div>
+                        </div>
+                        <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
+                          <div className="text-[11.5px] text-[#94a3b8]">Return</div>
+                          <div className="text-[15px] font-semibold text-[#47cd89] tabular-nums mt-[2px]">
+                            +{item.currentPnlPercent.toFixed(2)}%
+                          </div>
+                        </div>
+                        <div className="rounded-[8px] border border-[#28334a] px-[12px] py-[10px]">
+                          <div className="text-[11.5px] text-[#94a3b8]">Stop-Loss</div>
+                          <div className="text-[15px] font-semibold text-[#f79009] tabular-nums mt-[2px]">
+                            -{item.stopLossPercent}%
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            ) : portfolioSection === 'subscriptions' &&
+              subscriptionsView === 'history' &&
+              stoppedHistory.length > 0 ? (
+              <div className="p-[20px] flex flex-col gap-[10px]">
+                {stoppedHistory.map((item) => {
+                  const strat = strategyMap.get(item.strategyId);
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-[12px] bg-[#182136] border border-[#263147] px-[16px] py-[14px] flex items-center justify-between"
+                    >
+                      <span className="text-[14px] font-semibold text-white">
+                        {strat?.name ?? item.strategyId}
+                      </span>
+                      <span className="text-[13px] text-[#94a3b8] tabular-nums">
+                        Stopped · ${item.allocatedAmount.toFixed(2)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="min-h-[430px] py-[72px] px-[24px] flex flex-col items-center justify-center text-center">
+                <ConcentricRingsEmptySvg size={148} />
+                <div className="mt-[24px] text-[13.5px] leading-[20px] text-[#94a3b8]">
+                  {portfolioSection === 'subscriptions' && subscriptionsView === 'active'
+                    ? "You don't have any active subscription yet. Visit strategies to find the best for you."
+                    : "There's nothing here yet."}
+                </div>
+              </div>
+            )}
+          </div>
         </section>
       )}
 
@@ -1246,10 +1335,10 @@ export const CopyTradingPage: React.FC = () => {
 
             {/* Body */}
             <div className="flex-1 overflow-y-auto xm-scroll-container px-[24px] py-[8px] flex flex-col gap-[20px]">
-              {/* Strategy type */}
+              {/* Strategy type (h=32 pills matching step_87_shot_1.png) */}
               <section className="flex flex-col gap-[12px]">
                 <label className="text-[14px] font-medium text-white">Strategy type</label>
-                <div className="flex flex-wrap items-center gap-[8px]">
+                <div className="flex flex-wrap items-center gap-[6px]">
                   {(['Human', 'Algo', 'Supervised Algo'] as const).map((tp) => {
                     const active = draftTypes.includes(tp);
                     return (
@@ -1262,7 +1351,7 @@ export const CopyTradingPage: React.FC = () => {
                             prev.includes(tp) ? prev.filter((x) => x !== tp) : [...prev, tp]
                           )
                         }
-                        className={`h-[36px] px-[16px] rounded-full text-[13.5px] font-medium transition-colors cursor-pointer ${
+                        className={`h-[32px] px-[16px] rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
                           active
                             ? 'bg-[#f8f9fd] text-[#0c111d]'
                             : 'bg-[#1e273c] hover:bg-[#27324b] text-[#cbd5e1]'
@@ -1277,75 +1366,86 @@ export const CopyTradingPage: React.FC = () => {
 
               <hr className="border-0 border-t border-[#1d263a] m-0" />
 
-              {/* Sliders: Risk score (0..10), Fees (0%..50%), Min. Investment (0..1000) */}
+              {/* Sliders: Risk score (0..10), Fees (0%..50%), Min. Investment (0..1000) with hollow white-ring thumb */}
               <section className="flex flex-col gap-[22px]">
-                <div>
-                  <div className="text-[14px] font-medium text-white mb-[8px]">
-                    Risk score
-                  </div>
-                  <div className="flex items-center justify-between text-[13px] text-[#94a3b8] mb-[8px] tabular-nums">
-                    <span>0</span>
-                    <span>{draftMinRisk > 0 ? `≤ ${draftMinRisk}` : '10'}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={10}
-                    step={1}
-                    value={draftMinRisk}
-                    onChange={(e) => setDraftMinRisk(Number(e.target.value))}
-                    aria-label="Risk score"
-                    className="w-full accent-white cursor-pointer"
-                  />
-                </div>
-
-                <div>
-                  <div className="text-[14px] font-medium text-white mb-[8px]">Fees</div>
-                  <div className="flex items-center justify-between text-[13px] text-[#94a3b8] mb-[8px] tabular-nums">
-                    <span>0%</span>
-                    <span>{draftMinFee > 0 ? `≤ ${draftMinFee}%` : '50%'}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={50}
-                    step={5}
-                    value={draftMinFee}
-                    onChange={(e) => setDraftMinFee(Number(e.target.value))}
-                    aria-label="Fees"
-                    className="w-full accent-white cursor-pointer"
-                  />
-                </div>
-
-                <div>
-                  <div className="text-[14px] font-medium text-white mb-[8px]">
-                    Min. Investment
-                  </div>
-                  <div className="flex items-center justify-between text-[13px] text-[#94a3b8] mb-[8px] tabular-nums">
-                    <span>0</span>
-                    <span>{draftMinInv > 0 ? `≤ $${draftMinInv}` : '1000'}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1000}
-                    step={50}
-                    value={draftMinInv}
-                    onChange={(e) => setDraftMinInv(Number(e.target.value))}
-                    aria-label="Min. Investment"
-                    className="w-full accent-white cursor-pointer"
-                  />
-                </div>
+                {[
+                  {
+                    label: 'Risk score',
+                    min: 0,
+                    max: 10,
+                    step: 1,
+                    val: draftMinRisk,
+                    setVal: setDraftMinRisk,
+                    leftTxt: '0',
+                    rightTxt: draftMinRisk > 0 ? `≤ ${draftMinRisk}` : '10',
+                  },
+                  {
+                    label: 'Fees',
+                    min: 0,
+                    max: 50,
+                    step: 5,
+                    val: draftMinFee,
+                    setVal: setDraftMinFee,
+                    leftTxt: '0%',
+                    rightTxt: draftMinFee > 0 ? `≤ ${draftMinFee}%` : '50%',
+                  },
+                  {
+                    label: 'Min. Investment',
+                    min: 0,
+                    max: 1000,
+                    step: 50,
+                    val: draftMinInv,
+                    setVal: setDraftMinInv,
+                    leftTxt: '0',
+                    rightTxt: draftMinInv > 0 ? `≤ $${draftMinInv}` : '1000',
+                  },
+                ].map((sl) => {
+                  const pct = ((sl.val - sl.min) / (sl.max - sl.min)) * 100;
+                  return (
+                    <div key={sl.label}>
+                      <div className="text-[14px] font-medium text-white mb-[8px]">
+                        {sl.label}
+                      </div>
+                      <div className="flex items-center justify-between text-[13px] text-[#94a3b8] mb-[10px] tabular-nums">
+                        <span>{sl.leftTxt}</span>
+                        <span>{sl.rightTxt}</span>
+                      </div>
+                      <div className="relative h-[20px] flex items-center">
+                        <div className="w-full h-[3px] rounded-full bg-[#263147] overflow-hidden">
+                          <div
+                            className="h-full bg-[#0b7eff]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span
+                          aria-hidden="true"
+                          style={{ left: `calc(${pct}% - ${(pct / 100) * 20}px)` }}
+                          className="pointer-events-none absolute w-[20px] h-[20px] rounded-full border-[4px] border-white bg-[#101729] shadow"
+                        />
+                        <input
+                          type="range"
+                          min={sl.min}
+                          max={sl.max}
+                          step={sl.step}
+                          value={sl.val}
+                          onChange={(e) => sl.setVal(Number(e.target.value))}
+                          aria-label={sl.label}
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </section>
 
               <hr className="border-0 border-t border-[#1d263a] m-0" />
 
-              {/* Trading Frequency */}
+              {/* Trading Frequency (h=32 pills matching step_87_shot_1.png) */}
               <section className="flex flex-col gap-[12px]">
                 <label className="text-[14px] font-medium text-white">
                   Trading Frequency
                 </label>
-                <div className="grid grid-cols-3 gap-[8px]">
+                <div className="grid grid-cols-3 gap-[6px]">
                   {(['Low', 'Medium', 'High'] as const).map((freq) => {
                     const active = draftFrequencies.includes(freq);
                     return (
@@ -1360,7 +1460,7 @@ export const CopyTradingPage: React.FC = () => {
                               : [...prev, freq]
                           )
                         }
-                        className={`h-[36px] rounded-full text-[13.5px] font-medium transition-colors cursor-pointer ${
+                        className={`h-[32px] rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
                           active
                             ? 'bg-[#f8f9fd] text-[#0c111d]'
                             : 'bg-[#1e273c] hover:bg-[#27324b] text-[#cbd5e1]'
@@ -1374,8 +1474,8 @@ export const CopyTradingPage: React.FC = () => {
               </section>
             </div>
 
-            {/* Footer: Reset (left) + Save (right) */}
-            <div className="px-[24px] py-[18px] border-t border-[#1d263a] flex items-center justify-between gap-[16px] shrink-0">
+            {/* Footer: Reset (132x40 left) + Save (128x40 right), no top divider matching step_87_shot_1.png */}
+            <div className="px-[24px] py-[20px] flex items-center justify-between gap-[16px] shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1385,7 +1485,7 @@ export const CopyTradingPage: React.FC = () => {
                   setDraftMinInv(0);
                   setDraftFrequencies([]);
                 }}
-                className="w-[120px] h-[40px] rounded-[8px] border border-[#b9c9df]/[0.4] hover:bg-white/[0.06] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                className="w-[132px] h-[40px] rounded-[8px] border border-[#334155] hover:bg-white/[0.06] text-white text-[14px] font-semibold transition-colors cursor-pointer"
               >
                 Reset
               </button>
@@ -1399,7 +1499,7 @@ export const CopyTradingPage: React.FC = () => {
                   setAppliedFrequencies(draftFrequencies);
                   setFiltersDrawerOpen(false);
                 }}
-                className="w-[120px] h-[40px] rounded-[8px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                className="w-[128px] h-[40px] rounded-[8px] bg-[#0b7eff] hover:bg-[#2e90fa] text-white text-[14px] font-semibold transition-colors cursor-pointer"
               >
                 Save
               </button>

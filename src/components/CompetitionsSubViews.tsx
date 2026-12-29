@@ -383,11 +383,11 @@ export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({
         </button>
       </div>
 
-      {/* 2-Column Split Row: 527x539 Left Video Banner + 559x539 Right Scrollable Panel */}
+      {/* 2-Column Split Row: 50/50 Equal Columns at 1280x800 (523px + 16px + 523px = 1062px matching step_97_shot_1.png) */}
       <div className="flex flex-col desktop:flex-row gap-[16px] items-stretch">
-        {/* LEFT 527x539 ANIMATED VIDEO CARD */}
+        {/* LEFT ANIMATED VIDEO CARD */}
         <div
-          className="w-full desktop:w-[527px] h-[500px] desktop:h-[539px] shrink-0 rounded-[20px] overflow-hidden relative flex flex-col justify-end select-none"
+          className="w-full desktop:flex-1 desktop:min-w-0 h-[500px] desktop:h-[539px] rounded-[20px] overflow-hidden relative flex flex-col justify-end select-none"
           style={{ backgroundColor: competition.gradientColor }}
         >
           {!videoFailed ? (
@@ -449,8 +449,8 @@ export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({
           </div>
         </div>
 
-        {/* RIGHT 559x539 SCROLLABLE DETAILS CARD */}
-        <div className="w-full desktop:w-[559px] desktop:h-[539px] rounded-[20px] bg-[#161f31] border border-white/[0.06] p-[24px] overflow-y-auto xm-scroll-container">
+        {/* RIGHT SCROLLABLE DETAILS CARD */}
+        <div className="w-full desktop:flex-1 desktop:min-w-0 desktop:h-[539px] rounded-[20px] bg-[#161f31] border border-white/[0.06] p-[24px] overflow-y-auto xm-scroll-container">
           {/* Status Badge: LIVE (red) or UPCOMING (blue) */}
           <div>
             {competition.status === 'in-progress' ? (
@@ -771,15 +771,21 @@ const HallOfFameAvatar: React.FC<{
         <defs>
           <linearGradient id="hof-zhuan-bg" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#64748b" />
-            <stop offset="100%" stopColor="#1e293b" />
+            <stop offset="60%" stopColor="#334155" />
+            <stop offset="100%" stopColor="#0f172a" />
           </linearGradient>
         </defs>
         <circle cx="32" cy="32" r="32" fill="url(#hof-zhuan-bg)" />
-        {/* Stylized hooded trader portrait matching @zhuan */}
-        <path d="M12 62 C14 45 22 40 32 40 C42 40 50 45 52 62 Z" fill="#0f172a" />
-        <ellipse cx="32" cy="27" rx="11" ry="12.5" fill="#e2c6b0" />
-        <path d="M19 24 C20 12 44 12 45 24 C41 18 24 18 19 24 Z" fill="#111827" />
-        <rect x="18" y="18" width="28" height="4" rx="2" fill="#1f2937" />
+        {/* Detailed dark jacket + white collar + dark cap portrait matching @zhuan */}
+        <path d="M9 62C12 45 20 39 32 39C44 39 52 45 55 62Z" fill="#111827" />
+        <polygon points="27,40 32,50 37,40" fill="#e2e8f0" />
+        <ellipse cx="32" cy="27.5" rx="10.5" ry="12" fill="#dfc1aa" />
+        {/* Subtle facial shading & brows */}
+        <path d="M26 26.5H29.5M34.5 26.5H38" stroke="#334155" strokeWidth="1.3" strokeLinecap="round" />
+        <path d="M30 33.5C31.2 34.2 32.8 34.2 34 33.5" stroke="#8c6751" strokeWidth="1.2" strokeLinecap="round" fill="none" />
+        {/* Dark cap & visor */}
+        <path d="M20.5 23.5C21 12.5 43 12.5 43.5 23.5Z" fill="#0f172a" />
+        <path d="M18 22.5C24 19.5 39 19.5 45 23C38 21.5 25 21.5 18 22.5Z" fill="#1e293b" stroke="#090d16" strokeWidth="1" />
       </svg>
     );
   }
@@ -793,10 +799,18 @@ const HallOfFameAvatar: React.FC<{
         className="rounded-full shrink-0 block"
         aria-hidden="true"
       >
-        <circle cx="32" cy="32" r="32" fill="#1c1926" />
-        <polygon points="18,22 46,22 54,31 32,52 10,31" fill="#7f1d1d" stroke="#ef4444" strokeWidth="1.5" />
-        <polygon points="24,22 40,22 32,52" fill="#991b1b" opacity="0.7" />
-        <line x1="10" y1="31" x2="54" y2="31" stroke="#f87171" strokeWidth="1.2" opacity="0.6" />
+        <circle cx="32" cy="32" r="32" fill="#171422" />
+        {/* Multi-faceted crimson ruby diamond matching step_97_shot_2.png #2 */}
+        <polygon points="18,16 46,16 56,28 32,54 8,28" fill="#b91c1c" />
+        <polygon points="18,16 26,28 8,28" fill="#ef4444" />
+        <polygon points="26,28 38,28 46,16 18,16" fill="#f87171" />
+        <polygon points="38,28 56,28 46,16" fill="#991b1b" />
+        <polygon points="8,28 26,28 32,54" fill="#dc2626" />
+        <polygon points="26,28 38,28 32,54" fill="#991b1b" />
+        <polygon points="38,28 56,28 32,54" fill="#7f1d1d" />
+        <polygon points="18,16 46,16 56,28 32,54 8,28" fill="none" stroke="#fca5a5" strokeWidth="1" opacity="0.55" />
+        <circle cx="13" cy="19" r="1.4" fill="#fbbf24" />
+        <circle cx="49" cy="45" r="1.5" fill="#fbbf24" />
       </svg>
     );
   }
@@ -810,9 +824,10 @@ const HallOfFameAvatar: React.FC<{
         className="rounded-full shrink-0 block"
         aria-hidden="true"
       >
-        <circle cx="32" cy="32" r="31" fill="#1c1608" stroke="#d97706" strokeWidth="2" />
-        <circle cx="32" cy="32" r="24" fill="none" stroke="#f59e0b" strokeWidth="1.4" strokeDasharray="3 2" />
-        <text x="32" y="41" textAnchor="middle" fill="#f59e0b" fontSize="27" fontWeight="900">
+        <circle cx="32" cy="32" r="30.5" fill="#120f07" stroke="#f59e0b" strokeWidth="2.2" />
+        <circle cx="32" cy="32" r="25" fill="none" stroke="#d97706" strokeWidth="1.3" strokeDasharray="2.5 2" />
+        <circle cx="32" cy="32" r="20.5" fill="none" stroke="#b45309" strokeWidth="1" />
+        <text x="32" y="41" textAnchor="middle" fill="#f59e0b" fontSize="26" fontWeight="900">
           ₿
         </text>
       </svg>
@@ -972,7 +987,7 @@ export const HallOfFameView: React.FC = () => {
     <section aria-label="Hall of Fame" className="w-full pt-[16px]">
       {/* Dark "Hall of Fame" Spotlight Hero Header */}
       <div
-        className="w-full h-[250px] rounded-[24px] bg-black relative overflow-hidden flex items-start justify-center pt-[46px]"
+        className="w-full h-[276px] rounded-[24px] bg-black relative overflow-hidden flex items-start justify-center pt-[46px]"
         style={{
           backgroundImage:
             'radial-gradient(ellipse 52% 80% at 28% 68%, rgba(56, 89, 138, 0.42) 0%, rgba(0, 0, 0, 0) 72%)',
@@ -983,9 +998,14 @@ export const HallOfFameView: React.FC = () => {
         </h2>
       </div>
 
-      {/* 3 Overlapping Glowing Podium Cards: #2 (Left) | #1 (Center, Taller) | #3 (Right) */}
-      <div className="-mt-[106px] relative z-10 grid grid-cols-1 desktop:grid-cols-3 gap-[18px] items-end px-[6px] mb-[36px]">
-        {HALL_OF_FAME_PODIUM.map((p) => {
+      {/* Overlapping Glowing Podium Cards:
+          - At 1280x800 (<1400px): Pyramid layout (#1 centered on top, #2 & #3 side-by-side below) matching step_97_shot_2.png!
+          - At >=1400px: 3-column podium (#2 left | #1 center | #3 right) matching wide 1440p view! */}
+      {(() => {
+        const firstTrader = HALL_OF_FAME_PODIUM.find((p) => p.rank === 1) ?? HALL_OF_FAME_PODIUM[1];
+        const runnersPodium = HALL_OF_FAME_PODIUM.filter((p) => p.rank !== 1);
+
+        const renderPodiumCard = (p: (typeof HALL_OF_FAME_PODIUM)[number]) => {
           const isFirst = p.rank === 1;
           const isSecond = p.rank === 2;
 
@@ -996,10 +1016,10 @@ export const HallOfFameView: React.FC = () => {
               : 'from-[#9a3412] to-[#ea580c]';
 
           const borderColor = isFirst
-            ? 'border-[#f59e0b]/80'
+            ? 'border-[#f59e0b]/85'
             : isSecond
-              ? 'border-[#64748b]/60'
-              : 'border-[#c2410c]/75';
+              ? 'border-[#64748b]/65'
+              : 'border-[#c2410c]/80';
 
           const watermarkShadow = isFirst
             ? 'rgb(253, 176, 34) 0px 0px 4px, rgb(253, 176, 34) 0px 0px 4px, rgba(253, 176, 34, 0.5) 0px 0px 8px'
@@ -1008,27 +1028,23 @@ export const HallOfFameView: React.FC = () => {
               : 'rgb(234, 88, 12) 0px 0px 4px, rgb(234, 88, 12) 0px 0px 4px, rgba(234, 88, 12, 0.45) 0px 0px 8px';
 
           return (
-            <div key={p.rank} className="relative">
-              {/* Outer Ambient Neon Blur */}
+            <div key={p.rank} className="relative w-full">
               <div
-                className={`rounded-[26px] blur-[10px] opacity-25 bg-gradient-to-r ${glowGradient} absolute -inset-[3px] pointer-events-none`}
+                className={`rounded-[26px] blur-[12px] opacity-30 bg-gradient-to-r ${glowGradient} absolute -inset-[3px] pointer-events-none`}
               />
 
-              {/* Card Surface */}
               <div
-                className={`relative rounded-[24px] bg-[#131b2e] border ${borderColor} p-[20px] flex flex-col justify-between ${
-                  isFirst ? 'h-[330px]' : 'h-[303px]'
+                className={`relative rounded-[24px] bg-[#0e1526] border ${borderColor} p-[20px] flex flex-col justify-between ${
+                  isFirst ? 'h-[324px]' : 'h-[303px]'
                 }`}
               >
-                {/* Neon Outlined Rank Watermark (#1 / #2 / #3) */}
                 <span
-                  className="absolute top-[18px] right-[22px] text-[48px] leading-none font-extrabold text-[#131b2e] select-none pointer-events-none"
+                  className="absolute top-[20px] right-[24px] text-[46px] leading-none font-extrabold text-[#0e1526] select-none pointer-events-none"
                   style={{ textShadow: watermarkShadow }}
                 >
                   #{p.rank}
                 </span>
 
-                {/* Top Avatar + Handle + Joined */}
                 <div className="w-full flex flex-col items-center pt-[4px]">
                   <HallOfFameAvatar
                     variant={p.avatarVariant}
@@ -1049,41 +1065,39 @@ export const HallOfFameView: React.FC = () => {
                   </div>
                 </div>
 
-                {/* 3 Metrics Row: Prizes | Wins | Earnings */}
                 <div className="flex w-full items-center justify-between px-[4px]">
                   <div className="flex items-center gap-[7px]">
                     <HofAwardIcon />
                     <div>
-                      <div className="text-[17px] leading-[22px] font-semibold text-white tabular-nums">
+                      <div className="text-[16px] leading-[22px] font-semibold text-white tabular-nums">
                         {p.prizes}
                       </div>
-                      <div className="text-[13px] leading-[18px] text-[#94a3b8]">Prizes</div>
+                      <div className="text-[12.5px] leading-[17px] text-[#94a3b8]">Prizes</div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-[7px]">
                     <HofTrophyIcon />
                     <div>
-                      <div className="text-[17px] leading-[22px] font-semibold text-white tabular-nums">
+                      <div className="text-[16px] leading-[22px] font-semibold text-white tabular-nums">
                         {p.winsDisplay}
                       </div>
-                      <div className="text-[13px] leading-[18px] text-[#94a3b8]">Wins</div>
+                      <div className="text-[12.5px] leading-[17px] text-[#94a3b8]">Wins</div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-[7px]">
                     <HofDollarCircleIcon />
                     <div>
-                      <div className="text-[17px] leading-[22px] font-semibold text-white tabular-nums">
+                      <div className="text-[16px] leading-[22px] font-semibold text-white tabular-nums">
                         ${p.earningsDisplay}
                       </div>
-                      <div className="text-[13px] leading-[18px] text-[#94a3b8]">Earnings</div>
+                      <div className="text-[12.5px] leading-[17px] text-[#94a3b8]">Earnings</div>
                     </div>
                   </div>
                 </div>
 
-                {/* Bottom Podiums Pill */}
-                <div className="w-full h-[36px] rounded-full bg-[#94a3b8]/[0.12] flex items-center justify-center gap-[6px] text-[14px] font-semibold text-white">
+                <div className="w-full h-[38px] rounded-full bg-[#94a3b8]/[0.12] flex items-center justify-center gap-[6px] text-[14px] font-semibold text-white">
                   <HofFlameIcon />
                   <span className="tabular-nums">{p.podiums}</span>
                   <span>Podiums</span>
@@ -1091,8 +1105,25 @@ export const HallOfFameView: React.FC = () => {
               </div>
             </div>
           );
-        })}
-      </div>
+        };
+
+        return (
+          <>
+            {/* Pyramid layout at <1400px (1280x800 exact match to step_97_shot_2.png) */}
+            <div className="-mt-[132px] relative z-10 flex flex-col items-center gap-[20px] mb-[36px] min-[1400px]:hidden">
+              <div className="w-full max-w-[324px]">{renderPodiumCard(firstTrader)}</div>
+              <div className="w-full max-w-[668px] grid grid-cols-1 md:grid-cols-2 gap-[20px]">
+                {runnersPodium.map((p) => renderPodiumCard(p))}
+              </div>
+            </div>
+
+            {/* 3-across layout at >=1400px */}
+            <div className="hidden min-[1400px]:grid -mt-[106px] relative z-10 grid-cols-3 gap-[18px] items-end px-[6px] mb-[36px]">
+              {HALL_OF_FAME_PODIUM.map((p) => renderPodiumCard(p))}
+            </div>
+          </>
+        );
+      })()}
 
       {/* 6-Column Sortable Hall of Fame Leaderboard Table (step_30.png) */}
       <div className="w-full overflow-x-auto">

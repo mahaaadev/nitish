@@ -299,20 +299,21 @@ export const CopyTradingAvatar: React.FC<{
           width={size}
           height={size}
           viewBox="0 0 48 48"
-          className="rounded-full shrink-0 block overflow-hidden"
+          className="shrink-0 block"
           aria-hidden="true"
         >
-          <circle cx="24" cy="24" r="24" fill="#182238" />
-          <g transform="translate(6, 7)">
-            <polygon points="18,28 3,20 17,12 33,20" fill="#991b1b" />
-            <polygon points="18,24.5 3,16.5 17,8.5 33,16.5" fill="#dc2626" />
+          {/* Full-bleed isometric stack of red-orange banknotes with gold currency band (default_avatar_1.png) */}
+          <g transform="translate(3, 5)">
+            <polygon points="21,34 3,23 21,12 39,23" fill="#7f1d1d" stroke="#0b0f19" strokeWidth="1.2" />
+            <polygon points="21,29.5 3,18.5 21,7.5 39,18.5" fill="#dc2626" stroke="#0b0f19" strokeWidth="1.2" />
             <polygon
-              points="18,21 3,13 17,5 33,13"
-              fill="#f87171"
-              stroke="#fef2f2"
-              strokeWidth="0.9"
+              points="21,25 3,14 21,3 39,14"
+              fill="#f97316"
+              stroke="#0b0f19"
+              strokeWidth="1.2"
             />
-            <polygon points="13,16 18,18.8 23,16 23,26 18,28.8 13,26" fill="#fbbf24" />
+            <polygon points="11,13.5 21,8 31,13.5 21,19" fill="#fed7aa" opacity="0.85" />
+            <polygon points="15,17.5 21,21 27,17.5 27,30.5 21,34 15,30.5" fill="#fbbf24" stroke="#78350f" strokeWidth="0.9" />
           </g>
         </svg>
       );
@@ -551,8 +552,8 @@ export const StrategyDetailView: React.FC<{
         </button>
       </div>
 
-      {/* Top Profile Hero Card with 83x83 Centered Overlapping Avatar */}
-      <div className="mt-[46px] rounded-[16px] bg-[#182032] border border-[#263147] pt-[52px] pb-[22px] px-[24px] relative">
+      {/* Top Profile Hero Card with 83x83 Centered Overlapping Avatar (Matches step_89_shot_1.png) */}
+      <div className="mt-[42px] rounded-[16px] bg-[#161e31] border border-[#242f46] pt-[50px] pb-[20px] px-[20px] relative">
         <div className="absolute -top-[41px] left-1/2 -translate-x-1/2">
           <CopyTradingAvatar
             avatarUrl={strategy.avatarUrl}
@@ -572,93 +573,76 @@ export const StrategyDetailView: React.FC<{
           </div>
         </div>
 
-        {/* Strategy Type Badge (left) | Return 1M + QR + Star + Copy CTA (right) */}
-        <div className="mt-[10px] flex flex-wrap items-center justify-between gap-[12px]">
-          <span className="h-[28px] px-[10px] rounded-[8px] border border-[#3a4763] bg-[#182032] text-white text-[12px] font-medium inline-flex items-center gap-[6px]">
-            <svg viewBox="0 0 16 16" className="w-[13px] h-[13px] text-white" fill="currentColor">
-              <circle cx="8" cy="5" r="2.7" />
-              <path d="M3.2 13.5C3.2 10.9 5.3 9.2 8 9.2C10.7 9.2 12.8 10.9 12.8 13.5H3.2Z" />
-            </svg>
-            <span>{strategy.strategyType}</span>
-          </span>
-
-          <div className="flex items-center gap-[8px] flex-wrap">
-            <div className="text-right mr-[6px]">
-              <div className="text-[11.5px] leading-[15px] text-[#94a3b8]">Return 1M</div>
-              <div
-                className={`text-[18px] leading-[22px] font-semibold tabular-nums ${
-                  isPositive ? 'text-[#47cd89]' : 'text-[#f04438]'
-                }`}
-              >
-                {formatReturnPct(strategy.return1M)}
-              </div>
-            </div>
-
-            {/* 40x40 QR Share Button */}
-            <button
-              type="button"
-              aria-label="Share strategy QR code"
-              title="Share QR code"
-              onClick={() => setQrOpen(true)}
-              className="w-[40px] h-[40px] rounded-[8px] bg-[#2c364c] hover:bg-[#37435e] text-white flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
-                <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4" stroke="currentColor" strokeWidth="1.9" />
-                <rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4" stroke="currentColor" strokeWidth="1.9" />
-                <rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4" stroke="currentColor" strokeWidth="1.9" />
-                <path
-                  d="M14 14H16.5V16.5H14V14ZM18 14H20.5V16.5M14 18.5V20.5H16.5M18 18.5H20.5V20.5H18"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-
-            {/* 40x40 Watchlist Star Button */}
-            <button
-              type="button"
-              aria-label={isWatchlisted ? 'Remove from Watchlist' : 'Add to Watchlist'}
-              title={isWatchlisted ? 'Remove from Watchlist' : 'Add to Watchlist'}
-              onClick={() => {
-                onToggleWatchlist(strategy.id);
-                onShowToast(
-                  isWatchlisted
-                    ? `Removed ${strategy.name} from Watchlist`
-                    : `Added ${strategy.name} to Watchlist`
-                );
-              }}
-              className={`w-[40px] h-[40px] rounded-[8px] bg-[#2c364c] hover:bg-[#37435e] flex items-center justify-center transition-colors cursor-pointer ${
-                isWatchlisted ? 'text-[#fdb022]' : 'text-white'
+        {/* Centered Return 1M | Vertical Divider | 40x40 QR | 40x40 Star */}
+        <div className="mt-[14px] flex items-center justify-center gap-[10px]">
+          <div className="text-left">
+            <div className="text-[12px] leading-[16px] text-[#94a3b8]">Return 1M</div>
+            <div
+              className={`text-[18px] leading-[22px] font-semibold tabular-nums mt-[1px] ${
+                isPositive ? 'text-[#28c77a]' : 'text-[#f04438]'
               }`}
             >
-              <svg
-                viewBox="0 0 24 24"
-                className="w-[20px] h-[20px]"
-                fill={isWatchlisted ? 'currentColor' : 'none'}
-              >
-                <path
-                  d="M12 2.5L14.95 8.48L21.55 9.44L16.77 14.1L17.9 20.68L12 17.58L6.1 20.68L7.23 14.1L2.45 9.44L9.05 8.48L12 2.5Z"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-
-            {/* Verified Account Copy Strategy CTA */}
-            <button
-              type="button"
-              onClick={() => onOpenCopyModal(strategy)}
-              className="h-[40px] px-[18px] rounded-[8px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
-            >
-              Copy Strategy
-            </button>
+              {formatReturnPct(strategy.return1M)}
+            </div>
           </div>
+
+          <span className="w-[1px] h-[36px] bg-[#2a3449] mx-[4px] shrink-0" aria-hidden="true" />
+
+          {/* 40x40 QR Share Button */}
+          <button
+            type="button"
+            aria-label="Share strategy QR code"
+            title="Share QR code"
+            onClick={() => setQrOpen(true)}
+            className="w-[40px] h-[40px] rounded-[8px] bg-[#2c364c] hover:bg-[#37435e] text-white flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none">
+              <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4" stroke="currentColor" strokeWidth="1.9" />
+              <rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4" stroke="currentColor" strokeWidth="1.9" />
+              <rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4" stroke="currentColor" strokeWidth="1.9" />
+              <path
+                d="M14 14H16.5V16.5H14V14ZM18 14H20.5V16.5M14 18.5V20.5H16.5M18 18.5H20.5V20.5H18"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+
+          {/* 40x40 Watchlist Star Button */}
+          <button
+            type="button"
+            aria-label={isWatchlisted ? 'Remove from Watchlist' : 'Add to Watchlist'}
+            title={isWatchlisted ? 'Remove from Watchlist' : 'Add to Watchlist'}
+            onClick={() => {
+              onToggleWatchlist(strategy.id);
+              onShowToast(
+                isWatchlisted
+                  ? `Removed ${strategy.name} from Watchlist`
+                  : `Added ${strategy.name} to Watchlist`
+              );
+            }}
+            className={`w-[40px] h-[40px] rounded-[8px] bg-[#2c364c] hover:bg-[#37435e] flex items-center justify-center transition-colors cursor-pointer ${
+              isWatchlisted ? 'text-[#fdb022]' : 'text-white'
+            }`}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="w-[20px] h-[20px]"
+              fill={isWatchlisted ? 'currentColor' : 'none'}
+            >
+              <path
+                d="M12 2.5L14.95 8.48L21.55 9.44L16.77 14.1L17.9 20.68L12 17.58L6.1 20.68L7.23 14.1L2.45 9.44L9.05 8.48L12 2.5Z"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
         </div>
 
-        {/* Manager Bio & Description */}
+        {/* Manager Bio, Description, Strategy Type Badge, Important Information, & Full-Width Copy CTA */}
         <div className="mt-[18px] flex flex-col gap-[12px]">
           <div>
             <div className="text-[12px] text-[#94a3b8] leading-[16px]">Manager Bio</div>
@@ -674,8 +658,18 @@ export const StrategyDetailView: React.FC<{
             </div>
           </div>
 
-          {/* Important Information Pills */}
           <div>
+            <span className="h-[28px] px-[10px] rounded-[8px] border border-[#3a4763] bg-transparent text-white text-[12px] font-medium inline-flex items-center gap-[6px]">
+              <svg viewBox="0 0 16 16" className="w-[13px] h-[13px] text-white" fill="currentColor">
+                <circle cx="8" cy="5" r="2.7" />
+                <path d="M3.2 13.5C3.2 10.9 5.3 9.2 8 9.2C10.7 9.2 12.8 10.9 12.8 13.5H3.2Z" />
+              </svg>
+              <span>{strategy.strategyType}</span>
+            </span>
+          </div>
+
+          {/* Important Information Pills */}
+          <div className="mt-[2px]">
             <div className="text-[12px] text-[#94a3b8] leading-[16px] mb-[8px]">
               Important Information
             </div>
@@ -697,6 +691,15 @@ export const StrategyDetailView: React.FC<{
               ))}
             </div>
           </div>
+
+          {/* Full-Width 48px Blue Copy CTA (1028x48 matching step_89_shot_1.png) */}
+          <button
+            type="button"
+            onClick={() => onOpenCopyModal(strategy)}
+            className="mt-[6px] w-full h-[48px] rounded-[8px] bg-[#0b7eff] hover:bg-[#2e90fa] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+          >
+            Copy
+          </button>
         </div>
       </div>
 
@@ -720,7 +723,7 @@ export const StrategyDetailView: React.FC<{
                   key={t.id}
                   type="button"
                   onClick={() => setAnalyticsTab(t.id)}
-                  className={`h-[34px] px-[16px] rounded-full text-[13.5px] font-semibold transition-colors cursor-pointer ${
+                  className={`h-[42px] px-[20px] rounded-full text-[14px] font-semibold transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#f8f9fd] text-[#0c111d]'
                       : 'bg-[#20293e] text-[#94a3b8] hover:text-white'
@@ -773,14 +776,18 @@ export const StrategyDetailView: React.FC<{
 
         {/* SUB-TAB 1: PERFORMANCE */}
         {analyticsTab === 'performance' && (
-          <div className="grid grid-cols-1 desktop:grid-cols-12 gap-[16px]">
-            {/* Left 8-col Equity Area Chart */}
-            <div className="desktop:col-span-8 rounded-[14px] bg-[#182032] border border-[#242f46] p-[18px] flex flex-col justify-between">
+          <div className="grid grid-cols-1 min-[1366px]:grid-cols-12 gap-[16px]">
+            {/* Equity Area Chart (stacks full-width at 1280x800 matching step_89_shot_2.png; 8-col at >=1366px) */}
+            <div className="min-[1366px]:col-span-8 rounded-[14px] bg-[#161e31] border border-[#242f46] p-[18px] flex flex-col justify-between">
               <div>
                 <div className="text-[12px] text-[#94a3b8]">{perfRange}</div>
                 <div className="text-[20px] font-bold text-white tabular-nums mt-[2px]">
                   {formatReturnPct(
-                    perfRange === 'All time' ? strategy.returnAllTime : strategy.return1M
+                    perfRange === 'All time'
+                      ? strategy.returnAllTime
+                      : perfRange === '30 Days'
+                        ? (strategy.return30D ?? strategy.return1M)
+                        : strategy.return1M
                   )}
                 </div>
               </div>
@@ -804,7 +811,6 @@ export const StrategyDetailView: React.FC<{
                     </linearGradient>
                   </defs>
 
-                  {/* Horizontal Y-axis gridlines & labels (928..0 matching step_87_shot_1) */}
                   {[
                     { label: '928', y: 18 },
                     { label: '773', y: 41 },
@@ -835,7 +841,6 @@ export const StrategyDetailView: React.FC<{
                     </g>
                   ))}
 
-                  {/* Area & Stroke shifted to x=42 */}
                   <g transform="translate(42, 4)">
                     <path d={detailChart.areaPath} fill={`url(#${uid}-detail-area)`} />
                     <path
@@ -846,13 +851,14 @@ export const StrategyDetailView: React.FC<{
                     />
                   </g>
 
-                  {/* X-axis date ticks */}
                   {[
-                    { label: '27 Nov', x: 48 },
-                    { label: '3 Dec', x: 182 },
-                    { label: '9 Dec', x: 318 },
-                    { label: '15 Dec', x: 454 },
-                    { label: '21 Dec', x: 590 },
+                    { label: '30 Nov', x: 54 },
+                    { label: '4 Dec', x: 148 },
+                    { label: '8 Dec', x: 242 },
+                    { label: '12 Dec', x: 336 },
+                    { label: '16 Dec', x: 430 },
+                    { label: '20 Dec', x: 524 },
+                    { label: '25 Dec', x: 618 },
                   ].map((tick) => (
                     <g key={tick.label}>
                       <line
@@ -878,49 +884,69 @@ export const StrategyDetailView: React.FC<{
               </div>
             </div>
 
-            {/* Right 4-col Trades Donut Card */}
-            <div className="desktop:col-span-4 rounded-[14px] bg-[#182032] border border-[#242f46] p-[18px] flex flex-col items-center justify-center">
+            {/* Total Trades Donut Card (Matches step_89_shot_2.png) */}
+            <div className="min-[1366px]:col-span-4 rounded-[14px] bg-[#161e31] border border-[#242f46] p-[22px] flex flex-col items-center justify-center">
               <DonutChartSvg
-                size={150}
+                size={146}
                 thickness={22}
                 slices={[
-                  { pct: winPct, color: '#3ccb7f' },
-                  { pct: lossPct, color: '#d70c3b' },
+                  { pct: winPct, color: '#35c97a' },
+                  { pct: lossPct, color: '#d91b42' },
                 ]}
               />
-              <div className="mt-[14px] text-[12.5px] text-[#94a3b8]">Total Trades</div>
-              <div className="text-[24px] font-bold text-white tabular-nums leading-[30px]">
+              <div className="mt-[14px] text-[13px] text-[#94a3b8]">Total Trades</div>
+              <div className="text-[26px] font-bold text-white tabular-nums leading-[32px] mt-[2px]">
                 {strategy.totalTrades}
               </div>
 
-              <div className="mt-[14px] w-full flex flex-col gap-[8px]">
-                <div className="rounded-[8px] bg-[#222c42] px-[12px] py-[8px] grid grid-cols-2 gap-[8px] text-[12px]">
-                  <div className="truncate border-r border-white/[0.08] pr-[6px]">
-                    <span className="text-[#47cd89] font-semibold tabular-nums">
+              <div className="mt-[16px] w-full flex flex-col gap-[8px]">
+                <div className="rounded-[8px] bg-[#222c42] h-[38px] px-[14px] flex items-center justify-center gap-[10px] text-[12.5px]">
+                  <div className="inline-flex items-center gap-[5px] truncate">
+                    <span className="text-[#35c97a] font-semibold tabular-nums">
                       {strategy.tradesWon}/{winPct}%
-                    </span>{' '}
-                    <span className="text-[#cbd5e1]">Trades Won</span>
+                    </span>
+                    <span className="text-[#94a3b8]">Trades Won</span>
                   </div>
-                  <div className="truncate pl-[4px]">
-                    <span className="text-[#47cd89] font-semibold tabular-nums">
-                      {strategy.bestTrade.toFixed(2)} ↗
-                    </span>{' '}
-                    <span className="text-[#cbd5e1]">Best Trade</span>
+                  <span className="w-[1px] h-[16px] bg-white/[0.12] shrink-0" />
+                  <div className="inline-flex items-center gap-[5px] truncate">
+                    <span className="text-[#35c97a] font-semibold tabular-nums inline-flex items-center gap-[4px]">
+                      <span>{strategy.bestTrade.toFixed(2)}</span>
+                      <svg viewBox="0 0 14 10" className="w-[13px] h-[9px]" fill="none">
+                        <path
+                          d="M1 9L5 5L7.8 7.5L13 1.5M13 1.5H9.4M13 1.5V5"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
+                    <span className="text-[#94a3b8]">Best Trade</span>
                   </div>
                 </div>
 
-                <div className="rounded-[8px] bg-[#222c42] px-[12px] py-[8px] grid grid-cols-2 gap-[8px] text-[12px]">
-                  <div className="truncate border-r border-white/[0.08] pr-[6px]">
-                    <span className="text-[#f97066] font-semibold tabular-nums">
+                <div className="rounded-[8px] bg-[#222c42] h-[38px] px-[14px] flex items-center justify-center gap-[10px] text-[12.5px]">
+                  <div className="inline-flex items-center gap-[5px] truncate">
+                    <span className="text-[#f04438] font-semibold tabular-nums">
                       {strategy.tradesLost}/{lossPct}%
-                    </span>{' '}
-                    <span className="text-[#cbd5e1]">Trades Lost</span>
+                    </span>
+                    <span className="text-[#94a3b8]">Trades Lost</span>
                   </div>
-                  <div className="truncate pl-[4px]">
-                    <span className="text-[#f97066] font-semibold tabular-nums">
-                      {strategy.worstTrade.toFixed(2)} ↘
-                    </span>{' '}
-                    <span className="text-[#cbd5e1]">Worst Trade</span>
+                  <span className="w-[1px] h-[16px] bg-white/[0.12] shrink-0" />
+                  <div className="inline-flex items-center gap-[5px] truncate">
+                    <span className="text-[#f04438] font-semibold tabular-nums inline-flex items-center gap-[4px]">
+                      <span>{strategy.worstTrade.toFixed(2)}</span>
+                      <svg viewBox="0 0 14 10" className="w-[13px] h-[9px]" fill="none">
+                        <path
+                          d="M1 1.5L5 5.5L7.8 3L13 9M13 9H9.4M13 9V5.5"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
+                    <span className="text-[#94a3b8]">Worst Trade</span>
                   </div>
                 </div>
               </div>
@@ -1087,9 +1113,9 @@ export const StrategyDetailView: React.FC<{
       {/* ====================================================================
           Mid Row: Monthly Returns/Investors/Invested Bar Chart + Asset Allocation
           ==================================================================== */}
-      <div className="mt-[16px] grid grid-cols-1 desktop:grid-cols-12 gap-[16px]">
-        {/* Left 8-col Bar Chart */}
-        <div className="desktop:col-span-8 rounded-[16px] bg-[#182032] border border-[#242f46] p-[18px] flex flex-col justify-between">
+      <div className="mt-[16px] grid grid-cols-1 min-[1366px]:grid-cols-12 gap-[16px]">
+        {/* Left Bar Chart */}
+        <div className="min-[1366px]:col-span-8 rounded-[16px] bg-[#161e31] border border-[#242f46] p-[18px] flex flex-col justify-between">
           <div className="flex items-center justify-between gap-[10px] flex-wrap mb-[16px]">
             <div className="flex items-center gap-[8px]">
               {(
@@ -1105,7 +1131,7 @@ export const StrategyDetailView: React.FC<{
                     key={m.id}
                     type="button"
                     onClick={() => setMonthlyTab(m.id)}
-                    className={`h-[32px] px-[14px] rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${
+                    className={`h-[40px] px-[18px] rounded-full text-[13.5px] font-semibold transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#f8f9fd] text-[#0c111d]'
                         : 'bg-[#222c42] text-[#94a3b8] hover:text-white'
@@ -1117,7 +1143,7 @@ export const StrategyDetailView: React.FC<{
               })}
             </div>
 
-            <span className="h-[36px] px-[12px] rounded-[8px] border border-[#2d3850] bg-[#101729] text-white text-[13px] font-medium inline-flex items-center gap-[6px]">
+            <span className="h-[40px] px-[14px] rounded-[8px] border border-[#2d3850] bg-[#101729] text-white text-[13.5px] font-medium inline-flex items-center gap-[8px]">
               <span>2026</span>
               <ChevronDown16Icon className="w-[15px] h-[15px] text-[#94a3b8]" />
             </span>
@@ -1191,7 +1217,7 @@ export const StrategyDetailView: React.FC<{
         </div>
 
         {/* Right 4-col Asset Allocation */}
-        <div className="desktop:col-span-4 rounded-[16px] bg-[#182032] border border-[#242f46] p-[18px] flex flex-col">
+        <div className="min-[1366px]:col-span-4 rounded-[16px] bg-[#161e31] border border-[#242f46] p-[18px] flex flex-col">
           <div className="text-[15px] font-semibold text-white mb-[12px]">
             Asset Allocation ⓘ
           </div>
@@ -1637,13 +1663,13 @@ export const ManagerAreaView: React.FC<{
         </div>
       </div>
 
-      {/* Floating 48x48 Blue '+' FAB at bottom-right (Matches step_106.json fabBox: 48x48 at y=828) */}
+      {/* Floating 52x52 Blue '+' FAB at bottom-right (Matches step_93_shot_2.png) */}
       <button
         type="button"
         aria-label="Create New Strategy"
         title="Create Strategy"
         onClick={() => setCreateOpen(true)}
-        className="fixed bottom-[24px] right-[24px] desktop:right-[130px] z-30 w-[48px] h-[48px] rounded-full bg-[#1570ef] hover:bg-[#2e90fa] text-white shadow-xl flex items-center justify-center transition-colors cursor-pointer"
+        className="fixed bottom-[24px] right-[24px] desktop:right-[28px] z-30 w-[52px] h-[52px] rounded-full bg-[#0b7eff] hover:bg-[#2e90fa] text-white shadow-xl flex items-center justify-center transition-colors cursor-pointer"
       >
         <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block" fill="none">
           <path

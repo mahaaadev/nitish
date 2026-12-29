@@ -12,6 +12,7 @@ import {
 } from '../components/CompetitionsSubViews';
 import { useAppState } from '../context/AppStateContext';
 import {
+  COMPETITION_HISTORY_ROWS,
   ENDED_COMPETITIONS,
   IN_PROGRESS_COMPETITIONS,
   UPCOMING_COMPETITIONS,
@@ -505,44 +506,47 @@ export const CompetitionsPage: React.FC = () => {
   }, [allCompById, joinedCompetitions]);
 
   return (
-    <div className="w-full max-w-[1102px] mx-auto px-[16px] desktop:px-0 pt-[16px] pb-[48px]">
-      {/* Page Title (h1Box: 1102x56, 24px bold white) */}
-      <h1 className="min-h-[56px] py-[12px] flex items-center text-[24px] leading-[32px] font-bold text-white m-0">
-        Competitions
-      </h1>
+    <div className="w-full max-w-[1150px] mx-auto px-[16px] desktop:px-[24px] pb-[48px]">
+      {/* Sticky Top Header & Underline Tabs (Matches step_95_shot_1..3.png) */}
+      <div className="sticky top-0 z-20 bg-[#101729] pt-[12px]">
+        {/* Page Title (h1Box: h=56, 24px bold white) */}
+        <h1 className="min-h-[56px] py-[12px] flex items-center text-[24px] leading-[32px] font-bold text-white m-0">
+          Competitions
+        </h1>
 
-      {/* Top Underline Navigation Bar: Competitions | Hall of Fame | History (h=32, gap=16px) */}
-      <div>
-        <div
-          role="tablist"
-          aria-label="Competitions Navigation"
-          className="inline-flex items-center gap-[16px] border-b border-white/[0.12]"
-        >
-          {(
-            [
-              { id: 'competitions', label: 'Competitions' },
-              { id: 'hall-of-fame', label: 'Hall of Fame' },
-              { id: 'history', label: 'History' },
-            ] as const
-          ).map((tab) => {
-            const active = mainTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleSelectMainTab(tab.id)}
-                className={`h-[32px] -mb-[1px] text-[14px] leading-[20px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  active
-                    ? 'text-white border-b-[2px] border-[#2e90fa]'
-                    : 'text-[#94a3b8] hover:text-white border-b-[2px] border-transparent'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        {/* Top Underline Navigation Bar: Competitions | Hall of Fame | History (h=32, gap=16px) */}
+        <div>
+          <div
+            role="tablist"
+            aria-label="Competitions Navigation"
+            className="inline-flex items-center gap-[16px] border-b border-white/[0.12]"
+          >
+            {(
+              [
+                { id: 'competitions', label: 'Competitions' },
+                { id: 'hall-of-fame', label: 'Hall of Fame' },
+                { id: 'history', label: 'History' },
+              ] as const
+            ).map((tab) => {
+              const active = mainTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleSelectMainTab(tab.id)}
+                  className={`h-[32px] -mb-[1px] text-[14px] leading-[20px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'text-white border-b-[2px] border-[#2e90fa]'
+                      : 'text-[#94a3b8] hover:text-white border-b-[2px] border-transparent'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -643,7 +647,7 @@ export const CompetitionsPage: React.FC = () => {
                       </button>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 desktop:grid-cols-3 gap-[16px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 min-[1366px]:grid-cols-3 gap-[16px]">
                       {participatingCards.map((comp) => (
                         <CompetitionPosterCard
                           key={comp.id}
@@ -658,11 +662,11 @@ export const CompetitionsPage: React.FC = () => {
                 </section>
               )}
 
-              {/* STATUS 2: IN PROGRESS (1 card: DEMO WEEKLY — final_step_67.png) */}
+              {/* STATUS 2: IN PROGRESS (2 cards at 1280x800: DEMO WEEKLY & $5,000 Daily Arena — step_95_shot_1.png) */}
               {statusFilter === 'In Progress' && (
                 <section
                   aria-label="In Progress Competitions"
-                  className="grid grid-cols-1 sm:grid-cols-2 desktop:grid-cols-3 gap-[16px]"
+                  className="grid grid-cols-1 sm:grid-cols-2 min-[1366px]:grid-cols-3 gap-[16px]"
                 >
                   {IN_PROGRESS_COMPETITIONS.map((comp) => (
                     <CompetitionPosterCard
@@ -676,11 +680,11 @@ export const CompetitionsPage: React.FC = () => {
                 </section>
               )}
 
-              {/* STATUS 3: UPCOMING (2 cards: $5,000 Daily Arena & DEMO WEEKLY — step_19.png) */}
+              {/* STATUS 3: UPCOMING (2 cards: DEMO WEEKLY & $5,000 Daily Arena — step_95_shot_2.png) */}
               {statusFilter === 'Upcoming' && (
                 <section
                   aria-label="Upcoming Competitions"
-                  className="grid grid-cols-1 sm:grid-cols-2 desktop:grid-cols-3 gap-[16px]"
+                  className="grid grid-cols-1 sm:grid-cols-2 min-[1366px]:grid-cols-3 gap-[16px]"
                 >
                   {UPCOMING_COMPETITIONS.map((comp) => (
                     <CompetitionPosterCard
@@ -694,11 +698,11 @@ export const CompetitionsPage: React.FC = () => {
                 </section>
               )}
 
-              {/* STATUS 4: ENDED (18 real historical cards, non-clickable — step_23.png) */}
+              {/* STATUS 4: ENDED (19 real historical cards, non-clickable — step_95_shot_3.png) */}
               {statusFilter === 'Ended' && (
                 <section
                   aria-label="Ended Competitions"
-                  className="grid grid-cols-1 sm:grid-cols-2 desktop:grid-cols-3 gap-[16px]"
+                  className="grid grid-cols-1 sm:grid-cols-2 min-[1366px]:grid-cols-3 gap-[16px]"
                 >
                   {ENDED_COMPETITIONS.map((comp) => (
                     <CompetitionPosterCard
@@ -721,19 +725,51 @@ export const CompetitionsPage: React.FC = () => {
       {mainTab === 'hall-of-fame' && <HallOfFameView />}
 
       {/* ====================================================================
-          MAIN TAB 3: HISTORY (step_33.png & step_33.json)
+          MAIN TAB 3: HISTORY (6-Column Table — Matches step_97_shot_3.png & step_97.json)
           ==================================================================== */}
       {mainTab === 'history' && (
-        <section
-          aria-label="Competitions History"
-          className="w-full min-h-[540px] flex flex-col items-center justify-center text-center"
-        >
-          <p className="text-[18px] leading-[26px] font-medium text-white m-0">
-            There are no competitions history
-          </p>
-          <p className="text-[15px] leading-[22px] text-[#cbd5e1] mt-[4px] m-0">
-            No data to display
-          </p>
+        <section aria-label="Competitions History" className="w-full pt-[16px]">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[780px] border-collapse">
+              <thead>
+                <tr className="h-[40px] bg-[#242e42] text-[#94a3b8] text-[12px] font-medium select-none">
+                  <th className="text-left pl-[16px] font-medium w-[240px]">Competition</th>
+                  <th className="text-center font-medium">Start Date</th>
+                  <th className="text-center font-medium">End Date</th>
+                  <th className="text-center font-medium">Account Type</th>
+                  <th className="text-center font-medium">Rank</th>
+                  <th className="text-center font-medium">Prize</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPETITION_HISTORY_ROWS.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="h-[72px] hover:bg-white/[0.02] transition-colors"
+                  >
+                    <td className="pl-[16px] text-[13px] font-semibold text-white">
+                      {row.competition}
+                    </td>
+                    <td className="text-center text-[13px] text-[#94a3b8] tabular-nums">
+                      {row.startDate}
+                    </td>
+                    <td className="text-center text-[13px] text-[#94a3b8] tabular-nums">
+                      {row.endDate}
+                    </td>
+                    <td className="text-center text-[13px] text-[#94a3b8]">
+                      {row.accountType}
+                    </td>
+                    <td className="text-center text-[13px] text-[#94a3b8] tabular-nums">
+                      {row.rank}
+                    </td>
+                    <td className="text-center text-[13px] text-[#94a3b8] tabular-nums">
+                      {row.prize}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </div>
