@@ -462,6 +462,10 @@ interface TvPositionLineApi {
   setText: (t: string) => TvPositionLineApi;
   setPrice: (p: number) => TvPositionLineApi;
   setQuantity: (q: string) => TvPositionLineApi;
+  setDirection?: (dir: 'buy' | 'sell') => TvPositionLineApi;
+  setBodyFont?: (font: string) => TvPositionLineApi;
+  setQuantityFont?: (font: string) => TvPositionLineApi;
+  setQuantityTextColor?: (c: string) => TvPositionLineApi;
   setBodyBackgroundColor: (c: string) => TvPositionLineApi;
   setBodyBorderColor: (c: string) => TvPositionLineApi;
   setBodyTextColor?: (c: string) => TvPositionLineApi;
@@ -474,7 +478,10 @@ interface TvPositionLineApi {
   setReverseButtonBackgroundColor?: (c: string) => TvPositionLineApi;
   setReverseButtonIconColor?: (c: string) => TvPositionLineApi;
   setLineColor: (c: string) => TvPositionLineApi;
-  setLineLength?: (pct: number) => TvPositionLineApi;
+  setLineStyle?: (s: number) => TvPositionLineApi;
+  setLineWidth?: (w: number) => TvPositionLineApi;
+  setLineLength?: (val: number, unit?: 'percentage' | 'pixel') => TvPositionLineApi;
+  setExtendLeft?: (extend: boolean) => TvPositionLineApi;
   onClose?: (cb: () => void) => TvPositionLineApi;
   onReverse?: (cb: () => void) => TvPositionLineApi;
   remove: () => void;
@@ -485,6 +492,8 @@ interface TvOrderLineApi {
   setText: (t: string) => TvOrderLineApi;
   setPrice: (p: number) => TvOrderLineApi;
   setQuantity?: (q: string) => TvOrderLineApi;
+  setBodyFont?: (font: string) => TvOrderLineApi;
+  setQuantityFont?: (font: string) => TvOrderLineApi;
   setBodyBackgroundColor?: (c: string) => TvOrderLineApi;
   setBodyBorderColor?: (c: string) => TvOrderLineApi;
   setBodyTextColor?: (c: string) => TvOrderLineApi;
@@ -495,6 +504,8 @@ interface TvOrderLineApi {
   setCancelButtonIconColor?: (c: string) => TvOrderLineApi;
   setLineColor: (c: string) => TvOrderLineApi;
   setLineStyle: (s: number) => TvOrderLineApi;
+  setLineLength?: (val: number, unit?: 'percentage' | 'pixel') => TvOrderLineApi;
+  setExtendLeft?: (extend: boolean) => TvOrderLineApi;
   onMove?: (cb: () => void) => TvOrderLineApi;
   onCancel?: (cb: () => void) => TvOrderLineApi;
   remove: () => void;
@@ -1006,6 +1017,21 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             { text: '1y', resolution: '1D', description: '1 Year', title: '1Y' },
           ],
           save_load_adapter: createLocalSaveLoadAdapter(),
+          custom_formatters: {
+            priceFormatterFactory: (symbolInfo: { pricescale?: number } | null) => {
+              const scale = symbolInfo?.pricescale ?? 100;
+              const decimals = Math.max(0, Math.min(6, Math.round(Math.log10(Math.max(1, scale)))));
+              return {
+                format: (price: number) => {
+                  if (!Number.isFinite(price)) return '';
+                  return price.toLocaleString('en-US', {
+                    minimumFractionDigits: decimals,
+                    maximumFractionDigits: decimals,
+                  });
+                },
+              };
+            },
+          },
           overrides: {
             'paneProperties.background': '#0f172a',
             'paneProperties.backgroundGradientStartColor': '#0f172a',
@@ -1017,8 +1043,11 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             'paneProperties.legendProperties.showExchange': false,
             'paneProperties.legendProperties.showStudyArguments': true,
             'scalesProperties.backgroundColor': '#0f172a',
-            'scalesProperties.textColor': '#94a3b8',
+            'scalesProperties.textColor': '#d1d4dc',
             'scalesProperties.lineColor': '#252e42',
+            // White current-market-price axis tag & dotted price line (matches live my.xm.com 3,562.62 pill)
+            'mainSeriesProperties.priceLineColor': '#ffffff',
+            'mainSeriesProperties.priceLineWidth': 1,
             'mainSeriesProperties.candleStyle.upColor': '#089981',
             'mainSeriesProperties.candleStyle.downColor': '#f23645',
             'mainSeriesProperties.candleStyle.borderUpColor': '#089981',
@@ -1174,41 +1203,68 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     });
     drawnLinesRef.current = [];
 
-    // 1. Live Open Positions + interactive Close / Reverse + draggable TP / SL lines
+    const TV_PILL_BODY_FONT =
+      '500 11.5px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+    const TV_PILL_QTY_FONT =
+      '600 11.5px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+
+    const formatXmPositionUnits = (pos: PortfolioPosition): string => {
+      if (typeof pos.units === 'number' && Number.isFinite(pos.units) && pos.units > 0) {
+        return Number.isInteger(pos.units) ? pos.units.toFixed(1) : String(Number(pos.units.toFixed(2)));
+      }
+      const match = (pos.quantityShort || pos.quantityFull || '1').match(/[\d.,]+/);
+      if (match) {
+        const parsed = Number(match[0].replace(/,/g, ''));
+        if (Number.isFinite(parsed) && parsed > 0) {
+          return Number.isInteger(parsed) ? parsed.toFixed(1) : String(parsed);
+        }
+      }
+      return '1.0';
+    };
+
+    const formatXmPositionUsdPnl = (rawPnl: string, positive: boolean): string => {
+      const numStr = rawPnl.replace(/[^0-9.,]/g, '').trim() || '0.00';
+      return `${positive ? '+ ' : '- '}${numStr} USD`;
+    };
+
+    // 1. Live Open Positions matching live my.xm.com 1:1:
+    //    BUY = Royal Blue (#2962ff), SELL = Red (#ef5350), rounded [ 1.0 | - 0.49 USD | × ], dotted right-only line
     if (symbolPositions.length > 0 && chart.createPositionLine) {
       for (const pos of symbolPositions) {
         const entry = pos.entryPrice;
         if (typeof entry !== 'number' || !Number.isFinite(entry) || entry <= 0) continue;
         try {
-          const color = pos.pnlPositive ? '#089981' : '#f23645';
-          const sideColor = pos.direction === 'buy' ? '#089981' : '#f23645';
-          const compactQty =
-            typeof pos.units === 'number' && pos.units > 0
-              ? String(pos.units)
-              : String((pos.quantityShort || pos.quantityFull || '1').split(' ')[0]);
+          const isBuy = pos.direction === 'buy';
+          const sideAccent = isBuy ? '#2962ff' : '#ef5350';
+          const pnlTextColor = pos.pnlPositive ? '#22ab94' : '#ef5350';
+          const qtyBadge = formatXmPositionUnits(pos);
+          const pnlLabel = formatXmPositionUsdPnl(pos.pnl, pos.pnlPositive);
+
           const pLine = chart.createPositionLine();
+          pLine.setDirection?.(pos.direction);
+          pLine.setBodyFont?.(TV_PILL_BODY_FONT);
+          pLine.setQuantityFont?.(TV_PILL_QTY_FONT);
+          pLine.setQuantityTextColor?.('#ffffff');
           pLine
             .setPrice(entry)
-            .setQuantity(compactQty)
-            .setText(`${pos.direction.toUpperCase()} ${pos.pnl}`)
+            .setQuantity(qtyBadge)
+            .setText(pnlLabel)
             .setBodyBackgroundColor('#0f172a')
-            .setBodyBorderColor(color)
-            .setLineColor(sideColor);
-          pLine.setBodyTextColor?.(pos.pnlPositive ? '#47cd89' : '#f97066');
-          pLine.setQuantityBackgroundColor?.(sideColor);
-          pLine.setQuantityBorderColor?.(sideColor);
-          pLine.setCloseButtonBackgroundColor?.('#182135');
-          pLine.setCloseButtonBorderColor?.(color);
-          pLine.setCloseButtonIconColor?.('#e2e8f0');
-          pLine.setReverseButtonBackgroundColor?.('#182135');
-          pLine.setReverseButtonBorderColor?.(color);
-          pLine.setReverseButtonIconColor?.('#e2e8f0');
+            .setBodyBorderColor(sideAccent)
+            .setLineColor(sideAccent);
+          pLine.setLineStyle?.(1); // Dotted connector matching live my.xm.com
+          pLine.setLineWidth?.(1);
+          pLine.setExtendLeft?.(false); // Short dotted line only between pill & right price scale
+          pLine.setLineLength?.(48, 'pixel');
+          pLine.setBodyTextColor?.(pnlTextColor);
+          pLine.setQuantityBackgroundColor?.(sideAccent);
+          pLine.setQuantityBorderColor?.(sideAccent);
+          pLine.setCloseButtonBackgroundColor?.('#0f172a');
+          pLine.setCloseButtonBorderColor?.(sideAccent);
+          pLine.setCloseButtonIconColor?.(sideAccent);
 
           if (onClosePosition) {
             pLine.onClose?.(() => onClosePosition(pos.id));
-          }
-          if (onReversePosition) {
-            pLine.onReverse?.(() => onReversePosition(pos.id));
           }
           drawnLinesRef.current.push({ remove: () => pLine.remove() });
 

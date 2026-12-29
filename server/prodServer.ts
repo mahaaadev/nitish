@@ -212,7 +212,9 @@ function serveStaticOrSpa(
     const ext = path.extname(candidate).toLowerCase();
     res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
     res.setHeader('Content-Length', stat.size);
-    if (
+    if (safeRel.includes('lt-pane-views.')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    } else if (
       safeRel.startsWith('assets/') ||
       safeRel.startsWith('/assets/') ||
       safeRel.startsWith('charting_library/bundles/') ||
