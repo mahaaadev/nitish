@@ -1,0 +1,66 @@
+/* ==========================================================================
+   XM Dark Theme (#0f172a) Custom Stylesheet for TradingView Charting Library v27
+   Matches tvCandleCatalog.tsx, TvLeftDrawingRail.tsx & TradingWorkspace.tsx 1:1
+   ========================================================================== */
+
+:root:not(.theme-light),
+html.theme-dark {
+  --tv-color-pane-background: #0f172a !important;
+  --tv-color-platform-background: #1d263a !important;
+  --tv-color-toolbar-divider-background: #222f46 !important;
+  --tv-color-toolbar-button-text: #d1d4dc !important;
+  --tv-color-toolbar-button-text-hover: #ffffff !important;
+  --tv-color-toolbar-button-background-hover: #1c273d !important;
+  --tv-color-toolbar-button-background-expanded: #1c273d !important;
+  --tv-color-toolbar-button-background-clicked: #253350 !important;
+  --tv-color-toolbar-button-text-clicked: #ffffff !important;
+  --tv-color-toolbar-button-text-active: #2962ff !important;
+  --tv-color-toolbar-button-text-active-hover: #5384ff !important;
+  --tv-color-toolbar-toggle-button-background-active: #2962ff !important;
+  --tv-color-toolbar-toggle-button-background-active-hover: #1e53e5 !important;
+  --tv-color-toolbar-save-layout-loader: #2962ff !important;
+  --tv-color-item-active-text: #2962ff !important;
+
+  --tv-color-popup-background: #182135 !important;
+  --tv-color-popup-element-text: #e2e8f0 !important;
+  --tv-color-popup-element-text-hover: #ffffff !important;
+  --tv-color-popup-element-background-hover: #232f48 !important;
+  --tv-color-popup-element-background-active: #2962ff !important;
+  --tv-color-popup-element-text-active: #ffffff !important;
+  --tv-color-popup-element-divider-background: #253048 !important;
+  --tv-color-popup-element-secondary-text: #94a3b8 !important;
+  --tv-color-popup-element-hint-text: #64758b !important;
+  --tv-color-popup-element-toolbox-text: #94a3b8 !important;
+  --tv-color-popup-element-toolbox-text-hover: #ffffff !important;
+  --tv-color-popup-element-toolbox-background-hover: #2a3754 !important;
+  --tv-color-popup-element-toolbox-text-active-hover: #ffffff !important;
+  --tv-color-popup-element-toolbox-background-active-hover: #1e53e5 !important;
+
+  --tv-horizontal-scroll-fade-color: #0f172a !important;
+  --tv-horizontal-scroll-fade-transparent-color: rgba(15, 23, 42, 0) !important;
+}
+
+html.theme-dark body,
+html.theme-dark .chart-page,
+html.theme-dark .chart-container,
+html.theme-dark .tv-LoadingScreen {
+  background-color: #0f172a !important;
+}
+
+/* Price axis currency pill & A/L scale buttons in bottom-right corner */
+html.theme-dark [class*="price-axis-currency-label-wrapper"] [class*="price-axis-currency-label"],
+html.theme-dark [class*="priceScaleModeButtons__button"] {
+  background-color: #131c31 !important;
+  border-color: #253048 !important;
+}
+
+html.theme-dark [class*="priceScaleModeButtons__button"]:hover {
+  background-color: #1e2942 !important;
+  border-color: #334155 !important;
+}
+
+html.theme-dark [class*="priceScaleModeButtons__button_activated"] {
+  background-color: #2962ff !important;
+  border-color: #2962ff !important;
+  color: #ffffff !important;
+}

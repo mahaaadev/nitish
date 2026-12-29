@@ -1,18 +1,57 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BINANCE_SYMBOL_BY_ID, useLiveMarketFeed } from '../context/LiveMarketFeedContext';
+import type { PortfolioPosition } from '../data/dashboardData';
+import type { PendingOrderItem, PriceAlertItem } from '../types/navigation';
 import {
   MARKET_INSTRUMENTS,
   findInstrumentBySymbol,
+  formatPrice,
   generateOhlcSeries,
   type MarketInstrument,
   type Timeframe,
 } from '../data/marketsData';
 import type { ChartOverlayLine } from './TradingViewRealChart';
 
-export type ChartEngineMode = 'xm-custom' | 'tv-live' | 'tv-sdk';
+export type ChartEngineMode = 'tv-sdk' | 'tv-live' | 'xm-custom';
 
-export const CHART_ENGINE_STORAGE_KEY = 'xm_chart_engine_mode_v1';
+export const CHART_ENGINE_STORAGE_KEY = 'xm_chart_engine_mode_v2';
 const CL_SAVED_CHARTS_KEY = 'xm_tv_cl_saved_charts_v1';
+
+/* ==========================================================================
+   Exact XM Dark Theme (#0f172a) CSS Custom Properties for Charting Library v27
+   ========================================================================== */
+
+const XM_TV_CSS_VARS: Record<string, string> = {
+  '--tv-color-pane-background': '#0f172a',
+  '--tv-color-platform-background': '#1d263a',
+  '--tv-color-toolbar-divider-background': '#222f46',
+  '--tv-color-toolbar-button-text': '#d1d4dc',
+  '--tv-color-toolbar-button-text-hover': '#ffffff',
+  '--tv-color-toolbar-button-background-hover': '#1c273d',
+  '--tv-color-toolbar-button-background-expanded': '#1c273d',
+  '--tv-color-toolbar-button-background-clicked': '#253350',
+  '--tv-color-toolbar-button-text-clicked': '#ffffff',
+  '--tv-color-toolbar-button-text-active': '#2962ff',
+  '--tv-color-toolbar-button-text-active-hover': '#5384ff',
+  '--tv-color-toolbar-toggle-button-background-active': '#2962ff',
+  '--tv-color-toolbar-toggle-button-background-active-hover': '#1e53e5',
+  '--tv-color-toolbar-save-layout-loader': '#2962ff',
+  '--tv-color-item-active-text': '#2962ff',
+  '--tv-color-popup-background': '#182135',
+  '--tv-color-popup-element-text': '#e2e8f0',
+  '--tv-color-popup-element-text-hover': '#ffffff',
+  '--tv-color-popup-element-background-hover': '#232f48',
+  '--tv-color-popup-element-background-active': '#2962ff',
+  '--tv-color-popup-element-text-active': '#ffffff',
+  '--tv-color-popup-element-divider-background': '#253048',
+  '--tv-color-popup-element-secondary-text': '#94a3b8',
+  '--tv-color-popup-element-hint-text': '#64758b',
+  '--tv-color-popup-element-toolbox-text': '#94a3b8',
+  '--tv-color-popup-element-toolbox-text-hover': '#ffffff',
+  '--tv-color-popup-element-toolbox-background-hover': '#2a3754',
+  '--tv-color-popup-element-toolbox-text-active-hover': '#ffffff',
+  '--tv-color-popup-element-toolbox-background-active-hover': '#1e53e5',
+};
 
 /* ==========================================================================
    Map XM Symbols -> Official TradingView Exchange:Ticker for tv.js Live Mode
@@ -20,6 +59,7 @@ const CL_SAVED_CHARTS_KEY = 'xm_tv_cl_saved_charts_v1';
 
 const EXPLICIT_TV_SYMBOL_MAP: Record<string, string> = {
   'gold-i': 'OANDA:XAUUSD',
+  'gold24-7': 'OANDA:XAUUSD',
   'gold24-7-i': 'OANDA:XAUUSD',
   'silver-i': 'OANDA:XAGUSD',
   xaueur: 'OANDA:XAUEUR',
@@ -34,25 +74,21 @@ const EXPLICIT_TV_SYMBOL_MAP: Record<string, string> = {
   sandusd: 'BINANCE:SANDUSDT',
   zecusd: 'BINANCE:ZECUSDT',
   atomusd: 'BINANCE:ATOMUSDT',
-  dogeusd: 'BINANCE:DOGEUSDT',
-  bchusd: 'BINANCE:BCHUSDT',
-  aptusd: 'BINANCE:APTUSDT',
-  aaveusd: 'BINANCE:AAVEUSDT',
-  arbusd: 'BINANCE:ARBUSDT',
-  algousd: 'BINANCE:ALGOUSDT',
-  uniusd: 'BINANCE:UNIUSDT',
-  dotusd: 'BINANCE:DOTUSDT',
-  ldousd: 'BINANCE:LDOUSDT',
-  maticusd: 'BINANCE:POLUSDT',
   eurusd: 'FX:EURUSD',
   gbpusd: 'FX:GBPUSD',
   usdjpy: 'FX:USDJPY',
   gbpjpy: 'FX:GBPJPY',
+  audcad: 'FX:AUDCAD',
+  audusd: 'FX:AUDUSD',
+  eurjpy: 'FX:EURJPY',
+  usdcad: 'FX:USDCAD',
+  usdchf: 'FX:USDCHF',
   usdzar: 'OANDA:USDZAR',
   usdmxn: 'OANDA:USDMXN',
   us100cash: 'CAPITALCOM:US100',
   us30cash: 'CAPITALCOM:US30',
   us500cash: 'CAPITALCOM:US500',
+  us500: 'CAPITALCOM:US500',
   jp225cash: 'TVC:NI225',
   ger40cash: 'XETR:DAX',
   oilcash: 'TVC:USOIL',
@@ -69,11 +105,8 @@ const EXPLICIT_TV_SYMBOL_MAP: Record<string, string> = {
   google: 'NASDAQ:GOOGL',
   facebook: 'NASDAQ:META',
   micron: 'NASDAQ:MU',
-  hsbc: 'NYSE:HSBC',
-  bac: 'NYSE:BAC',
-  jpm: 'NYSE:JPM',
-  spy: 'AMEX:SPY',
-  qqq: 'NASDAQ:QQQ',
+  'etf-spy': 'AMEX:SPY',
+  'etf-qqq': 'NASDAQ:QQQ',
 };
 
 export function mapXmInstrumentToTvSymbol(instrument: MarketInstrument): string {
@@ -106,7 +139,7 @@ export function mapXmInstrumentToTvSymbol(instrument: MarketInstrument): string 
 }
 
 /* ==========================================================================
-   Custom XM Datafeed (IDatafeedChartApi) for Self-Hosted Charting Library SDK
+   Custom XM Datafeed (IDatafeedChartApi) for Self-Hosted Charting Library v27
    ========================================================================== */
 
 interface TvBar {
@@ -126,9 +159,12 @@ interface TvSymbolInfo {
   session: string;
   timezone: string;
   exchange: string;
+  listed_exchange: string;
+  format: 'price';
   minmov: number;
   pricescale: number;
   has_intraday: boolean;
+  intraday_multipliers: string[];
   has_weekly_and_monthly: boolean;
   supported_resolutions: string[];
   volume_precision: number;
@@ -149,27 +185,60 @@ interface ActiveRealtimeSub {
   callback: (bar: TvBar) => void;
 }
 
-const SUPPORTED_RESOLUTIONS = ['1', '5', '15', '60', '240', '1D', '1W'];
+const SUPPORTED_RESOLUTIONS = [
+  '1',
+  '2',
+  '3',
+  '5',
+  '10',
+  '15',
+  '30',
+  '45',
+  '60',
+  '120',
+  '180',
+  '240',
+  '1D',
+  '1W',
+  '1M',
+];
 
-function resolutionToXmTimeframe(res: string): Timeframe {
+function resolutionToBackendInterval(res: string): { interval: string; fallbackTf: Timeframe } {
   switch (res) {
     case '1':
-      return '1m';
+      return { interval: '1m', fallbackTf: '1m' };
+    case '2':
+      return { interval: '2m', fallbackTf: '1m' };
+    case '3':
+      return { interval: '3m', fallbackTf: '5m' };
     case '5':
-      return '5m';
+      return { interval: '5m', fallbackTf: '5m' };
+    case '10':
+      return { interval: '10m', fallbackTf: '15m' };
     case '15':
-      return '15m';
+      return { interval: '15m', fallbackTf: '15m' };
+    case '30':
+      return { interval: '30m', fallbackTf: '15m' };
+    case '45':
+      return { interval: '45m', fallbackTf: '1H' };
     case '60':
-      return '1H';
+      return { interval: '1h', fallbackTf: '1H' };
+    case '120':
+      return { interval: '2h', fallbackTf: '1H' };
+    case '180':
+      return { interval: '3h', fallbackTf: '4H' };
     case '240':
-      return '4H';
+      return { interval: '4h', fallbackTf: '4H' };
     case '1W':
     case 'W':
-      return '1W';
+      return { interval: '1W', fallbackTf: '1W' };
+    case '1M':
+    case 'M':
+      return { interval: '1M', fallbackTf: '1W' };
     case '1D':
     case 'D':
     default:
-      return '1D';
+      return { interval: '1D', fallbackTf: '1D' };
   }
 }
 
@@ -177,17 +246,34 @@ function resolutionBucketMs(res: string): number {
   switch (res) {
     case '1':
       return 60_000;
+    case '2':
+      return 120_000;
+    case '3':
+      return 180_000;
     case '5':
       return 300_000;
+    case '10':
+      return 600_000;
     case '15':
       return 900_000;
+    case '30':
+      return 1_800_000;
+    case '45':
+      return 2_700_000;
     case '60':
       return 3_600_000;
+    case '120':
+      return 7_200_000;
+    case '180':
+      return 10_800_000;
     case '240':
       return 14_400_000;
     case '1W':
     case 'W':
       return 7 * 86_400_000;
+    case '1M':
+    case 'M':
+      return 30 * 86_400_000;
     case '1D':
     case 'D':
     default:
@@ -198,18 +284,31 @@ function resolutionBucketMs(res: string): number {
 function resolutionToBinanceInterval(res: string): string {
   switch (res) {
     case '1':
+    case '2':
       return '1m';
+    case '3':
+      return '3m';
     case '5':
       return '5m';
+    case '10':
     case '15':
       return '15m';
+    case '30':
+    case '45':
+      return '30m';
     case '60':
       return '1h';
+    case '120':
+      return '2h';
+    case '180':
     case '240':
       return '4h';
     case '1W':
     case 'W':
       return '1w';
+    case '1M':
+    case 'M':
+      return '1M';
     case '1D':
     case 'D':
     default:
@@ -221,14 +320,14 @@ async function fetchHistoricalBarsForXm(
   inst: MarketInstrument,
   resolution: string
 ): Promise<TvBar[]> {
-  const tf = resolutionToXmTimeframe(resolution);
+  const { interval, fallbackTf } = resolutionToBackendInterval(resolution);
   const binanceSym = BINANCE_SYMBOL_BY_ID[inst.id];
   let fallbackBackendBars: TvBar[] | null = null;
 
-  // 1. Try XM MT5 / Yahoo live-candles backend bridge first (so XM MT5 Farm candles win for all symbols)
+  // 1. Try XM MT5 Farm / Yahoo live-candles backend bridge first (so XM MT5 candles win for all symbols)
   try {
     const res = await fetch(
-      `/api/live-candles?id=${encodeURIComponent(inst.id)}&interval=${encodeURIComponent(tf)}`,
+      `/api/live-candles?id=${encodeURIComponent(inst.id)}&interval=${encodeURIComponent(interval)}`,
       { cache: 'no-store' }
     );
     if (res.ok) {
@@ -269,7 +368,7 @@ async function fetchHistoricalBarsForXm(
     try {
       const bInt = resolutionToBinanceInterval(resolution);
       const res = await fetch(
-        `https://api.binance.com/api/v3/klines?symbol=${binanceSym}&interval=${bInt}&limit=500`
+        `https://api.binance.com/api/v3/klines?symbol=${binanceSym}&interval=${bInt}&limit=1000`
       );
       if (res.ok) {
         const rows = (await res.json()) as unknown[][];
@@ -292,7 +391,7 @@ async function fetchHistoricalBarsForXm(
   if (fallbackBackendBars) return fallbackBackendBars;
 
   // 3. Deterministic local OHLC series anchored to current XM bid
-  const series = generateOhlcSeries(inst, tf);
+  const series = generateOhlcSeries(inst, fallbackTf);
   return series
     .map((c) => ({
       time: c.timestampMs,
@@ -356,35 +455,71 @@ function createLocalSaveLoadAdapter() {
 }
 
 /* ==========================================================================
-   Script Loaders (tv.js Hosted & /charting_library/ Self-Hosted SDK)
+   Script Loaders (tv.js Hosted & /charting_library/ Self-Hosted SDK v27)
    ========================================================================== */
+
+interface TvPositionLineApi {
+  setText: (t: string) => TvPositionLineApi;
+  setPrice: (p: number) => TvPositionLineApi;
+  setQuantity: (q: string) => TvPositionLineApi;
+  setBodyBackgroundColor: (c: string) => TvPositionLineApi;
+  setBodyBorderColor: (c: string) => TvPositionLineApi;
+  setBodyTextColor?: (c: string) => TvPositionLineApi;
+  setQuantityBackgroundColor?: (c: string) => TvPositionLineApi;
+  setQuantityBorderColor?: (c: string) => TvPositionLineApi;
+  setCloseButtonBorderColor?: (c: string) => TvPositionLineApi;
+  setCloseButtonBackgroundColor?: (c: string) => TvPositionLineApi;
+  setCloseButtonIconColor?: (c: string) => TvPositionLineApi;
+  setReverseButtonBorderColor?: (c: string) => TvPositionLineApi;
+  setReverseButtonBackgroundColor?: (c: string) => TvPositionLineApi;
+  setReverseButtonIconColor?: (c: string) => TvPositionLineApi;
+  setLineColor: (c: string) => TvPositionLineApi;
+  setLineLength?: (pct: number) => TvPositionLineApi;
+  onClose?: (cb: () => void) => TvPositionLineApi;
+  onReverse?: (cb: () => void) => TvPositionLineApi;
+  remove: () => void;
+}
+
+interface TvOrderLineApi {
+  getPrice: () => number;
+  setText: (t: string) => TvOrderLineApi;
+  setPrice: (p: number) => TvOrderLineApi;
+  setQuantity?: (q: string) => TvOrderLineApi;
+  setBodyBackgroundColor?: (c: string) => TvOrderLineApi;
+  setBodyBorderColor?: (c: string) => TvOrderLineApi;
+  setBodyTextColor?: (c: string) => TvOrderLineApi;
+  setQuantityBackgroundColor?: (c: string) => TvOrderLineApi;
+  setQuantityBorderColor?: (c: string) => TvOrderLineApi;
+  setCancelButtonBackgroundColor?: (c: string) => TvOrderLineApi;
+  setCancelButtonBorderColor?: (c: string) => TvOrderLineApi;
+  setCancelButtonIconColor?: (c: string) => TvOrderLineApi;
+  setLineColor: (c: string) => TvOrderLineApi;
+  setLineStyle: (s: number) => TvOrderLineApi;
+  onMove?: (cb: () => void) => TvOrderLineApi;
+  onCancel?: (cb: () => void) => TvOrderLineApi;
+  remove: () => void;
+}
+
+interface TvActiveChartApi {
+  symbol?: () => string;
+  setSymbol?: (sym: string, cb?: () => void) => void;
+  onSymbolChanged?: () => { subscribe: (ctx: null, cb: () => void) => void };
+  createPositionLine?: () => TvPositionLineApi;
+  createOrderLine?: () => TvOrderLineApi;
+}
+
+interface TvWidgetInstance {
+  remove?: () => void;
+  onChartReady?: (cb: () => void) => void;
+  setCSSCustomProperty?: (name: string, value: string) => void;
+  applyOverrides?: (overrides: Record<string, unknown>) => void;
+  activeChart?: () => TvActiveChartApi;
+}
 
 declare global {
   interface Window {
     TradingView?: {
-      widget: new (config: Record<string, unknown>) => {
-        remove?: () => void;
-        onChartReady?: (cb: () => void) => void;
-        activeChart?: () => {
-          setSymbol?: (sym: string, cb?: () => void) => void;
-          createPositionLine?: () => {
-            setText: (t: string) => unknown;
-            setPrice: (p: number) => unknown;
-            setQuantity: (q: string) => unknown;
-            setBodyBackgroundColor: (c: string) => unknown;
-            setBodyBorderColor: (c: string) => unknown;
-            setLineColor: (c: string) => unknown;
-            remove: () => void;
-          };
-          createOrderLine?: () => {
-            setText: (t: string) => unknown;
-            setPrice: (p: number) => unknown;
-            setLineColor: (c: string) => unknown;
-            setLineStyle: (s: number) => unknown;
-            remove: () => void;
-          };
-        };
-      };
+      widget: new (config: Record<string, unknown>) => TvWidgetInstance;
     };
   }
 }
@@ -448,7 +583,6 @@ async function probeSelfHostedChartingLibrary(): Promise<string | null> {
     try {
       const res = await fetch(candidate, { method: 'HEAD', cache: 'no-store' });
       const contentType = res.headers.get('content-type') ?? '';
-      // Guard against Vite SPA fallback returning text/html (index.html) for missing files
       if (res.ok && /javascript|ecmascript/i.test(contentType)) {
         return candidate;
       }
@@ -487,12 +621,36 @@ function loadSelfHostedScript(src: string): Promise<TvWidgetConstructor | null> 
 export interface TradingViewNativeHostProps {
   mode: 'tv-live' | 'tv-sdk';
   instrument: MarketInstrument;
+  showQuickOverlay?: boolean;
+  onQuickOrder?: (side: 'buy' | 'sell') => void;
   positionOverlay?: {
     entryPrice: number;
     label: string;
     isProfit: boolean;
   };
   extraPriceLines?: ChartOverlayLine[];
+  symbolPositions?: PortfolioPosition[];
+  symbolPendingOrders?: PendingOrderItem[];
+  symbolPriceAlerts?: PriceAlertItem[];
+  onSelectInstrument?: (inst: MarketInstrument) => void;
+  onSetPositionTpSl?: (
+    posId: string,
+    patch: { tpPrice?: number | null; slPrice?: number | null }
+  ) => void;
+  onReversePosition?: (posId: string) => void;
+  onClosePosition?: (posId: string) => void;
+  onUpdatePendingOrder?: (
+    orderId: string,
+    patch: {
+      triggerPrice?: string;
+      orderType?: 'Buy Limit' | 'Buy Stop' | 'Sell Limit' | 'Sell Stop';
+      tpPrice?: number | null;
+      slPrice?: number | null;
+    }
+  ) => void;
+  onCancelPendingOrder?: (orderId: string) => void;
+  onUpdatePriceAlert?: (alertId: string, targetPrice: string) => void;
+  onRemovePriceAlert?: (alertId: string) => void;
   onSwitchMode: (mode: ChartEngineMode) => void;
   onToast?: (msg: string) => void;
 }
@@ -500,30 +658,51 @@ export interface TradingViewNativeHostProps {
 export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   mode,
   instrument,
+  showQuickOverlay = false,
+  onQuickOrder,
   positionOverlay,
   extraPriceLines = [],
+  symbolPositions = [],
+  symbolPendingOrders = [],
+  symbolPriceAlerts = [],
+  onSelectInstrument,
+  onSetPositionTpSl,
+  onReversePosition,
+  onClosePosition,
+  onUpdatePendingOrder,
+  onCancelPendingOrder,
+  onUpdatePriceAlert,
+  onRemovePriceAlert,
   onSwitchMode,
   onToast,
 }) => {
   const reactUid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const containerId = `xm_tv_container_${reactUid}`;
 
-  const { getInstrument } = useLiveMarketFeed();
+  const { getInstrument, setFocusedSymbolId } = useLiveMarketFeed();
   const getInstrumentRef = useRef(getInstrument);
   getInstrumentRef.current = getInstrument;
+  const onSelectInstrumentRef = useRef(onSelectInstrument);
+  onSelectInstrumentRef.current = onSelectInstrument;
+  const initialSymbolRef = useRef(instrument.symbol);
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing-sdk' | 'error'>('loading');
+  const [chartReady, setChartReady] = useState(false);
   const [probeTick, setProbeTick] = useState(0);
 
   const subsRef = useRef<Map<string, ActiveRealtimeSub>>(new Map());
-  const widgetInstanceRef = useRef<InstanceType<
-    NonNullable<Window['TradingView']>['widget']
-  > | null>(null);
+  const lastHistoryBarRef = useRef<Map<string, TvBar>>(new Map());
+  const widgetInstanceRef = useRef<TvWidgetInstance | null>(null);
   const drawnLinesRef = useRef<{ remove: () => void }[]>([]);
 
   const tvLiveSymbol = useMemo(() => mapXmInstrumentToTvSymbol(instrument), [instrument]);
 
-  // Stream live ticks from LiveMarketFeedContext into any active self-hosted Charting Library subscribers
+  // Keep backend MT5 Farm focused on the active chart symbol for 130ms priority tick streaming
+  useEffect(() => {
+    setFocusedSymbolId(instrument.id);
+  }, [instrument.id, setFocusedSymbolId]);
+
+  // Stream live XM MT5 ticks into active Charting Library subscribers
   useEffect(() => {
     if (mode !== 'tv-sdk' || subsRef.current.size === 0) return;
     subsRef.current.forEach((sub) => {
@@ -532,15 +711,23 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
       const bucket = resolutionBucketMs(sub.resolution);
       const nowBucket = Math.floor(Date.now() / bucket) * bucket;
       const price = liveInst.bid;
+      if (!sub.lastBar) {
+        const seeded = lastHistoryBarRef.current.get(`${sub.symbolId}:${sub.resolution}`);
+        if (seeded) {
+          sub.lastBar = { ...seeded };
+        }
+      }
       if (!sub.lastBar || nowBucket > sub.lastBar.time) {
+        const openPx = sub.lastBar ? sub.lastBar.close : price;
         const nextBar: TvBar = {
           time: nowBucket,
-          open: sub.lastBar ? sub.lastBar.close : price,
-          high: price,
-          low: price,
+          open: openPx,
+          high: Math.max(openPx, price),
+          low: Math.min(openPx, price),
           close: price,
         };
         sub.lastBar = nextBar;
+        lastHistoryBarRef.current.set(`${sub.symbolId}:${sub.resolution}`, nextBar);
         sub.callback(nextBar);
       } else {
         const updated: TvBar = {
@@ -550,6 +737,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           close: price,
         };
         sub.lastBar = updated;
+        lastHistoryBarRef.current.set(`${sub.symbolId}:${sub.resolution}`, updated);
         sub.callback(updated);
       }
     });
@@ -564,7 +752,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             supports_marks: false,
             supports_timescale_marks: false,
             supports_time: true,
-            exchanges: [{ value: 'XM', name: 'XM Global', desc: 'XM MT5 Live Feed' }],
+            exchanges: [{ value: 'XM', name: 'XM Global', desc: 'XM MT5 Live Datafeed' }],
             symbols_types: [
               { name: 'All', value: '' },
               { name: 'Forex', value: 'forex' },
@@ -582,25 +770,44 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
       searchSymbols: (
         userInput: string,
         _exchange: string,
-        _symbolType: string,
+        symbolType: string,
         onResult: (items: Record<string, string>[]) => void
       ) => {
         const q = userInput.trim().toLowerCase();
-        const matches = MARKET_INSTRUMENTS.filter(
-          (m) =>
+        const matches = MARKET_INSTRUMENTS.filter((m) => {
+          if (symbolType) {
+            const mappedType =
+              m.category === 'Commodities'
+                ? 'commodity'
+                : m.category === 'Indices'
+                  ? 'index'
+                  : m.category === 'Stocks'
+                    ? 'stock'
+                    : m.category.toLowerCase();
+            if (mappedType !== symbolType.toLowerCase()) return false;
+          }
+          return (
             !q ||
             m.symbol.toLowerCase().includes(q) ||
             m.name.toLowerCase().includes(q) ||
             m.id.toLowerCase().includes(q)
-        )
-          .slice(0, 30)
+          );
+        })
+          .slice(0, 48)
           .map((m) => ({
             symbol: m.symbol,
             full_name: `XM:${m.symbol}`,
             description: m.name,
             exchange: 'XM',
             ticker: m.symbol,
-            type: m.category.toLowerCase(),
+            type:
+              m.category === 'Commodities'
+                ? 'commodity'
+                : m.category === 'Indices'
+                  ? 'index'
+                  : m.category === 'Stocks'
+                    ? 'stock'
+                    : m.category.toLowerCase(),
           }));
         onResult(matches);
       },
@@ -620,16 +827,26 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           name: found.symbol,
           ticker: found.symbol,
           description: found.name,
-          type: found.category.toLowerCase(),
+          type:
+            found.category === 'Commodities'
+              ? 'commodity'
+              : found.category === 'Indices'
+                ? 'index'
+                : found.category === 'Stocks'
+                  ? 'stock'
+                  : found.category.toLowerCase(),
           session: '24x7',
           timezone: 'Europe/Athens',
           exchange: 'XM',
+          listed_exchange: 'XM',
+          format: 'price',
           minmov: 1,
           pricescale: Math.pow(10, Math.max(0, Math.min(6, found.decimals))),
           has_intraday: true,
+          intraday_multipliers: ['1', '2', '3', '5', '10', '15', '30', '60', '120', '180', '240'],
           has_weekly_and_monthly: true,
           supported_resolutions: SUPPORTED_RESOLUTIONS,
-          volume_precision: 2,
+          volume_precision: 0,
           data_status: 'streaming',
         };
         window.setTimeout(() => onResolve(info), 0);
@@ -646,12 +863,26 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             getInstrumentRef.current(symbolInfo.ticker) ??
             findInstrumentBySymbol(symbolInfo.ticker);
           const allBars = await fetchHistoricalBarsForXm(inst, resolution);
+          if (allBars.length > 0) {
+            const latest = allBars[allBars.length - 1];
+            lastHistoryBarRef.current.set(`${inst.id}:${resolution}`, { ...latest });
+          }
+
           const fromMs = periodParams.from * 1000;
           const toMs = periodParams.to * 1000;
-          let filtered = allBars.filter((b) => b.time >= fromMs && b.time <= toMs);
-          if (filtered.length === 0 && periodParams.firstDataRequest && allBars.length > 0) {
-            filtered = allBars;
+
+          if (periodParams.firstDataRequest) {
+            onHistoryCallback(allBars, { noData: allBars.length === 0 });
+            return;
           }
+
+          // When scrolling left past our 1,000-bar MT5 window, return noData: true cleanly so CL stops paginating
+          if (allBars.length > 0 && toMs <= allBars[0].time) {
+            onHistoryCallback([], { noData: true });
+            return;
+          }
+
+          const filtered = allBars.filter((b) => b.time >= fromMs && b.time < toMs);
           onHistoryCallback(filtered, { noData: filtered.length === 0 });
         } catch (err) {
           onError(err instanceof Error ? err.message : 'Failed to load bars');
@@ -666,10 +897,11 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
         const inst =
           getInstrumentRef.current(symbolInfo.ticker) ??
           findInstrumentBySymbol(symbolInfo.ticker);
+        const seeded = lastHistoryBarRef.current.get(`${inst.id}:${resolution}`) ?? null;
         subsRef.current.set(subscriberUID, {
           symbolId: inst.id,
           resolution,
-          lastBar: null,
+          lastBar: seeded ? { ...seeded } : null,
           callback: onRealtimeCallback,
         });
       },
@@ -679,10 +911,12 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     };
   }, []);
 
-  // Mount either Hosted tv.js widget or Self-Hosted Charting Library SDK widget
+  // Mount Self-Hosted Charting Library v27 ONCE (switching symbols uses activeChart().setSymbol without iframe reload)
   useEffect(() => {
+    if (mode !== 'tv-sdk') return;
     let cancelled = false;
     setStatus('loading');
+    setChartReady(false);
 
     const cleanupWidget = () => {
       drawnLinesRef.current.forEach((l) => {
@@ -694,6 +928,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
       });
       drawnLinesRef.current = [];
       subsRef.current.clear();
+      setChartReady(false);
 
       if (widgetInstanceRef.current?.remove) {
         try {
@@ -708,44 +943,6 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     };
 
     (async () => {
-      if (mode === 'tv-live') {
-        const HostedWidget = await ensureHostedTvJsLoaded();
-        if (cancelled) return;
-        if (!HostedWidget) {
-          setStatus('error');
-          return;
-        }
-        cleanupWidget();
-        try {
-          const widget = new HostedWidget({
-            autosize: true,
-            symbol: tvLiveSymbol,
-            interval: '1',
-            timezone: 'Europe/Athens',
-            theme: 'dark',
-            style: '1',
-            locale: 'en',
-            backgroundColor: '#0f172a',
-            gridColor: 'rgba(26, 36, 56, 0.9)',
-            toolbar_bg: '#0f172a',
-            enable_publishing: false,
-            hide_top_toolbar: false,
-            hide_side_toolbar: false,
-            hide_legend: false,
-            allow_symbol_change: true,
-            withdateranges: true,
-            save_image: true,
-            container_id: containerId,
-          });
-          widgetInstanceRef.current = widget;
-          setStatus('ready');
-        } catch {
-          setStatus('error');
-        }
-        return;
-      }
-
-      // mode === 'tv-sdk' -> probe /charting_library/charting_library.standalone.js
       const sdkPath = await probeSelfHostedChartingLibrary();
       if (cancelled) return;
       if (!sdkPath) {
@@ -765,7 +962,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
       try {
         const widget = new SdkWidget({
           autosize: true,
-          symbol: instrument.symbol,
+          symbol: initialSymbolRef.current,
           interval: '1',
           container: containerId,
           container_id: containerId,
@@ -775,15 +972,31 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           timezone: 'Europe/Athens',
           theme: 'dark',
           toolbar_bg: '#0f172a',
-          custom_css_url: '',
-          disabled_features: ['use_localstorage_for_settings', 'header_symbol_search'],
-          enabled_features: ['study_templates', 'side_toolbar_in_fullscreen_mode'],
+          custom_css_url: '/charting_library/xm-theme.css',
+          loading_screen: {
+            backgroundColor: '#0f172a',
+            foregroundColor: '#2962ff',
+          },
+          disabled_features: [
+            'use_localstorage_for_settings',
+            'header_compare',
+            'display_market_status',
+          ],
+          enabled_features: [
+            'study_templates',
+            'side_toolbar_in_fullscreen_mode',
+            'header_in_fullscreen_mode',
+          ],
           save_load_adapter: createLocalSaveLoadAdapter(),
           overrides: {
             'paneProperties.background': '#0f172a',
+            'paneProperties.backgroundGradientStartColor': '#0f172a',
+            'paneProperties.backgroundGradientEndColor': '#0f172a',
             'paneProperties.backgroundType': 'solid',
             'paneProperties.vertGridProperties.color': '#1a2438',
             'paneProperties.horzGridProperties.color': '#1a2438',
+            'paneProperties.crossHairProperties.color': '#9ba0aa',
+            'scalesProperties.backgroundColor': '#0f172a',
             'scalesProperties.textColor': '#94a3b8',
             'scalesProperties.lineColor': '#252e42',
             'mainSeriesProperties.candleStyle.upColor': '#089981',
@@ -792,16 +1005,56 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             'mainSeriesProperties.candleStyle.borderDownColor': '#f23645',
             'mainSeriesProperties.candleStyle.wickUpColor': '#089981',
             'mainSeriesProperties.candleStyle.wickDownColor': '#f23645',
+            'mainSeriesProperties.hollowCandleStyle.upColor': '#089981',
+            'mainSeriesProperties.hollowCandleStyle.downColor': '#f23645',
+            'mainSeriesProperties.hollowCandleStyle.borderUpColor': '#089981',
+            'mainSeriesProperties.hollowCandleStyle.borderDownColor': '#f23645',
+            'mainSeriesProperties.hollowCandleStyle.wickUpColor': '#089981',
+            'mainSeriesProperties.hollowCandleStyle.wickDownColor': '#f23645',
+            'mainSeriesProperties.haStyle.upColor': '#089981',
+            'mainSeriesProperties.haStyle.downColor': '#f23645',
+            'mainSeriesProperties.haStyle.borderUpColor': '#089981',
+            'mainSeriesProperties.haStyle.borderDownColor': '#f23645',
+            'mainSeriesProperties.haStyle.wickUpColor': '#089981',
+            'mainSeriesProperties.haStyle.wickDownColor': '#f23645',
+            'mainSeriesProperties.barStyle.upColor': '#089981',
+            'mainSeriesProperties.barStyle.downColor': '#f23645',
+            'mainSeriesProperties.areaStyle.linecolor': '#2962ff',
+            'mainSeriesProperties.lineStyle.color': '#2962ff',
+          },
+          studies_overrides: {
+            'volume.volume.color.0': 'rgba(242, 54, 69, 0.38)',
+            'volume.volume.color.1': 'rgba(8, 153, 129, 0.38)',
           },
         });
+
         widgetInstanceRef.current = widget;
         widget.onChartReady?.(() => {
-          if (!cancelled) {
-            setStatus('ready');
-            onToast?.(`TradingView Charting Library SDK connected to XM Live Datafeed`);
+          if (cancelled) return;
+          // Enforce every single XM CSS custom property programmatically as well
+          for (const [k, v] of Object.entries(XM_TV_CSS_VARS)) {
+            try {
+              widget.setCSSCustomProperty?.(k, v);
+            } catch {
+              // ignore
+            }
           }
+
+          // Two-way sync: selecting a symbol inside TradingView's top-left search updates XM Watchlist & Order Ticket
+          const chart = widget.activeChart?.();
+          chart?.onSymbolChanged?.()?.subscribe(null, () => {
+            const rawSym = chart.symbol?.() ?? '';
+            const clean = rawSym.replace(/^XM:/i, '');
+            const matched =
+              getInstrumentRef.current(clean) ?? findInstrumentBySymbol(clean);
+            if (matched && onSelectInstrumentRef.current) {
+              onSelectInstrumentRef.current(matched);
+            }
+          });
+
+          setChartReady(true);
+          setStatus('ready');
         });
-        setStatus('ready');
       } catch {
         setStatus('error');
       }
@@ -811,11 +1064,84 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
       cancelled = true;
       cleanupWidget();
     };
-  }, [mode, tvLiveSymbol, instrument.symbol, containerId, buildXmDatafeed, probeTick, onToast]);
+  }, [mode, containerId, buildXmDatafeed, probeTick]);
 
-  // Sync Open Position & Pending/Preview Order lines onto self-hosted Charting Library SDK when ready
+  // Smooth symbol switching on existing Charting Library instance (zero iframe reload)
   useEffect(() => {
-    if (mode !== 'tv-sdk' || status !== 'ready') return;
+    initialSymbolRef.current = instrument.symbol;
+    if (mode !== 'tv-sdk' || !chartReady) return;
+    const chart = widgetInstanceRef.current?.activeChart?.();
+    if (!chart?.setSymbol) return;
+    const currentSym = (chart.symbol?.() ?? '').replace(/^XM:/i, '');
+    if (currentSym.toLowerCase() !== instrument.symbol.toLowerCase()) {
+      chart.setSymbol(instrument.symbol);
+    }
+  }, [mode, chartReady, instrument.symbol]);
+
+  // Hosted tv.js fallback mode
+  useEffect(() => {
+    if (mode !== 'tv-live') return;
+    let cancelled = false;
+    setStatus('loading');
+
+    const cleanupHosted = () => {
+      if (widgetInstanceRef.current?.remove) {
+        try {
+          widgetInstanceRef.current.remove();
+        } catch {
+          // ignore
+        }
+      }
+      widgetInstanceRef.current = null;
+      const el = document.getElementById(containerId);
+      if (el) el.innerHTML = '';
+    };
+
+    (async () => {
+      const HostedWidget = await ensureHostedTvJsLoaded();
+      if (cancelled) return;
+      if (!HostedWidget) {
+        setStatus('error');
+        return;
+      }
+      cleanupHosted();
+      try {
+        const widget = new HostedWidget({
+          autosize: true,
+          symbol: tvLiveSymbol,
+          interval: '1',
+          timezone: 'Europe/Athens',
+          theme: 'dark',
+          style: '1',
+          locale: 'en',
+          backgroundColor: '#0f172a',
+          gridColor: 'rgba(26, 36, 56, 0.9)',
+          toolbar_bg: '#0f172a',
+          enable_publishing: false,
+          hide_top_toolbar: false,
+          hide_side_toolbar: false,
+          hide_legend: false,
+          allow_symbol_change: true,
+          withdateranges: true,
+          save_image: true,
+          container_id: containerId,
+        });
+        widgetInstanceRef.current = widget;
+        setStatus('ready');
+      } catch {
+        setStatus('error');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      cleanupHosted();
+    };
+  }, [mode, tvLiveSymbol, containerId, probeTick]);
+
+  // Sync Open Positions (with Close/Reverse + draggable TP/SL), Pending Orders, Price Alerts & Preview Lines onto CL v27
+  useEffect(() => {
+    if (mode !== 'tv-sdk' || !chartReady) return;
     const chart = widgetInstanceRef.current?.activeChart?.();
     if (!chart) return;
 
@@ -828,48 +1154,271 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     });
     drawnLinesRef.current = [];
 
-    if (positionOverlay && chart.createPositionLine) {
+    // 1. Live Open Positions + interactive Close / Reverse + draggable TP / SL lines
+    if (symbolPositions.length > 0 && chart.createPositionLine) {
+      for (const pos of symbolPositions) {
+        const entry = pos.entryPrice;
+        if (typeof entry !== 'number' || !Number.isFinite(entry) || entry <= 0) continue;
+        try {
+          const color = pos.pnlPositive ? '#089981' : '#f23645';
+          const sideColor = pos.direction === 'buy' ? '#089981' : '#f23645';
+          const pLine = chart.createPositionLine();
+          pLine
+            .setPrice(entry)
+            .setQuantity(pos.quantityShort || pos.quantityFull)
+            .setText(`${pos.direction.toUpperCase()} · ${pos.pnl}`)
+            .setBodyBackgroundColor('#0f172a')
+            .setBodyBorderColor(color)
+            .setLineColor(sideColor);
+          pLine.setBodyTextColor?.(pos.pnlPositive ? '#47cd89' : '#f97066');
+          pLine.setQuantityBackgroundColor?.(sideColor);
+          pLine.setQuantityBorderColor?.(sideColor);
+          pLine.setCloseButtonBackgroundColor?.('#182135');
+          pLine.setCloseButtonBorderColor?.(color);
+          pLine.setCloseButtonIconColor?.('#e2e8f0');
+          pLine.setReverseButtonBackgroundColor?.('#182135');
+          pLine.setReverseButtonBorderColor?.(color);
+          pLine.setReverseButtonIconColor?.('#e2e8f0');
+
+          if (onClosePosition) {
+            pLine.onClose?.(() => onClosePosition(pos.id));
+          }
+          if (onReversePosition) {
+            pLine.onReverse?.(() => onReversePosition(pos.id));
+          }
+          drawnLinesRef.current.push({ remove: () => pLine.remove() });
+
+          // Draggable TP line
+          if (
+            typeof pos.tpPrice === 'number' &&
+            pos.tpPrice > 0 &&
+            chart.createOrderLine
+          ) {
+            const tpLine = chart.createOrderLine();
+            tpLine
+              .setPrice(pos.tpPrice)
+              .setText(`TP · ${formatPrice(pos.tpPrice, instrument.decimals)}`)
+              .setLineColor('#17b26a')
+              .setLineStyle(2);
+            tpLine.setQuantity?.('TP');
+            tpLine.setBodyBackgroundColor?.('#0f172a');
+            tpLine.setBodyBorderColor?.('#17b26a');
+            tpLine.setBodyTextColor?.('#47cd89');
+            tpLine.setQuantityBackgroundColor?.('#17b26a');
+            tpLine.setQuantityBorderColor?.('#17b26a');
+            if (onSetPositionTpSl) {
+              tpLine.onMove?.(() => {
+                const nextTp = Number(tpLine.getPrice().toFixed(instrument.decimals));
+                onSetPositionTpSl(pos.id, { tpPrice: nextTp });
+              });
+              tpLine.onCancel?.(() => {
+                onSetPositionTpSl(pos.id, { tpPrice: null });
+              });
+            }
+            drawnLinesRef.current.push({ remove: () => tpLine.remove() });
+          }
+
+          // Draggable SL line
+          if (
+            typeof pos.slPrice === 'number' &&
+            pos.slPrice > 0 &&
+            chart.createOrderLine
+          ) {
+            const slLine = chart.createOrderLine();
+            slLine
+              .setPrice(pos.slPrice)
+              .setText(`SL · ${formatPrice(pos.slPrice, instrument.decimals)}`)
+              .setLineColor('#f23645')
+              .setLineStyle(2);
+            slLine.setQuantity?.('SL');
+            slLine.setBodyBackgroundColor?.('#0f172a');
+            slLine.setBodyBorderColor?.('#f23645');
+            slLine.setBodyTextColor?.('#f97066');
+            slLine.setQuantityBackgroundColor?.('#f23645');
+            slLine.setQuantityBorderColor?.('#f23645');
+            if (onSetPositionTpSl) {
+              slLine.onMove?.(() => {
+                const nextSl = Number(slLine.getPrice().toFixed(instrument.decimals));
+                onSetPositionTpSl(pos.id, { slPrice: nextSl });
+              });
+              slLine.onCancel?.(() => {
+                onSetPositionTpSl(pos.id, { slPrice: null });
+              });
+            }
+            drawnLinesRef.current.push({ remove: () => slLine.remove() });
+          }
+        } catch {
+          // ignore if unsupported
+        }
+      }
+    } else if (positionOverlay && chart.createPositionLine) {
       try {
         const color = positionOverlay.isProfit ? '#089981' : '#f23645';
         const line = chart.createPositionLine();
-        line.setPrice(positionOverlay.entryPrice);
-        line.setText(positionOverlay.label);
-        line.setBodyBackgroundColor(color);
-        line.setBodyBorderColor(color);
-        line.setLineColor(color);
+        line
+          .setPrice(positionOverlay.entryPrice)
+          .setText(positionOverlay.label)
+          .setBodyBackgroundColor('#0f172a')
+          .setBodyBorderColor(color)
+          .setLineColor(color);
         drawnLinesRef.current.push({ remove: () => line.remove() });
       } catch {
-        // ignore if unsupported in widget build
+        // ignore
       }
     }
 
-    if (chart.createOrderLine) {
-      extraPriceLines.forEach((pl) => {
+    // 2. Draggable Pending Orders
+    if (chart.createOrderLine && symbolPendingOrders.length > 0) {
+      for (const ord of symbolPendingOrders) {
+        const px = Number(String(ord.triggerPrice).replace(/,/g, ''));
+        if (!Number.isFinite(px) || px <= 0) continue;
         try {
-          const ordLine = chart.createOrderLine!();
-          ordLine.setPrice(pl.price);
-          ordLine.setText(pl.label);
-          ordLine.setLineColor(pl.color);
-          ordLine.setLineStyle(pl.style === 'dashed' ? 2 : pl.style === 'dotted' ? 1 : 0);
+          const c = ord.direction === 'buy' ? '#2962ff' : '#f23645';
+          const oLine = chart.createOrderLine();
+          oLine
+            .setPrice(px)
+            .setText(`${ord.orderType ?? `${ord.direction.toUpperCase()} LIMIT`}`)
+            .setLineColor(c)
+            .setLineStyle(2);
+          oLine.setQuantity?.(ord.quantityFull);
+          oLine.setBodyBackgroundColor?.('#0f172a');
+          oLine.setBodyBorderColor?.(c);
+          oLine.setBodyTextColor?.('#e2e8f0');
+          oLine.setQuantityBackgroundColor?.(c);
+          oLine.setQuantityBorderColor?.(c);
+          if (onUpdatePendingOrder) {
+            oLine.onMove?.(() => {
+              const nextPx = formatPrice(oLine.getPrice(), instrument.decimals);
+              onUpdatePendingOrder(ord.id, { triggerPrice: nextPx });
+            });
+          }
+          if (onCancelPendingOrder) {
+            oLine.onCancel?.(() => onCancelPendingOrder(ord.id));
+          }
+          drawnLinesRef.current.push({ remove: () => oLine.remove() });
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    // 3. Draggable Price Alerts
+    if (chart.createOrderLine && symbolPriceAlerts.length > 0) {
+      for (const al of symbolPriceAlerts) {
+        const px = Number(String(al.targetPrice).replace(/,/g, ''));
+        if (!Number.isFinite(px) || px <= 0) continue;
+        try {
+          const aLine = chart.createOrderLine();
+          aLine
+            .setPrice(px)
+            .setText(`Alert · ${formatPrice(px, instrument.decimals)}`)
+            .setLineColor('#f59e0b')
+            .setLineStyle(1);
+          aLine.setQuantity?.('🔔');
+          aLine.setBodyBackgroundColor?.('#0f172a');
+          aLine.setBodyBorderColor?.('#f59e0b');
+          aLine.setBodyTextColor?.('#fbbf24');
+          aLine.setQuantityBackgroundColor?.('#f59e0b');
+          aLine.setQuantityBorderColor?.('#f59e0b');
+          if (onUpdatePriceAlert) {
+            aLine.onMove?.(() => {
+              const nextPx = formatPrice(aLine.getPrice(), instrument.decimals);
+              onUpdatePriceAlert(al.id, nextPx);
+            });
+          }
+          if (onRemovePriceAlert) {
+            aLine.onCancel?.(() => onRemovePriceAlert(al.id));
+          }
+          drawnLinesRef.current.push({ remove: () => aLine.remove() });
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    // 4. Ticket Preview Lines (e.g. unsaved Limit Trigger / TP / SL preview while editing order ticket)
+    if (chart.createOrderLine && extraPriceLines.length > 0) {
+      for (const pl of extraPriceLines) {
+        // Avoid duplicating lines already rendered from symbolPositions / symbolPendingOrders
+        if (pl.id.startsWith('pos-') || pl.id.startsWith('ord-')) continue;
+        try {
+          const ordLine = chart.createOrderLine();
+          ordLine
+            .setPrice(pl.price)
+            .setText(pl.label)
+            .setLineColor(pl.color)
+            .setLineStyle(pl.style === 'dashed' ? 2 : pl.style === 'dotted' ? 1 : 0);
+          ordLine.setBodyBackgroundColor?.('#0f172a');
+          ordLine.setBodyBorderColor?.(pl.color);
+          ordLine.setBodyTextColor?.('#e2e8f0');
           drawnLinesRef.current.push({ remove: () => ordLine.remove() });
         } catch {
           // ignore
         }
-      });
+      }
     }
-  }, [mode, status, positionOverlay, extraPriceLines]);
+  }, [
+    mode,
+    chartReady,
+    instrument.decimals,
+    positionOverlay,
+    extraPriceLines,
+    symbolPositions,
+    symbolPendingOrders,
+    symbolPriceAlerts,
+    onSetPositionTpSl,
+    onReversePosition,
+    onClosePosition,
+    onUpdatePendingOrder,
+    onCancelPendingOrder,
+    onUpdatePriceAlert,
+    onRemovePriceAlert,
+  ]);
 
   return (
     <div className="w-full h-full relative bg-[#0f172a] overflow-hidden">
       <div id={containerId} className="w-full h-full" />
 
+      {/* Quick Sell / Spread / Buy floating overlay when Order Ticket is collapsed */}
+      {status === 'ready' && showQuickOverlay && onQuickOrder && (
+        <div className="pointer-events-auto absolute top-[46px] left-[62px] z-20 flex items-center gap-[6px] bg-[#0f172a]/90 backdrop-blur-sm border border-[#222f46] rounded-[6px] p-[3px] shadow-lg">
+          <button
+            type="button"
+            onClick={() => onQuickOrder('sell')}
+            className="min-w-[76px] h-[32px] px-[8px] rounded-[4px] bg-[#f23645] hover:bg-[#e12d3c] text-white flex flex-col items-center justify-center transition-colors cursor-pointer"
+          >
+            <span className="text-[9.5px] font-semibold uppercase leading-[11px] opacity-90">
+              Sell
+            </span>
+            <span className="text-[11.5px] font-bold tabular-nums leading-[13px]">
+              {formatPrice(instrument.bid, instrument.decimals)}
+            </span>
+          </button>
+          <span className="min-w-[26px] px-[3px] text-center text-[11px] font-semibold text-[#cbd5e1] tabular-nums">
+            {instrument.spreadInt}
+          </span>
+          <button
+            type="button"
+            onClick={() => onQuickOrder('buy')}
+            className="min-w-[76px] h-[32px] px-[8px] rounded-[4px] bg-[#089981] hover:bg-[#078570] text-white flex flex-col items-center justify-center transition-colors cursor-pointer"
+          >
+            <span className="text-[9.5px] font-semibold uppercase leading-[11px] opacity-90">
+              Buy
+            </span>
+            <span className="text-[11.5px] font-bold tabular-nums leading-[13px]">
+              {formatPrice(instrument.ask, instrument.decimals)}
+            </span>
+          </button>
+        </div>
+      )}
+
       {status === 'loading' && (
         <div className="absolute inset-0 bg-[#0f172a] flex flex-col items-center justify-center gap-[10px] z-10">
-          <div className="w-[28px] h-[28px] rounded-full border-2 border-[#253048] border-t-[#2e90fa] animate-spin" />
+          <div className="w-[28px] h-[28px] rounded-full border-2 border-[#253048] border-t-[#2962ff] animate-spin" />
           <span className="text-[12.5px] font-medium text-[#94a3b8]">
             {mode === 'tv-live'
               ? `Loading TradingView Live (${tvLiveSymbol})…`
-              : `Initializing TradingView Charting Library (${instrument.symbol})…`}
+              : `Loading TradingView Charting Library (${instrument.symbol})…`}
           </span>
         </div>
       )}
@@ -877,43 +1426,20 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
       {status === 'missing-sdk' && mode === 'tv-sdk' && (
         <div className="absolute inset-0 bg-[#0f172a] flex items-center justify-center p-[24px] z-20">
           <div className="w-full max-w-[490px] rounded-[16px] bg-[#182135] border border-[#253048] p-[24px] shadow-2xl">
-            <div className="flex items-center gap-[10px]">
-              <span className="px-[8px] py-[3px] rounded-[6px] bg-[#2e90fa]/15 border border-[#2e90fa]/40 text-[#53b1fd] text-[11px] font-bold uppercase tracking-wide">
-                Self-Hosted SDK Ready
-              </span>
-              <span className="text-[12px] text-[#94a3b8]">Custom XM Datafeed Wired</span>
-            </div>
-
-            <h3 className="mt-[12px] mb-[6px] text-[16px] font-bold text-white">
-              Drop in TradingView&apos;s <code className="text-[#53b1fd]">charting_library</code>{' '}
-              bundle
+            <h3 className="mt-0 mb-[6px] text-[16px] font-bold text-white">
+              TradingView <code className="text-[#53b1fd]">charting_library</code> bundle not found
             </h3>
             <p className="m-0 text-[13px] leading-[19px] text-[#94a3b8]">
-              The custom XM JS Datafeed (<code className="text-[#cbd5e1]">IDatafeedChartApi</code>),{' '}
-              <code className="text-[#cbd5e1]">#0f172a</code> Dark Mode theme overrides, layout
-              persistence, and live Position/Order lines are fully wired. Because TradingView&apos;s
-              self-hosted SDK is private-licensed, place its files at:
+              Place <code className="text-[#cbd5e1]">public/charting_library/charting_library.standalone.js</code> and{' '}
+              <code className="text-[#cbd5e1]">public/charting_library/bundles/*</code> in the project.
             </p>
-
-            <div className="mt-[12px] rounded-[10px] bg-[#0f172a] border border-[#253048] px-[12px] py-[10px] font-mono text-[12px] text-[#cbd5e1] space-y-[3px]">
-              <div>public/charting_library/charting_library.standalone.js</div>
-              <div className="text-[#64758b]">public/charting_library/bundles/*</div>
-            </div>
-
             <div className="mt-[18px] flex flex-wrap items-center gap-[8px]">
               <button
                 type="button"
                 onClick={() => setProbeTick((t) => t + 1)}
                 className="h-[38px] px-[14px] rounded-[9px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[13px] font-semibold transition-colors cursor-pointer"
               >
-                Re-check Bundle
-              </button>
-              <button
-                type="button"
-                onClick={() => onSwitchMode('tv-live')}
-                className="h-[38px] px-[14px] rounded-[9px] bg-[#253048] hover:bg-[#31405e] text-white text-[13px] font-semibold transition-colors cursor-pointer"
-              >
-                Use TradingView Live (tv.js)
+                Retry
               </button>
               <button
                 type="button"
@@ -931,13 +1457,9 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
         <div className="absolute inset-0 bg-[#0f172a] flex items-center justify-center p-[24px] z-20">
           <div className="w-full max-w-[420px] rounded-[16px] bg-[#182135] border border-[#253048] p-[22px] text-center">
             <div className="text-[15px] font-bold text-white">
-              Unable to load external TradingView script
+              Unable to load TradingView Charting Library
             </div>
-            <p className="mt-[6px] mb-[16px] text-[12.5px] text-[#94a3b8]">
-              Check your network connection to <code className="text-[#cbd5e1]">s3.tradingview.com</code>{' '}
-              or switch back to the built-in XM Chart engine.
-            </p>
-            <div className="flex items-center justify-center gap-[8px]">
+            <div className="mt-[16px] flex items-center justify-center gap-[8px]">
               <button
                 type="button"
                 onClick={() => setProbeTick((t) => t + 1)}
@@ -948,9 +1470,9 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
               <button
                 type="button"
                 onClick={() => onSwitchMode('xm-custom')}
-                className="h-[36px] px-[14px] rounded-[8px] bg-[#253048] hover:bg-[#31405e] text-white text-[12.5px] font-semibold cursor-pointer"
+                className="h-[36px] px-[14px] rounded-[8px] border border-[#334155] text-[#cbd5e1] text-[12.5px] font-semibold cursor-pointer"
               >
-                Switch to XM Chart
+                Use Built-in XM Chart
               </button>
             </div>
           </div>

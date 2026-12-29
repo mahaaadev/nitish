@@ -825,10 +825,10 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
   const [accountPopoverOpen, setAccountPopoverOpen] = useState<boolean>(false);
   const [chartEngineMenuOpen, setChartEngineMenuOpen] = useState<boolean>(false);
   const [chartEngineMode, setChartEngineMode] = useState<ChartEngineMode>(() => {
-    if (typeof window === 'undefined') return 'xm-custom';
+    if (typeof window === 'undefined') return 'tv-sdk';
     const saved = window.localStorage.getItem(CHART_ENGINE_STORAGE_KEY);
-    if (saved === 'tv-live' || saved === 'tv-sdk' || saved === 'xm-custom') return saved;
-    return 'xm-custom';
+    if (saved === 'tv-sdk' || saved === 'tv-live' || saved === 'xm-custom') return saved;
+    return 'tv-sdk';
   });
 
   const handleSelectChartEngine = (nextMode: ChartEngineMode) => {
@@ -2026,8 +2026,23 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
               <TradingViewNativeHost
                 mode={chartEngineMode}
                 instrument={instrument}
+                showQuickOverlay={
+                  !instrument.marketClosed && (ticketCollapsed || rightToolPanel !== 'order')
+                }
+                onQuickOrder={stableQuickOrder}
                 positionOverlay={positionOverlay}
                 extraPriceLines={chartExtraPriceLines}
+                symbolPositions={symbolPositions}
+                symbolPendingOrders={symbolPendingOrders}
+                symbolPriceAlerts={symbolPriceAlerts}
+                onSelectInstrument={stableSelectInstrument}
+                onSetPositionTpSl={setPositionTpSlPrices}
+                onReversePosition={reversePosition}
+                onClosePosition={closePosition}
+                onUpdatePendingOrder={updatePendingOrder}
+                onCancelPendingOrder={cancelPendingOrder}
+                onUpdatePriceAlert={updatePriceAlert}
+                onRemovePriceAlert={removePriceAlert}
                 onSwitchMode={handleSelectChartEngine}
                 onToast={showToast}
               />
