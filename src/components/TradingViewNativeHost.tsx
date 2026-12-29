@@ -933,10 +933,15 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   useEffect(() => {
     if (mode !== 'tv-sdk') return;
     let cancelled = false;
+    let tzCleanup: (() => void) | null = null;
     setStatus('loading');
     setChartReady(false);
 
     const cleanupWidget = () => {
+      if (tzCleanup) {
+        tzCleanup();
+        tzCleanup = null;
+      }
       drawnLinesRef.current.forEach((l) => {
         try {
           l.remove();
@@ -1117,9 +1122,10 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             const iframeDoc = hostEl?.querySelector('iframe')?.contentDocument;
             if (iframeDoc?.body) {
               const stripTzParens = () => {
-                const tzBtn = iframeDoc.querySelector('[data-name="time-zone-menu"]');
-                if (!tzBtn) return;
-                const walker = iframeDoc.createTreeWalker(tzBtn, NodeFilter.SHOW_TEXT);
+                const root =
+                  iframeDoc.querySelector('[data-name="time-zone-menu"]') ?? iframeDoc.body;
+                if (!root) return;
+                const walker = iframeDoc.createTreeWalker(root, 4);
                 let node = walker.nextNode();
                 while (node) {
                   const val = node.nodeValue ?? '';
@@ -1136,7 +1142,11 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
                 childList: true,
                 characterData: true,
               });
-              drawnLinesRef.current.push({ remove: () => tzObs.disconnect() });
+              const tzTimer = window.setInterval(stripTzParens, 500);
+              tzCleanup = () => {
+                tzObs.disconnect();
+                window.clearInterval(tzTimer);
+              };
             }
           } catch {
             // ignore cross-frame edge cases

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { TOP_STORIES } from './data/dashboardData';
 import { PAGE_TITLES } from './types/navigation';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
@@ -181,6 +181,13 @@ const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) =>
   } = useAppState();
 
   const isTerminalPage = activePage === 'markets' || activePage === 'portfolio';
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [activePage]);
   const defaultShortcutsForAccount =
     selectedAccount.accountType === 'Real' ? DEFAULT_REAL_SHORTCUTS : DEFAULT_DEMO_SHORTCUTS;
   const selectedShortcuts = customShortcuts ?? defaultShortcutsForAccount;
@@ -419,6 +426,7 @@ const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) =>
 
         {/* Main Content Area: Full-bleed non-scrolling terminal for Markets/Portfolio, scrollable ion-content for others */}
         <main
+          ref={mainRef}
           role="main"
           className={
             isTerminalPage
