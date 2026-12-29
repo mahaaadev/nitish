@@ -35,13 +35,13 @@ interface PanelHeaderProps {
 }
 
 const RightPanelHeader: React.FC<PanelHeaderProps> = ({ title, onClose }) => (
-  <div className="h-[57px] shrink-0 px-[16px] flex items-center justify-between border-b border-[#253048]">
+  <div className="h-[57px] shrink-0 px-[16px] flex items-center justify-between">
     <h3 className="text-[18px] font-semibold leading-[28px] text-white m-0">{title}</h3>
     <button
       type="button"
       aria-label={`Close ${title}`}
       onClick={onClose}
-      className="w-[28px] h-[28px] rounded-lg hover:bg-white/[0.06] text-[#94a3b8] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+      className="w-[28px] h-[28px] rounded-lg hover:bg-white/[0.06] text-white flex items-center justify-center transition-colors cursor-pointer"
     >
       <XClose24Icon className="w-[20px] h-[20px]" />
     </button>
@@ -130,10 +130,10 @@ export const AskAiPanel: React.FC<{
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
   const prompts = [
-    `What is driving ${cleanSym} higher with weaker dollar and lower risk aversion?`,
-    `Can ${cleanSym} extend gains if US stocks and Nasdaq keep rising?`,
-    `How might flat Treasury yields affect ${cleanSym} after its recent rally?`,
-    `Is ${cleanSym} reacting more to dollar weakness or equity market strength?`,
+    `Why is ${cleanSym} holding support despite holiday trading weakness?`,
+    `Could Fed minutes spark a bigger ${cleanSym} breakout this week?`,
+    `How might flat Treasury yields affect ${cleanSym} after its recent move?`,
+    `Is ${cleanSym} reacting more to dollar flows or equity market strength?`,
   ];
 
   const buildAiAnswer = (q: string): string => {
@@ -172,7 +172,7 @@ export const AskAiPanel: React.FC<{
 
   const handleAsk = (q: string) => {
     const trimmed = q.trim();
-    if (!trimmed || usedQuestions >= 10) return;
+    if (!trimmed || usedQuestions >= 5) return;
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
@@ -185,14 +185,14 @@ export const AskAiPanel: React.FC<{
         time: `${hh}:${mm}`,
       },
     ]);
-    setUsedQuestions((n) => Math.min(10, n + 1));
+    setUsedQuestions((n) => Math.min(5, n + 1));
     setQuestionInput('');
     window.setTimeout(() => scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
   };
 
   return (
     <div className="w-full h-full flex flex-col bg-[#0f172a] overflow-hidden relative">
-      <div className="h-[57px] shrink-0 px-[16px] flex items-center justify-between border-b border-[#253048]">
+      <div className="h-[57px] shrink-0 px-[16px] flex items-center justify-between">
         <div className="flex items-center gap-[10px]">
           <h3 className="text-[18px] font-semibold leading-[28px] text-white m-0">Ask AI</h3>
           {thread.length > 0 && (
@@ -209,7 +209,7 @@ export const AskAiPanel: React.FC<{
           type="button"
           aria-label="Close Ask AI"
           onClick={onClose}
-          className="w-[28px] h-[28px] rounded-lg hover:bg-white/[0.06] text-[#94a3b8] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+          className="w-[28px] h-[28px] rounded-lg hover:bg-white/[0.06] text-white flex items-center justify-center transition-colors cursor-pointer"
         >
           <XClose24Icon className="w-[20px] h-[20px]" />
         </button>
@@ -266,15 +266,15 @@ export const AskAiPanel: React.FC<{
           </div>
         )}
 
-        {/* Bottom 4 Prompt Suggestions & Verified Input (Exact #182135 cards + #0f172a/#253048 pill from step_293_shot_1) */}
-        <div className="flex flex-col gap-[12px] shrink-0">
-          <div className="flex gap-[8px] overflow-x-auto xm-scroll-container pb-[4px]">
+        {/* Bottom Prompt Suggestions & Verified Input (Exact step_52_shot_1.png: borderless cards, bright blue pill, 0/5) */}
+        <div className="flex flex-col gap-[14px] shrink-0">
+          <div className="flex gap-[10px] overflow-x-auto no-scrollbar">
             {prompts.map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => handleAsk(p)}
-                className="w-[186px] shrink-0 rounded-[12px] bg-[#182135] hover:bg-[#1f2a42] border border-[#253048] px-[14px] py-[13px] text-left text-[12px] leading-[17px] text-[#cbd5e1] hover:text-white transition-colors cursor-pointer"
+                className="w-[218px] shrink-0 rounded-[12px] bg-[#182135] hover:bg-[#1f2a42] px-[16px] py-[18px] text-center text-[13px] leading-[19px] text-[#e2e8f0] hover:text-white transition-colors cursor-pointer"
               >
                 {p}
               </button>
@@ -287,36 +287,33 @@ export const AskAiPanel: React.FC<{
                 e.preventDefault();
                 handleAsk(questionInput);
               }}
-              className="w-full h-[46px] rounded-full bg-[#0f172a] border border-[#253048] focus-within:border-[#2e90fa] pl-[16px] pr-[6px] flex items-center gap-[8px]"
+              className="w-full h-[50px] rounded-full bg-[#0f172a] border-[1.5px] border-[#3b82f6] pl-[18px] pr-[8px] flex items-center gap-[8px]"
             >
               <input
                 type="text"
-                disabled={usedQuestions >= 10}
+                disabled={usedQuestions >= 5}
                 value={questionInput}
                 onChange={(e) => setQuestionInput(e.target.value)}
                 placeholder={
-                  usedQuestions >= 10
-                    ? 'Daily 10/10 question limit reached'
-                    : `Ask XM AI about ${cleanSym}...`
+                  usedQuestions >= 5 ? 'Daily 5/5 question limit reached' : 'Ask a question'
                 }
-                className="flex-1 bg-transparent border-0 outline-none text-[12.5px] text-white placeholder-[#64758b]"
+                className="flex-1 bg-transparent border-0 outline-none text-[13.5px] text-white placeholder-[#7b89a0]"
               />
               <button
                 type="submit"
-                disabled={usedQuestions >= 10 || !questionInput.trim()}
+                disabled={usedQuestions >= 5 || !questionInput.trim()}
                 aria-label="Send question"
                 className={`w-[34px] h-[34px] rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                  usedQuestions < 10 && questionInput.trim()
-                    ? 'bg-[#1570ef] hover:bg-[#2e90fa] text-white cursor-pointer'
+                  usedQuestions < 5
+                    ? 'bg-[#3b82f6] hover:bg-[#2563eb] text-white cursor-pointer'
                     : 'bg-[#232f48] text-[#64758b] cursor-not-allowed'
                 }`}
               >
-                <svg viewBox="0 0 16 16" className="w-[14px] h-[14px]" fill="none">
+                <svg viewBox="0 0 16 16" className="w-[14px] h-[14px] block" fill="none">
                   <path
-                    d="M8 12.5V3.5M8 3.5L4.5 7M8 3.5L11.5 7"
+                    d="M2.5 8L13.5 3L9.5 13.5L7.6 9.2L2.5 8Z"
                     stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
+                    strokeWidth="1.45"
                     strokeLinejoin="round"
                   />
                 </svg>
@@ -332,13 +329,13 @@ export const AskAiPanel: React.FC<{
             </button>
           )}
 
-          <div className="relative flex items-center justify-between text-[11.5px] text-[#7b89a0] px-[2px]">
+          <div className="relative flex items-center justify-between text-[12px] text-[#94a3b8] px-[2px]">
             <button
               type="button"
               title="About XM AI"
               aria-label="About XM AI"
               onClick={() => setHelpOpen((o) => !o)}
-              className="w-[18px] h-[18px] rounded-full border border-[#3b82f6]/60 text-[#3b82f6] hover:bg-[#3b82f6]/15 inline-flex items-center justify-center text-[10.5px] cursor-pointer"
+              className="w-[18px] h-[18px] rounded-full border border-[#3b82f6] text-[#3b82f6] hover:bg-[#3b82f6]/15 inline-flex items-center justify-center text-[11px] font-semibold cursor-pointer"
             >
               ?
             </button>
@@ -348,24 +345,26 @@ export const AskAiPanel: React.FC<{
                 <div className="font-semibold text-white mb-[3px]">XM AI Market Assistant</div>
                 Responses synthesize live market feeds, Reuters headlines, and technical indicators for
                 educational purposes only and do not constitute investment advice. Verified accounts
-                receive 10 questions per day (resets 00:00 UTC).
+                receive 5 questions per day (resets 00:00 UTC).
               </div>
             )}
 
             <span className="inline-flex items-center gap-[5px] tabular-nums">
-              <svg viewBox="0 0 16 16" className="w-[13px] h-[13px] text-[#7b89a0]" fill="none">
-                <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.4" />
+              <svg viewBox="0 0 16 16" className="w-[14px] h-[14px] text-[#94a3b8]" fill="none">
+                <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.35" />
                 <path
-                  d="M8 4.8V8.2L10.3 9.5"
+                  d="M8 7.2V11M8 5.1H8.01"
                   stroke="currentColor"
-                  strokeWidth="1.4"
+                  strokeWidth="1.5"
                   strokeLinecap="round"
-                  strokeLinejoin="round"
                 />
               </svg>
               <span>Daily Questions:</span>
-              <span className="text-[#3b82f6] font-semibold">
-                {isVerified ? `${usedQuestions}/10` : '0/0'}
+              <span>
+                <strong className="text-[#3b82f6] font-semibold">
+                  {isVerified ? usedQuestions : 0}
+                </strong>
+                <span className="text-[#94a3b8]">/{isVerified ? 5 : 0}</span>
               </span>
             </span>
           </div>
@@ -397,158 +396,78 @@ export const TradeIdeasPanel: React.FC<{
 }) => {
   const { selectedAccount } = useAppState();
   const displaySym = formatDisplaySymbol(instrument.symbol, selectedAccount);
-  const [selectedSignalId, setSelectedSignalId] = useState<string | null>('sig-1');
-  const [viewMode, setViewMode] = useState<'signals' | 'radar'>('signals');
+  const [selectedSignalId, setSelectedSignalId] = useState<string | null>(null);
 
   const signals = useMemo(() => {
     const mid = instrument.bid;
+    const isBear = instrument.changePercent < 0;
+    const primaryBias: 'Bearish' | 'Bullish' = isBear ? 'Bearish' : 'Bullish';
     const step = Math.max(mid * 0.0045, Math.pow(10, -instrument.decimals) * 35);
     return [
       {
         id: 'sig-1',
-        horizon: '30 mins',
-        bias: 'Bullish' as const,
+        horizon: '4 hours',
+        bias: primaryBias,
         status: 'In Progress',
         expired: false,
-        confidence: 78,
-        pivot: mid - step * 0.35,
-        target1: mid + step * 1.25,
-        target2: mid + step * 2.1,
-        stop: mid - step * 1.05,
-        pattern: 'Ascending Channel Continuation',
-        summary: `Intraday momentum remains constructive above pivot ${formatPrice(
-          mid - step * 0.35,
-          instrument.decimals
-        )}, targeting ${formatPrice(mid + step * 1.25, instrument.decimals)} and ${formatPrice(
-          mid + step * 2.1,
-          instrument.decimals
-        )}.`,
+        confidence: 81,
+        pivot: isBear ? mid + step * 0.45 : mid - step * 0.45,
+        target1: isBear ? mid - step * 1.35 : mid + step * 1.35,
+        target2: isBear ? mid - step * 2.2 : mid + step * 2.2,
+        stop: isBear ? mid + step * 1.15 : mid - step * 1.15,
+        pattern: isBear ? 'Intraday Resistance Rejection' : 'Ascending Channel Continuation',
+        summary: isBear
+          ? `4H structure remains capped below pivot ${formatPrice(
+              mid + step * 0.45,
+              instrument.decimals
+            )}, targeting ${formatPrice(mid - step * 1.35, instrument.decimals)}.`
+          : `4H momentum holds above pivot ${formatPrice(
+              mid - step * 0.45,
+              instrument.decimals
+            )}, targeting ${formatPrice(mid + step * 1.35, instrument.decimals)}.`,
       },
       {
         id: 'sig-2',
-        horizon: '15 mins',
-        bias: 'Bearish' as const,
-        status: '23:59',
-        expired: false,
-        confidence: 69,
-        pivot: mid + step * 0.45,
-        target1: mid - step * 1.1,
-        target2: mid - step * 1.85,
-        stop: mid + step * 1.15,
-        pattern: 'Intraday Supply Rejection',
-        summary: `A break below short-term intraday support opens room toward ${formatPrice(
-          mid - step * 1.1,
-          instrument.decimals
-        )} while capped below ${formatPrice(mid + step * 1.15, instrument.decimals)}.`,
-      },
-      {
-        id: 'sig-3',
-        horizon: '4 hours',
-        bias: 'Bullish' as const,
-        status: '23:59',
-        expired: false,
-        confidence: 82,
-        pivot: mid - step * 0.9,
-        target1: mid + step * 2.4,
-        target2: mid + step * 3.8,
-        stop: mid - step * 1.9,
-        pattern: 'Key Support Rebound',
-        summary: `4H structure holds higher lows above ${formatPrice(
-          mid - step * 0.9,
-          instrument.decimals
-        )} with upside extension potential toward ${formatPrice(
-          mid + step * 2.4,
-          instrument.decimals
-        )}.`,
-      },
-      {
-        id: 'sig-4',
         horizon: '30 mins',
-        bias: 'Bullish' as const,
-        status: 'Expired',
-        expired: true,
-        confidence: 74,
-        pivot: mid - step * 1.5,
-        target1: mid - step * 0.2,
-        target2: mid + step * 0.4,
-        stop: mid - step * 2.2,
-        pattern: 'Prior Session Breakout (Target Reached)',
-        summary: 'Previous intraday target zone was completed during the prior session.',
+        bias: primaryBias,
+        status: 'In Progress',
+        expired: false,
+        confidence: 76,
+        pivot: isBear ? mid + step * 0.25 : mid - step * 0.25,
+        target1: isBear ? mid - step * 0.95 : mid + step * 0.95,
+        target2: isBear ? mid - step * 1.55 : mid + step * 1.55,
+        stop: isBear ? mid + step * 0.85 : mid - step * 0.85,
+        pattern: isBear ? 'Short-Term Supply Breakdown' : 'Short-Term Demand Rebound',
+        summary: isBear
+          ? `30-minute momentum favors downside continuation toward ${formatPrice(
+              mid - step * 0.95,
+              instrument.decimals
+            )} while below ${formatPrice(mid + step * 0.85, instrument.decimals)}.`
+          : `30-minute momentum favors upside continuation toward ${formatPrice(
+              mid + step * 0.95,
+              instrument.decimals
+            )} while above ${formatPrice(mid - step * 0.85, instrument.decimals)}.`,
       },
     ];
-  }, [instrument.bid, instrument.decimals]);
+  }, [instrument.bid, instrument.changePercent, instrument.decimals]);
 
   return (
     <div className="w-full h-full flex flex-col bg-[#0f172a] overflow-hidden">
       <RightPanelHeader title="Trade Ideas" onClose={onClose} />
 
-      <div className="px-[16px] pt-[10px] pb-[8px] flex items-center justify-between border-b border-[#253048] shrink-0">
-        <div className="flex items-center gap-[6px]">
-          <button
-            type="button"
-            onClick={() => setViewMode('signals')}
-            className={`h-[26px] px-[10px] rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors ${
-              viewMode === 'signals'
-                ? 'bg-white text-[#0f172a]'
-                : 'bg-[#182135] text-[#94a3b8] hover:text-white'
-            }`}
-          >
-            Active Ideas (3)
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('radar')}
-            className={`h-[26px] px-[10px] rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors ${
-              viewMode === 'radar'
-                ? 'bg-white text-[#0f172a]'
-                : 'bg-[#182135] text-[#94a3b8] hover:text-white'
-            }`}
-          >
-            Live Scanner
-          </button>
-        </div>
-        {activePlottedId && onPlotSignalLevels && (
+      {activePlottedId && onPlotSignalLevels && (
+        <div className="px-[16px] pb-[6px] flex justify-end shrink-0">
           <button
             type="button"
             onClick={() => onPlotSignalLevels(null, [])}
-            className="text-[11px] font-medium text-[#60a5fa] hover:underline cursor-pointer"
+            className="text-[11.5px] font-medium text-[#60a5fa] hover:underline cursor-pointer"
           >
-            Clear chart
-          </button>
-        )}
-      </div>
-
-      {viewMode === 'radar' ? (
-        <div className="flex-1 flex flex-col items-center justify-center p-[24px] text-center">
-          <div className="relative w-[84px] h-[84px] flex items-center justify-center mb-[14px]">
-            <span className="absolute inset-0 rounded-full border border-[#2e90fa]/25 animate-ping" />
-            <span className="w-[64px] h-[64px] rounded-full bg-[#172034] border border-[#25324e] flex items-center justify-center text-[#64758b]">
-              <svg viewBox="0 0 24 24" className="w-[30px] h-[30px]" fill="none">
-                <circle cx="12" cy="12" r="2.2" fill="#3b82f6" />
-                <path
-                  d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.8 5.8a8.8 8.8 0 0 0 0 12.4M18.2 5.8a8.8 8.8 0 0 1 0 12.4"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>
-          </div>
-          <div className="text-[14px] font-semibold text-white">Scanning for Trade Ideas</div>
-          <p className="mt-[6px] text-[12px] leading-[17px] text-[#8e9bb0] max-w-[240px]">
-            Monitoring real-time {displaySym} intraday breakouts, Autochartist channels, and key pivot
-            levels.
-          </p>
-          <button
-            type="button"
-            onClick={() => setViewMode('signals')}
-            className="mt-[14px] h-[34px] px-[14px] rounded-[8px] bg-[#182135] hover:bg-[#232f48] border border-[#2a3856] text-[12px] font-semibold text-white cursor-pointer"
-          >
-            View 3 Detected Signals
+            Clear plotted levels
           </button>
         </div>
-      ) : (
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-[14px] flex flex-col gap-[10px]">
+      )}
+
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[16px] pb-[16px] pt-[4px] flex flex-col gap-[12px]">
           {signals.map((sig) => {
             const isExpanded = selectedSignalId === sig.id;
             const isPlotted = activePlottedId === sig.id;
@@ -556,12 +475,10 @@ export const TradeIdeasPanel: React.FC<{
             return (
               <div
                 key={sig.id}
-                className={`w-full rounded-[12px] border transition-colors overflow-hidden ${
-                  sig.expired
-                    ? 'bg-[#182135]/70 border-[#253048] opacity-60'
-                    : isExpanded
-                      ? 'bg-[#182135] border-[#2e90fa]/60'
-                      : 'bg-[#182135] hover:bg-[#1e2942] border-[#253048]'
+                className={`w-full rounded-[12px] transition-colors overflow-hidden ${
+                  isExpanded
+                    ? 'bg-[#182135] ring-1 ring-[#3b82f6]/50'
+                    : 'bg-[#182135] hover:bg-[#1e2942]'
                 }`}
               >
                 <button
@@ -570,34 +487,26 @@ export const TradeIdeasPanel: React.FC<{
                     setSelectedSignalId(isExpanded ? null : sig.id);
                     onSelectIdea(`${displaySym} · ${sig.horizon} ${sig.bias} Signal (${sig.status})`);
                   }}
-                  className="w-full p-[14px] text-left cursor-pointer"
+                  className="w-full p-[16px] text-left cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-[6px]">
                     <div className="flex items-center gap-[8px]">
-                      <div className={sig.expired ? 'grayscale' : ''}>
-                        {renderIcon(instrument, 22)}
-                      </div>
-                      <span className="text-[13px] font-bold text-white">{displaySym}</span>
+                      {renderIcon(instrument, 20)}
+                      <span className="text-[14px] font-semibold text-white">{displaySym}</span>
                     </div>
-                    {sig.status === 'In Progress' ? (
-                      <span className="px-[8px] py-[2px] rounded-[6px] bg-[#4a2e16] text-[#f59e0b] text-[11px] font-semibold">
-                        In Progress
-                      </span>
-                    ) : (
-                      <span className="text-[11.5px] text-[#8e9bb0] tabular-nums">{sig.status}</span>
-                    )}
+                    <span className="px-[8px] py-[2px] rounded-[6px] bg-[#3f271c] text-[#f79009] text-[11.5px] font-medium">
+                      {sig.status}
+                    </span>
                   </div>
 
-                  <div className="mt-[10px] flex items-center justify-between">
-                    <div className="text-[12.5px] text-[#cbd5e1]">
+                  <div className="mt-[12px] flex items-center justify-between">
+                    <div className="text-[13.5px] text-[#e2e8f0]">
                       {sig.horizon}{' '}
                       <span
                         className={
-                          sig.expired
-                            ? 'text-[#94a3b8]'
-                            : sig.bias === 'Bullish'
-                              ? 'text-[#17b26a] font-medium'
-                              : 'text-[#f04438] font-medium'
+                          sig.bias === 'Bullish'
+                            ? 'text-[#17b26a] font-medium'
+                            : 'text-[#f04438] font-medium'
                         }
                       >
                         {sig.bias}
@@ -605,15 +514,13 @@ export const TradeIdeasPanel: React.FC<{
                       Signal
                     </div>
                     <span
-                      className={`w-[24px] h-[24px] rounded-full flex items-center justify-center shrink-0 ${
-                        sig.expired
-                          ? 'bg-[#2c3549] text-[#94a3b8]'
-                          : sig.bias === 'Bullish'
-                            ? 'bg-[#45cb76] text-[#0f172a]'
-                            : 'bg-[#e14b4b] text-white'
+                      className={`w-[22px] h-[22px] rounded-full flex items-center justify-center shrink-0 ${
+                        sig.bias === 'Bullish'
+                          ? 'bg-[#45cb76] text-[#0f172a]'
+                          : 'bg-[#dc4c4c] text-white'
                       }`}
                     >
-                      <svg viewBox="0 0 16 16" className="w-[12px] h-[12px]" fill="none">
+                      <svg viewBox="0 0 16 16" className="w-[11px] h-[11px]" fill="none">
                         {sig.bias === 'Bullish' ? (
                           <path
                             d="M4.5 11.5L11.5 4.5M11.5 4.5H6.5M11.5 4.5V9.5"
@@ -732,8 +639,7 @@ export const TradeIdeasPanel: React.FC<{
               </div>
             );
           })}
-        </div>
-      )}
+      </div>
     </div>
   );
 };
@@ -806,50 +712,52 @@ export const InsightsPanel: React.FC<{
     <div className="w-full h-full flex flex-col bg-[#0f172a] overflow-hidden">
       <RightPanelHeader title="Insights" onClose={onClose} />
 
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-[16px] flex flex-col gap-[20px]">
-        {/* AI Overview Card (Exact step_70_shot_1 #053321 Bullish pill & top-left soft radial glow) */}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[16px] pb-[16px] pt-[4px] flex flex-col gap-[20px]">
+        {/* AI Overview Card (Matches step_52_shot_3.png) */}
         <div
-          className="rounded-[16px] border border-[#2b3954] p-[14px]"
+          className="rounded-[16px] border border-[#2b3954] p-[16px]"
           style={{
             background:
               'radial-gradient(120% 95% at 0% 0%, rgba(56, 78, 118, 0.36) 0%, rgba(24, 33, 53, 0.85) 52%, #11192c 100%)',
           }}
         >
-          <div className="flex items-center justify-between gap-2 mb-[8px]">
-            <div className="flex items-center gap-[6px]">
-              <AiSummaryIcon />
+          <div className="flex items-center justify-between gap-2 mb-[10px]">
+            <div className="flex items-center gap-[8px] text-[#93c5fd]">
+              <DocSparkleSummaryIcon />
               <span className="text-[14px] font-bold text-white">AI Overview</span>
             </div>
             <span
-              className={`px-[8px] py-[2px] rounded-[6px] text-[11px] font-semibold ${
+              className={`px-[8px] py-[2px] rounded-[6px] text-[11.5px] font-semibold ${
                 isBullish
                   ? 'bg-[#053321] text-[#47cd89]'
-                  : 'bg-[#55160c] text-[#f97066]'
+                  : 'bg-[#481a1d] text-[#f97066]'
               }`}
             >
               {isBullish ? 'Bullish ↗' : 'Bearish ↘'}
             </span>
           </div>
-          <p className="text-[12px] leading-[18px] text-[#cbd5e1] m-0">
-            {displaySym} reversed an early-week move before finding intraday support near session
-            lows. Momentum remains driven by macro rate expectations and cross-asset liquidity flows.
+          <p className="text-[12.5px] leading-[18.5px] text-[#e2e8f0] m-0">
+            {displaySym.replace(/(\.i)?#$/, '')} has {isBullish ? 'moved higher' : 'moved lower'} in
+            recent sessions, with intraday swings testing key session liquidity levels. Macro rate
+            expectations and cross-asset flows remain the primary short-term drivers in holiday
+            trading.
           </p>
-          <div className="mt-[10px] text-[11px] text-[#7b89a0]">Last updated: 47 min ago</div>
+          <div className="mt-[12px] text-[11.5px] text-[#94a3b8]">Last updated: 17 min ago</div>
         </div>
 
-        {/* Market Sentiment (Split green/red 6px bar matching step_70_shot_1) */}
+        {/* Market Sentiment (Continuous green/red 7px rounded bar matching step_52_shot_3.png) */}
         <div>
           <h4 className="text-[16px] font-semibold text-white m-0 mb-[10px]">Market Sentiment</h4>
           <div className="flex items-center justify-between text-[12px] font-medium tabular-nums mb-[6px]">
             <span className="text-[#47cd89]">{instrument.sentiment.buyPercent}% Buy</span>
             <span className="text-[#f04438]">Sell {instrument.sentiment.sellPercent}%</span>
           </div>
-          <div className="w-full h-[6px] flex items-center gap-[3px]">
+          <div className="w-full h-[7px] rounded-full overflow-hidden flex items-center">
             <div
-              className="h-full rounded-l-full bg-[#17b26a]"
+              className="h-full bg-[#52c484]"
               style={{ width: `${instrument.sentiment.buyPercent}%` }}
             />
-            <div className="h-full flex-1 rounded-r-full bg-[#f04438]" />
+            <div className="h-full flex-1 bg-[#e04f4f]" />
           </div>
         </div>
 
@@ -861,17 +769,23 @@ export const InsightsPanel: React.FC<{
               isBullish ? 'text-[#47cd89]' : 'text-[#f04438]'
             }`}
           >
-            {isBullish ? '↑' : '↓'} {Math.abs(instrument.changePercent).toFixed(2)}%
+            {isBullish
+              ? `↑ +${Math.abs(instrument.changePercent).toFixed(2)}%`
+              : `↓ -${Math.abs(instrument.changePercent).toFixed(2)}%`}
           </div>
-          <div className="relative h-[6px] rounded-full bg-[#1e293b]">
+          <div
+            className={`relative h-[6px] rounded-full ${
+              isBullish ? 'bg-[#173a2f]' : 'bg-[#4c1d24]'
+            }`}
+          >
             <div
               className={`absolute top-0 bottom-0 rounded-full ${
-                isBullish ? 'bg-[#17b26a]' : 'bg-[#f04438]'
+                isBullish ? 'bg-[#47cd89]' : 'bg-[#ef5350]'
               }`}
               style={{ left: `${segLeft}%`, width: `${segWidth}%` }}
             />
             <span
-              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[12px] h-[12px] rounded-full bg-white shadow"
+              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[10px] h-[10px] rounded-full bg-white shadow"
               style={{ left: `${pricePosPct}%` }}
             />
           </div>
@@ -1127,53 +1041,35 @@ export const UpcomingEventsPanel: React.FC<{
     <div className="w-full h-full flex flex-col bg-[#0f172a] overflow-hidden">
       <RightPanelHeader title="Upcoming Events" onClose={onClose} />
 
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-[16px] flex flex-col gap-[14px]">
-        <div className="flex items-center justify-between gap-[8px]">
-          <div className="text-[13px] font-bold text-white">{displaySym}</div>
-          <div className="flex items-center gap-[4px]">
-            {(['all', 'High', 'Medium'] as const).map((flt) => (
-              <button
-                key={flt}
-                type="button"
-                onClick={() => setImpactFilter(flt)}
-                className={`px-[8px] py-[2px] rounded-full text-[10.5px] font-semibold cursor-pointer transition-colors ${
-                  impactFilter === flt
-                    ? 'bg-white text-[#0f172a]'
-                    : 'bg-[#182135] text-[#94a3b8] hover:text-white'
-                }`}
-              >
-                {flt === 'all' ? 'All' : flt}
-              </button>
-            ))}
-          </div>
-        </div>
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[16px] pb-[16px] pt-[4px] flex flex-col gap-[14px]">
+        <div className="text-[14px] font-semibold text-white">{displaySym}</div>
 
         {eventGroups.map((group) => (
           <div key={group.date} className="flex flex-col gap-[8px]">
-            <div className="text-[11.5px] text-[#8e9bb0]">{group.date}</div>
+            <div className="text-[12px] text-[#94a3b8]">{group.date}</div>
             {group.events.map((ev) => {
               const isOpen = expandedId === ev.id;
               return (
                 <div
                   key={ev.id}
-                  className="w-full rounded-[12px] bg-[#182135] hover:bg-[#1e2942] border border-[#253048] transition-colors overflow-hidden"
+                  className="w-full rounded-[12px] bg-[#182135] hover:bg-[#1e2942] transition-colors overflow-hidden"
                 >
                   <button
                     type="button"
                     onClick={() => setExpandedId(isOpen ? null : ev.id)}
-                    className="w-full p-[12px] text-left cursor-pointer"
+                    className="w-full p-[14px] text-left cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-[6px]">
                       <div className="flex items-center gap-[8px]">
                         <MacroRegionFlag region={ev.region} />
-                        <span className="px-[7px] py-[2px] rounded-[6px] bg-[#253149] text-[#cbd5e1] text-[10.5px] font-medium">
+                        <span className="px-[8px] py-[2px] rounded-[6px] bg-[#253149] text-[#e2e8f0] text-[11px] font-medium">
                           {ev.expected}
                         </span>
                       </div>
                       <span
-                        className={`px-[7px] py-[2px] rounded-[6px] text-[10.5px] font-semibold ${
+                        className={`px-[8px] py-[2px] rounded-[6px] text-[11px] font-semibold ${
                           ev.impact === 'High'
-                            ? 'bg-[#55160c] text-[#f97066]'
+                            ? 'bg-[#481a1d] text-[#f97066]'
                             : 'bg-[#4e1d09] text-[#fdb022]'
                         }`}
                       >
@@ -1182,7 +1078,7 @@ export const UpcomingEventsPanel: React.FC<{
                     </div>
 
                     <div className="mt-[10px] flex items-center justify-between gap-[8px]">
-                      <span className="text-[12.5px] font-semibold text-white leading-[17px]">
+                      <span className="text-[13.5px] font-medium text-white leading-[19px]">
                         {ev.title}
                       </span>
                       <svg
@@ -1283,63 +1179,36 @@ export const NewsAnalysisPanel: React.FC<{
   }[] = [
     {
       id: 'na-1',
-      timestamp: '25/12/26  00:25',
-      title: 'Dollar heads for best year since 2022 on Fed rate outlook, yuan gains',
-      summary: `The US dollar stayed on track for its strongest annual performance since 2022 on resilient Treasury yields, keeping cross-asset flows active on ${displaySym}.`,
+      timestamp: '29/12/26  21:12',
+      title: 'Sell-off in euro zone bonds resumes as oil tops $90',
+      summary: `Euro zone sovereign yields climbed as Brent and WTI crude rallied above $90, driving cross-asset repricing across ${displaySym} and European rates.`,
       paragraphs: [
-        `The US dollar remained firmly bid across G10 currency desks as resilient growth data and elevated Treasury yields tempered expectations for aggressive Federal Reserve easing in early 2027.`,
-        `Cross-asset liquidity flows also spilled into ${displaySym}, with institutional desks monitoring year-end rebalancing levels and upcoming US PMI and FOMC minutes releases.`,
-        `Offshore yuan edged higher following constructive trade commentary, cushioning broader Asia-Pacific FX volatility into the final trading sessions of the year.`,
+        `Euro zone government bond yields moved higher in holiday-thinned trading as a renewed surge in crude oil prices above $90 per barrel revived headline inflation concerns across European fixed-income desks.`,
+        `Cross-asset liquidity flows also spilled into ${displaySym}, with institutional desks monitoring year-end rebalancing levels and upcoming Chicago PMI and FOMC minutes releases.`,
       ],
       chips: {
         slugs: [
-          { slug: 'audusd', fallbackKey: 'eurusd', symbol: 'AUDCAD#' },
-          { slug: 'usdcad', fallbackKey: 'eurusd', symbol: 'USDJPY#' },
           { slug: 'eurusd', fallbackKey: 'eurusd', symbol: 'EURUSD#' },
-          { slug: 'gbpusd', fallbackKey: 'gbpusd', symbol: 'GBPUSD#' },
-          { slug: 'usdjpy', fallbackKey: 'eurusd', symbol: 'USDJPY#' },
+          { slug: 'oil', fallbackKey: 'vix', symbol: 'OILCash#' },
         ],
-        extraSlugs: [
-          { slug: 'gold', fallbackKey: 'gold', symbol: 'GOLD.i#' },
-          { slug: 'btcusd', fallbackKey: 'btcusd', symbol: 'BTCUSD#' },
-          { slug: 'silver', fallbackKey: 'silver', symbol: 'SILVER.i#' },
-        ],
-        extraCount: 9,
       },
     },
     {
       id: 'na-2',
-      timestamp: '24/12/26  21:06',
-      title: 'Crypto-linked stocks rise tracking Bitcoin advance',
-      summary: `Digital-asset equities and crypto ETFs climbed in tandem with spot Bitcoin demand during holiday-thinned liquidity.`,
+      timestamp: '29/12/26  20:13',
+      title: 'Dollar slips in thin trading as Fed minutes loom',
+      summary: `The US dollar eased modestly against G10 currency peers ahead of upcoming Federal Reserve meeting minutes in year-end trading.`,
       paragraphs: [
-        `Digital-asset equities, mining shares, and spot crypto ETFs advanced alongside Bitcoin as steady institutional bids absorbed intraday profit-taking near psychological round-number resistance.`,
-        `Derivatives funding rates stayed balanced across major venues, suggesting spot accumulation rather than excessive leverage drove the latest move.`,
-      ],
-      chips: {
-        slugs: [
-          { slug: 'btcusd', fallbackKey: 'btcusd', symbol: 'BTCUSD#' },
-          { slug: 'ethusd', fallbackKey: 'ethusd', symbol: 'ETHUSD#' },
-          { slug: 'nvidia', fallbackKey: 'nvidia', symbol: 'US100Cash#' },
-        ],
-      },
-    },
-    {
-      id: 'na-3',
-      timestamp: '24/12/26  20:05',
-      title: 'Dollar eyes best year since 2022, yuan rises on trade truce',
-      summary: `Broad greenback strength persisted against G10 peers while offshore yuan firmed on constructive trade headlines.`,
-      paragraphs: [
-        `Major currency pairs traded inside disciplined ranges as yield differentials continued to favor the greenback over low-yielding European and Japanese counterparts.`,
-        `Traders remain focused on central bank divergence heading into Q1 2027, with key technical pivots holding across EURUSD, GBPUSD, and USDJPY.`,
+        `The US dollar softened across major FX pairs in quiet holiday sessions as traders trimmed long greenback positions ahead of the Federal Reserve's December meeting minutes.`,
+        `Treasury yield stability kept G10 ranges disciplined heading into the final sessions of the year.`,
       ],
       chips: {
         slugs: [
           { slug: 'audusd', fallbackKey: 'eurusd', symbol: 'AUDCAD#' },
           { slug: 'usdcad', fallbackKey: 'eurusd', symbol: 'USDJPY#' },
+          { slug: 'usdjpy', fallbackKey: 'eurusd', symbol: 'USDJPY#' },
           { slug: 'eurusd', fallbackKey: 'eurusd', symbol: 'EURUSD#' },
           { slug: 'gbpusd', fallbackKey: 'gbpusd', symbol: 'GBPUSD#' },
-          { slug: 'usdjpy', fallbackKey: 'eurusd', symbol: 'USDJPY#' },
         ],
         extraSlugs: [
           { slug: 'gold', fallbackKey: 'gold', symbol: 'GOLD.i#' },
@@ -1349,16 +1218,42 @@ export const NewsAnalysisPanel: React.FC<{
       },
     },
     {
-      id: 'na-4',
-      timestamp: '24/12/26  16:12',
-      title: 'Bitrue Sees Bitcoin Settling Near USD 50,000 in 2027 Base Case',
-      summary: `Institutional desk projections pointed toward balanced derivatives positioning and steady spot ETF inflows.`,
+      id: 'na-3',
+      timestamp: '29/12/26  18:20',
+      title: 'European stocks steady, US futures weaken as AI fears linger',
+      summary: `European benchmarks held steady while US equity index futures edged lower on valuation scrutiny across mega-cap AI shares.`,
       paragraphs: [
-        `Analysts highlighted structural ETF demand and declining exchange reserves as stabilizing anchors around the USD 50,000 pivot heading into 2027.`,
-        `Short-term volatility remains sensitive to macro liquidity conditions and US Treasury yield fluctuations.`,
+        `European equities traded near flat levels while US technology futures softened slightly as portfolio managers rotated exposure into year-end.`,
+        `Safe-haven metals and major FX pairs remained active around intraday technical pivots.`,
       ],
       chips: {
-        slugs: [{ slug: 'btcusd', fallbackKey: 'btcusd', symbol: 'BTCUSD#' }],
+        slugs: [
+          { slug: 'eurusd', fallbackKey: 'eurusd', symbol: 'EURUSD#' },
+          { slug: 'usdjpy', fallbackKey: 'eurusd', symbol: 'USDJPY#' },
+          { slug: 'gold', fallbackKey: 'gold', symbol: 'GOLD.i#' },
+          { slug: 'jp225', fallbackKey: 'vix', symbol: 'JP225Cash#' },
+        ],
+        extraSlugs: [
+          { slug: 'nvidia', fallbackKey: 'nvidia', symbol: 'US100Cash#' },
+          { slug: 'silver', fallbackKey: 'silver', symbol: 'SILVER.i#' },
+        ],
+        extraCount: 6,
+      },
+    },
+    {
+      id: 'na-4',
+      timestamp: '29/12/26  18:02',
+      title: 'Dollar pauses after rally as investors take Cuba strike in stride',
+      summary: `Currency markets stayed calm as traders weighed geopolitical headlines against year-end Treasury liquidity flows.`,
+      paragraphs: [
+        `Major currency pairs held tight ranges as institutional desks digested geopolitical headlines without broad risk-off contagion.`,
+        `Attention remains centered on US manufacturing PMI and labor market data kicking off early January.`,
+      ],
+      chips: {
+        slugs: [
+          { slug: 'eurusd', fallbackKey: 'eurusd', symbol: 'EURUSD#' },
+          { slug: 'btcusd', fallbackKey: 'btcusd', symbol: 'BTCUSD#' },
+        ],
       },
     },
     {
@@ -1589,6 +1484,7 @@ export const SymbolInfoModal: React.FC<{
 }> = ({ instrument, isFav, onToggleFav, onClose, renderIcon }) => {
   const { selectedAccount } = useAppState();
   const [hoursOpen, setHoursOpen] = useState(false);
+  const [leverageAdjOpen, setLeverageAdjOpen] = useState(true);
   const displaySym = formatDisplaySymbol(instrument.symbol, selectedAccount);
 
   useEffect(() => {
@@ -1599,6 +1495,15 @@ export const SymbolInfoModal: React.FC<{
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const cleanSym = instrument.symbol
+    .trim()
+    .replace(/\.i#$/i, '')
+    .replace(/Cash#$/i, '')
+    .replace(/#$/i, '')
+    .toUpperCase();
+  const isFxPair = instrument.category === 'Forex' && /^[A-Z]{6}$/.test(cleanSym);
+  const fxBaseCurrency = isFxPair ? cleanSym.slice(0, 3) : null;
+
   const assetClassLabel =
     instrument.category === 'Crypto'
       ? 'Cryptocurrencies'
@@ -1607,6 +1512,23 @@ export const SymbolInfoModal: React.FC<{
         : instrument.category === 'Stocks'
           ? 'Stocks CFDs'
           : instrument.category;
+
+  const lotValueText = fxBaseCurrency
+    ? `${instrument.contractSize.toLocaleString('en-US')} ${fxBaseCurrency}`
+    : `${instrument.contractSize.toLocaleString('en-US')} ${instrument.unitLabel}`;
+  const marginCurrencyText = fxBaseCurrency ?? 'USD';
+  const maxTradeSizeText = instrument.category === 'Forex' ? '50 Lot(s)' : '80 Lot(s)';
+  const minFluctuationDecimals = instrument.category === 'Forex' && instrument.decimals < 5
+    ? Math.max(instrument.decimals, cleanSym.endsWith('JPY') ? 3 : 5)
+    : instrument.decimals;
+  const spreadAsLowAsText =
+    instrument.category === 'Forex'
+      ? `${cleanSym === 'EURUSD' ? '0.8' : instrument.spreadInt} Pips`
+      : `${instrument.spreadInt} USD`;
+  const quotesHoursText =
+    instrument.marketHours === '24/7' || instrument.category === 'Forex'
+      ? '00:00 - 24:00'
+      : '01:05 - 23:55';
 
   return (
     <div
@@ -1618,9 +1540,9 @@ export const SymbolInfoModal: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[600px] max-h-[84vh] rounded-[20px] bg-[#232d42] shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-[600px] h-[600px] max-h-[86vh] rounded-[16px] bg-[#212a3d] shadow-2xl overflow-hidden flex flex-col"
       >
-        {/* Top Modal Header (no bottom divider) */}
+        {/* Top Modal Header (Exact step_41_shot_1.png: 58px h, icon left, centered title, X right) */}
         <div className="h-[58px] shrink-0 px-[24px] flex items-center justify-between">
           <div className="w-[26px]">{renderIcon(instrument, 24)}</div>
           <h2 className="text-[16px] font-semibold text-white m-0">{displaySym} Information</h2>
@@ -1628,11 +1550,11 @@ export const SymbolInfoModal: React.FC<{
             type="button"
             aria-label="Close Information"
             onClick={onClose}
-            className="w-[28px] h-[28px] rounded-lg hover:bg-white/10 text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+            className="w-[28px] h-[28px] rounded-lg hover:bg-white/10 text-white flex items-center justify-center cursor-pointer"
           >
             <svg viewBox="0 0 16 16" className="w-[15px] h-[15px]" fill="none">
               <path
-                d="M4 4L12 12M12 4L4 12"
+                d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5"
                 stroke="currentColor"
                 strokeWidth="1.8"
                 strokeLinecap="round"
@@ -1641,21 +1563,21 @@ export const SymbolInfoModal: React.FC<{
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto xm-scroll-container px-[24px] pb-[24px] pt-[6px] space-y-[18px]">
+        <div className="flex-1 overflow-y-auto xm-scroll-container px-[24px] pb-[24px] pt-[8px] space-y-[18px]">
           {/* Symbol + Add Watchlist */}
           <div className="flex items-center justify-between">
-            <div className="text-[22px] font-bold text-white">{displaySym}</div>
+            <div className="text-[22px] font-bold text-white leading-[28px]">{displaySym}</div>
             <button
               type="button"
               onClick={onToggleFav}
               aria-label={isFav ? 'Remove from Watchlist' : 'Add to Watchlist'}
-              className={`w-[28px] h-[28px] rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+              className={`w-[24px] h-[24px] rounded-full border-[1.6px] flex items-center justify-center transition-colors cursor-pointer ${
                 isFav
                   ? 'border-[#45cb76] text-[#45cb76]'
-                  : 'border-[#64758b] text-[#cbd5e1] hover:border-white hover:text-white'
+                  : 'border-[#cbd5e1] text-[#cbd5e1] hover:border-white hover:text-white'
               }`}
             >
-              <svg viewBox="0 0 16 16" className="w-[14px] h-[14px]" fill="none">
+              <svg viewBox="0 0 16 16" className="w-[12px] h-[12px]" fill="none">
                 {isFav ? (
                   <path
                     d="M3.5 8.5L6.5 11.5L12.5 5"
@@ -1677,26 +1599,26 @@ export const SymbolInfoModal: React.FC<{
           </div>
 
           <div>
-            <div className="text-[12px] text-[#8e9bb0]">Instrument Name</div>
-            <div className="text-[14px] font-semibold text-white mt-[2px]">{instrument.name}</div>
+            <div className="text-[12px] text-[#94a3b8]">Instrument Name</div>
+            <div className="text-[14px] font-semibold text-white mt-[3px]">{instrument.name}</div>
           </div>
 
-          {/* Collapsible Market Hours (aligned with right 50% column above Lot Value) */}
-          <div className="border-b border-white/[0.08] pb-[16px]">
+          {/* Collapsible Market Hours (Only section with bottom divider — matches step_41_shot_1.png) */}
+          <div className="border-b border-white/[0.08] pb-[18px]">
             <button
               type="button"
               onClick={() => setHoursOpen((o) => !o)}
               className="w-full flex items-center justify-between text-left cursor-pointer"
             >
-              <div className="text-[12px] text-[#8e9bb0] flex items-center gap-[5px]">
+              <div className="text-[12px] text-[#94a3b8] flex items-center gap-[6px]">
                 <span>Market Hours</span>
-                <span className="w-[14px] h-[14px] rounded-full border border-[#3b82f6]/60 text-[#3b82f6] inline-flex items-center justify-center text-[9px]">
+                <span className="w-[15px] h-[15px] rounded-full bg-[#3b82f6]/20 border border-[#3b82f6]/70 text-[#60a5fa] inline-flex items-center justify-center text-[10px] font-semibold leading-none">
                   ?
                 </span>
               </div>
               <svg
                 viewBox="0 0 16 16"
-                className={`w-[14px] h-[14px] text-[#94a3b8] transition-transform ${
+                className={`w-[14px] h-[14px] text-[#cbd5e1] transition-transform ${
                   hoursOpen ? 'rotate-180' : ''
                 }`}
                 fill="none"
@@ -1711,20 +1633,16 @@ export const SymbolInfoModal: React.FC<{
               </svg>
             </button>
 
-            <div className="mt-[10px] grid grid-cols-2 gap-x-[24px] text-[12.5px] tabular-nums">
+            <div className="mt-[10px] grid grid-cols-2 gap-x-[24px] text-[14px] tabular-nums">
               <div className="font-semibold text-white self-end">Today</div>
-              <div className="grid grid-cols-2 gap-x-[14px]">
+              <div className="grid grid-cols-2 gap-x-[16px]">
                 <div>
-                  <div className="text-[11px] text-[#8e9bb0]">Quotes</div>
-                  <div className="font-semibold text-white mt-[2px]">
-                    {instrument.marketHours === '24/7' ? '00:00 - 24:00' : '01:05 - 23:55'}
-                  </div>
+                  <div className="text-[12px] text-[#94a3b8]">Quotes</div>
+                  <div className="font-semibold text-white mt-[2px]">{quotesHoursText}</div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-[#8e9bb0]">Trade</div>
-                  <div className="font-semibold text-white mt-[2px]">
-                    {instrument.marketHours === '24/7' ? '00:00 - 24:00' : '01:05 - 23:55'}
-                  </div>
+                  <div className="text-[12px] text-[#94a3b8]">Trade</div>
+                  <div className="font-semibold text-white mt-[2px]">{quotesHoursText}</div>
                 </div>
               </div>
             </div>
@@ -1733,10 +1651,10 @@ export const SymbolInfoModal: React.FC<{
               <div className="mt-[10px] pt-[8px] border-t border-white/[0.06] space-y-[5px] text-[12px] text-[#cbd5e1] tabular-nums">
                 {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((d) => (
                   <div key={d} className="grid grid-cols-2 gap-x-[24px]">
-                    <span className="text-[#8e9bb0]">{d}</span>
-                    <div className="grid grid-cols-2 gap-x-[14px]">
-                      <span>{instrument.marketHours === '24/7' ? '00:00 - 24:00' : '01:05 - 23:55'}</span>
-                      <span>{instrument.marketHours === '24/7' ? '00:00 - 24:00' : '01:05 - 23:55'}</span>
+                    <span className="text-[#94a3b8]">{d}</span>
+                    <div className="grid grid-cols-2 gap-x-[16px]">
+                      <span>{quotesHoursText}</span>
+                      <span>{quotesHoursText}</span>
                     </div>
                   </div>
                 ))}
@@ -1744,118 +1662,131 @@ export const SymbolInfoModal: React.FC<{
             )}
           </div>
 
-          {/* 2-Column Contract Specs Grid (Matches step_65_shot_2_instrument_info.png & step_65.json) */}
-          <div className="grid grid-cols-2 gap-x-[24px] gap-y-[16px] border-b border-white/[0.08] pb-[18px]">
+          {/* 2-Column Contract Specs Grid (Exact step_41_shot_1.png & step_41_shot_2.png) */}
+          <div className="grid grid-cols-2 gap-x-[24px] gap-y-[18px]">
             <div>
-              <div className="text-[12px] text-[#8e9bb0]">Asset Class</div>
-              <div className="text-[14px] font-semibold text-white mt-[2px]">{assetClassLabel}</div>
+              <div className="text-[12px] text-[#94a3b8]">Asset Class</div>
+              <div className="text-[14px] font-semibold text-white mt-[3px]">{assetClassLabel}</div>
             </div>
             <div>
-              <div className="text-[12px] text-[#8e9bb0]">Lot Value</div>
-              <div className="text-[14px] font-semibold text-white mt-[2px] tabular-nums">
-                {instrument.contractSize.toLocaleString('en-US')} {instrument.unitLabel}
+              <div className="text-[12px] text-[#94a3b8]">Lot Value</div>
+              <div className="text-[14px] font-semibold text-white mt-[3px] tabular-nums">
+                {lotValueText}
               </div>
             </div>
             <div>
-              <div className="text-[12px] text-[#8e9bb0]">Minimum Trade Size</div>
-              <div className="text-[14px] font-semibold text-white mt-[2px] tabular-nums">
+              <div className="text-[12px] text-[#94a3b8]">Minimum Trade Size</div>
+              <div className="text-[14px] font-semibold text-white mt-[3px] tabular-nums">
                 0.01 Lot(s)
               </div>
             </div>
             <div>
-              <div className="text-[12px] text-[#8e9bb0]">Maximum Trade Size</div>
-              <div className="text-[14px] font-semibold text-white mt-[2px] tabular-nums">
-                80 Lot(s)
+              <div className="text-[12px] text-[#94a3b8]">Maximum Trade Size</div>
+              <div className="text-[14px] font-semibold text-white mt-[3px] tabular-nums">
+                {maxTradeSizeText}
               </div>
             </div>
             <div>
-              <div className="text-[12px] text-[#8e9bb0]">Stops Level</div>
-              <div className="text-[14px] font-semibold text-white mt-[2px] tabular-nums">
+              <div className="text-[12px] text-[#94a3b8]">Stops Level</div>
+              <div className="text-[14px] font-semibold text-white mt-[3px] tabular-nums">
                 0 Points
               </div>
             </div>
             <div>
-              <div className="text-[12px] text-[#8e9bb0]">Profit Currency</div>
-              <div className="text-[14px] font-semibold text-white mt-[2px]">USD</div>
+              <div className="text-[12px] text-[#94a3b8]">Profit Currency</div>
+              <div className="text-[14px] font-semibold text-white mt-[3px]">USD</div>
             </div>
             <div>
-              <div className="text-[12px] text-[#8e9bb0]">Min. Price Fluctuation</div>
-              <div className="text-[14px] font-semibold text-white mt-[2px] tabular-nums">
-                {Math.pow(10, -instrument.decimals).toFixed(instrument.decimals)} USD
+              <div className="text-[12px] text-[#94a3b8]">Min. Price Fluctuation</div>
+              <div className="text-[14px] font-semibold text-white mt-[3px] tabular-nums">
+                {Math.pow(10, -minFluctuationDecimals).toFixed(minFluctuationDecimals)} USD
               </div>
             </div>
             <div>
-              <div className="text-[12px] text-[#8e9bb0]">Margin Currency</div>
-              <div className="text-[14px] font-semibold text-white mt-[2px]">USD</div>
+              <div className="text-[12px] text-[#94a3b8]">Margin Currency</div>
+              <div className="text-[14px] font-semibold text-white mt-[3px]">
+                {marginCurrencyText}
+              </div>
             </div>
-            <div />
             <div>
-              <div className="text-[12px] text-[#8e9bb0]">Hedged Margin Discount</div>
-              <div className="text-[14px] font-semibold text-white mt-[2px] tabular-nums">50%</div>
+              <div className="text-[12px] text-[#94a3b8]">Hedged Margin Discount</div>
+              <div className="text-[14px] font-semibold text-white mt-[3px] tabular-nums">
+                100%
+              </div>
             </div>
           </div>
 
-          {/* Tiered Leverage Schedule (Matches live XM Symbol Information) */}
-          <div className="border-b border-white/[0.08] pb-[18px]">
-            <div className="text-[14px] font-semibold text-white mb-[10px]">Leverage</div>
-            <div className="rounded-[12px] bg-[#1b2437] border border-white/[0.06] overflow-hidden text-[12.5px] tabular-nums">
-              <div className="grid grid-cols-2 px-[14px] py-[8px] bg-white/[0.03] text-[#8e9bb0] font-medium">
-                <span>Volume in USD</span>
-                <span className="text-right">Leverage</span>
-              </div>
-              {[
-                ['0 - 100,000', `${instrument.leverageNum}`],
-                ['100,000 - 1,500,000', `${Math.max(100, Math.round(instrument.leverageNum / 2))}`],
-                ['1,500,000 - 3,000,000', '100'],
-                ['3,000,000 - 5,000,000', '50'],
-                ['5,000,000+', '1'],
-              ].map(([vol, lev]) => (
-                <div
-                  key={vol}
-                  className="grid grid-cols-2 px-[14px] py-[8px] border-t border-white/[0.05] text-[#e2e8f0]"
-                >
-                  <span>{vol}</span>
-                  <span className="text-right font-semibold text-white">{lev}</span>
+          {/* Leverage + Upcoming Adjustments Collapsible Table (Exact step_41_shot_2.png) */}
+          <div className="pt-[2px]">
+            <div className="flex items-start justify-between gap-[12px]">
+              <div>
+                <div className="text-[12px] text-[#94a3b8]">Leverage</div>
+                <div className="text-[14px] font-semibold text-white mt-[3px] tabular-nums">
+                  {instrument.leverageNum}
                 </div>
-              ))}
+              </div>
+              <div className="flex flex-col items-end gap-[4px]">
+                <button
+                  type="button"
+                  aria-label="Toggle Upcoming Leverage Adjustments"
+                  onClick={() => setLeverageAdjOpen((o) => !o)}
+                  className="text-[#cbd5e1] hover:text-white cursor-pointer"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    className={`w-[14px] h-[14px] transition-transform ${
+                      leverageAdjOpen ? 'rotate-180' : ''
+                    }`}
+                    fill="none"
+                  >
+                    <path
+                      d="M4.2 6.2L8 10L11.8 6.2"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+                <div className="flex items-center gap-[5px] text-[12px] text-[#94a3b8]">
+                  <span>Upcoming adjustments in:</span>
+                  <span className="text-[#3b82f6] font-medium">1d</span>
+                  <span className="w-[14px] h-[14px] rounded-full bg-[#3b82f6]/20 border border-[#3b82f6]/70 text-[#60a5fa] inline-flex items-center justify-center text-[9.5px] font-semibold leading-none">
+                    ?
+                  </span>
+                </div>
+              </div>
             </div>
+
+            {leverageAdjOpen && (
+              <div className="mt-[12px] rounded-[12px] bg-[#2e384e] overflow-hidden text-[12px] tabular-nums">
+                <div className="grid grid-cols-3 px-[18px] py-[11px] bg-white/[0.06] text-white font-medium text-center">
+                  <span>Start Date &amp; Time</span>
+                  <span>End Date &amp; Time</span>
+                  <span>Leverage</span>
+                </div>
+                {[
+                  ['31 Dec, 15:25', '31 Dec, 15:35', '200'],
+                  ['31 Dec, 19:00', '04 Jan, 01:00', '200'],
+                ].map(([startDt, endDt, lev]) => (
+                  <div
+                    key={startDt}
+                    className="grid grid-cols-3 px-[18px] py-[12px] border-t border-white/[0.06] text-[#e2e8f0] text-center"
+                  >
+                    <span>{startDt}</span>
+                    <span>{endDt}</span>
+                    <span className="text-white">{lev}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Upcoming Adjustments */}
-          <div className="border-b border-white/[0.08] pb-[18px]">
-            <div className="flex items-center gap-[8px] mb-[10px]">
-              <span className="text-[14px] font-semibold text-white">Upcoming Adjustments</span>
-              <span className="px-[7px] py-[1.5px] rounded-[6px] bg-[#2c3a57] text-[#cbd5e1] text-[11px] font-semibold">
-                3d
-              </span>
-            </div>
-            <div className="rounded-[12px] bg-[#1b2437] border border-white/[0.06] overflow-hidden text-[12px] tabular-nums">
-              <div className="grid grid-cols-3 px-[14px] py-[8px] bg-white/[0.03] text-[#8e9bb0] font-medium">
-                <span>Start Date &amp; Time</span>
-                <span>End Date &amp; Time</span>
-                <span className="text-right">Leverage</span>
-              </div>
-              <div className="grid grid-cols-3 px-[14px] py-[8px] border-t border-white/[0.05] text-[#e2e8f0]">
-                <span>31 Dec, 15:25</span>
-                <span>31 Dec, 15:35</span>
-                <span className="text-right font-semibold text-white">200</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Spread As Low As & Swaps */}
-          <div className="grid grid-cols-2 gap-x-[24px] gap-y-[16px]">
-            <div>
-              <div className="text-[12px] text-[#8e9bb0]">Spread As Low As</div>
-              <div className="text-[14px] font-semibold text-white mt-[2px] tabular-nums">
-                {instrument.spreadInt} {instrument.category === 'Forex' ? 'Pips' : 'USD'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[12px] text-[#8e9bb0]">Swaps (Today)</div>
-              <div className="text-[13px] font-semibold text-white mt-[2px] tabular-nums">
-                Long -19.64 · Short -13.09 (Points)
-              </div>
+          {/* Spread As Low As (Bottom item matching step_41_shot_2.png) */}
+          <div className="pt-[2px]">
+            <div className="text-[12px] text-[#94a3b8]">Spread As Low As</div>
+            <div className="text-[14px] font-semibold text-white mt-[3px] tabular-nums">
+              {spreadAsLowAsText}
             </div>
           </div>
         </div>
@@ -1901,7 +1832,7 @@ export const PriceAlertDrawer: React.FC<{
         role="dialog"
         aria-modal="true"
         aria-label="New price alert"
-        className="fixed top-0 right-0 bottom-0 w-full max-w-[305px] bg-[#182135] border-l border-white/[0.08] z-[70] flex flex-col justify-between p-[20px] shadow-2xl"
+        className="fixed top-0 right-0 bottom-0 w-full max-w-[320px] bg-[#212a3d] border-l border-white/[0.07] z-[70] flex flex-col justify-between p-[20px] shadow-2xl"
       >
         <div className="flex flex-col gap-[18px]">
           {/* Symbol Top Header */}
@@ -1909,60 +1840,76 @@ export const PriceAlertDrawer: React.FC<{
             <div className="flex items-center gap-[10px]">
               {renderIcon(instrument, 28)}
               <div>
-                <div className="text-[14px] font-bold text-white leading-[18px]">{displaySym}</div>
-                <div className="text-[11.5px] text-[#8e9bb0]">{assetClassLabel}</div>
+                <div className="text-[15px] font-bold text-white leading-[20px]">{displaySym}</div>
+                <div className="text-[12px] text-[#94a3b8] leading-[16px]">{assetClassLabel}</div>
               </div>
             </div>
             <button
               type="button"
               aria-label="Close Price Alert Drawer"
               onClick={onClose}
-              className="w-[28px] h-[28px] rounded-lg hover:bg-white/10 text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+              className="w-[28px] h-[28px] rounded-lg hover:bg-white/10 text-white flex items-center justify-center cursor-pointer"
             >
               <XClose24Icon className="w-[20px] h-[20px]" />
             </button>
           </div>
 
-          <h2 className="text-[20px] font-bold text-white m-0">New price alert</h2>
+          <h2 className="text-[20px] font-bold text-white m-0 leading-[26px]">New price alert</h2>
 
-          {/* Interactive Clickable Live Split Quote Strip */}
-          <div className="relative flex h-[50px] p-[4px] rounded-[12px] border border-[#253048] bg-[#182135] gap-[4px]">
+          {/* Interactive Clickable Live Split Quote Strip (Matches step_41_shot_3.png) */}
+          <div className="relative flex h-[52px] p-[4px] rounded-[12px] border border-[#94a3b8]/[0.28] bg-[#2a354b]/50 gap-[4px]">
             <button
               type="button"
               onClick={() => setSide('sell')}
+              style={
+                side === 'sell'
+                  ? {
+                      background:
+                        'linear-gradient(180deg, #d80027 -53.57%, #d24499 275%)',
+                    }
+                  : undefined
+              }
               className={`flex-1 px-[10px] rounded-[8px] flex flex-col justify-center items-start transition-colors cursor-pointer ${
                 side === 'sell'
-                  ? 'bg-[#ef5350] text-white'
-                  : 'bg-transparent hover:bg-white/[0.05] text-[#94a3b8]'
+                  ? 'text-white'
+                  : 'bg-transparent hover:bg-white/[0.05] text-[#cbd5e1]'
               }`}
             >
-              <span className="text-[9.5px] uppercase font-medium opacity-90">SELL</span>
+              <span className="text-[10px] uppercase font-medium opacity-95">SELL</span>
               <span className="text-[12.5px] font-semibold text-white tabular-nums">
                 {formatPrice(instrument.bid, instrument.decimals)}
               </span>
             </button>
-            <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[20px] px-[5px] rounded-[4px] bg-[#f6f8fb]/[0.88] backdrop-blur-[8px] border border-white/[0.15] text-[#0f172a] text-[12px] font-semibold flex items-center justify-center tabular-nums leading-[18px] shadow-sm">
+            <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[20px] min-w-[20px] px-[6px] rounded-full bg-[#eaeff6] text-[#0f172a] text-[11.5px] font-bold flex items-center justify-center tabular-nums leading-none shadow-sm">
               {instrument.spreadInt}
             </span>
             <button
               type="button"
               onClick={() => setSide('buy')}
+              style={
+                side === 'buy'
+                  ? {
+                      background:
+                        'linear-gradient(180.31deg, #098df0 -294.57%, #45cb76 121.05%)',
+                    }
+                  : undefined
+              }
               className={`flex-1 px-[10px] rounded-[8px] flex flex-col justify-center items-end transition-colors cursor-pointer ${
                 side === 'buy'
-                  ? 'bg-[#55c286] text-white'
-                  : 'bg-transparent hover:bg-white/[0.05] text-[#94a3b8]'
+                  ? 'text-white'
+                  : 'bg-transparent hover:bg-white/[0.05] text-[#cbd5e1]'
               }`}
             >
-              <span className="text-[9.5px] uppercase font-medium opacity-90">BUY</span>
+              <span className="text-[10px] uppercase font-medium opacity-95">BUY</span>
               <span className="text-[12.5px] font-bold text-white tabular-nums">
                 {formatPrice(instrument.ask, instrument.decimals)}
               </span>
             </button>
           </div>
 
-          {/* Target Price Field (56px recessed #0c111d input matching step_83_shot_2_xm_price_alert.png) */}
+          {/* Target Price Field (Matches step_41_shot_3.png) */}
           <div>
-            <label className="block text-[12.5px] font-medium text-[#cbd5e1] mb-[8px]">
+            <label className="block text-[13px] font-medium text-[#e2e8f0] mb-[8px]">
               Target Price
             </label>
             <input
@@ -1971,12 +1918,12 @@ export const PriceAlertDrawer: React.FC<{
               value={targetPrice}
               onChange={(e) => setTargetPrice(e.target.value)}
               placeholder="Target Price"
-              className="w-full h-[54px] rounded-[12px] bg-[#0c111d] border border-transparent focus:border-[#2e90fa] px-[14px] text-[15px] font-normal text-white placeholder-[#64758b] tabular-nums outline-none transition-colors"
+              className="w-full h-[54px] rounded-[10px] bg-[#0f1626] border border-transparent focus:border-[#2e90fa] px-[16px] text-[15px] font-normal text-white placeholder-[#7b89a0] tabular-nums outline-none transition-colors"
             />
           </div>
         </div>
 
-        {/* Bottom Pinned Outlined/Active CTA matching step_83_shot_2_xm_price_alert.png */}
+        {/* Bottom Pinned Outlined/Active CTA matching step_41_shot_3.png */}
         <button
           type="button"
           disabled={!canSubmit}
@@ -1988,7 +1935,7 @@ export const PriceAlertDrawer: React.FC<{
           className={`w-full h-[46px] rounded-[10px] text-[14px] font-semibold transition-colors ${
             canSubmit
               ? 'bg-[#1b74f5] hover:bg-[#2e85ff] text-white cursor-pointer'
-              : 'bg-transparent border border-[#3b475e] text-[#64758b] cursor-not-allowed'
+              : 'bg-transparent border border-[#475467] text-[#64758b] cursor-not-allowed'
           }`}
         >
           Set Price Alert
@@ -2004,6 +1951,7 @@ export const PriceAlertDrawer: React.FC<{
 export const MarketSearchModal: React.FC<{
   instruments?: MarketInstrument[];
   favorites: string[];
+  initialCategory?: SearchModalCategory;
   onToggleFavorite: (symbol: string) => void;
   onSelectSymbol: (symbol: string) => void;
   onClose: () => void;
@@ -2011,6 +1959,7 @@ export const MarketSearchModal: React.FC<{
 }> = ({
   instruments = MARKET_INSTRUMENTS,
   favorites,
+  initialCategory = 'All',
   onToggleFavorite,
   onSelectSymbol,
   onClose,
@@ -2018,7 +1967,7 @@ export const MarketSearchModal: React.FC<{
 }) => {
   const { selectedAccount } = useAppState();
   const [query, setQuery] = useState('');
-  const [activeCat, setActiveCat] = useState<SearchModalCategory>('All');
+  const [activeCat, setActiveCat] = useState<SearchModalCategory>(initialCategory);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -2055,11 +2004,11 @@ export const MarketSearchModal: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[840px] rounded-[20px] bg-[#2c364d] shadow-2xl overflow-hidden flex flex-col max-h-[600px]"
+        className="w-full max-w-[840px] h-[523px] max-h-[85vh] rounded-[16px] bg-[#263044] shadow-2xl overflow-hidden flex flex-col"
       >
-        {/* Top Search Input Row (Matches step_38_shot_2.png & step_194.json verbatim SVGs) */}
+        {/* Top Search Input Row (Matches live step_28_shot_1.png: 840x523 centered) */}
         <div className="p-[20px] pb-[12px] flex items-center gap-[14px]">
-          <div className="flex-1 h-[48px] rounded-[12px] bg-[#161e31] border border-transparent focus-within:border-[#2e90fa] px-[14px] flex items-center gap-[10px]">
+          <div className="flex-1 h-[48px] rounded-[10px] bg-[#0f1626] border-[1.5px] border-transparent focus-within:border-[#2e90fa] px-[14px] flex items-center gap-[10px]">
             <svg viewBox="0 0 16 16" className="w-[16px] h-[16px] text-[#8e9bb0] shrink-0 block" fill="none">
               <path
                 fillRule="evenodd"
@@ -2189,7 +2138,7 @@ export const MarketSearchModal: React.FC<{
                     </button>
                   </div>
                   {idx < results.length - 1 && (
-                    <div className="ml-[68px] mr-[20px] h-[1px] bg-white/[0.08]" />
+                    <div className="mx-[20px] h-[1px] bg-white/[0.08]" />
                   )}
                 </div>
               );

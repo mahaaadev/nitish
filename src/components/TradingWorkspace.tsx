@@ -24,6 +24,7 @@ import {
 import {
   AskAiPanel,
   InsightsPanel,
+  MarketSearchModal,
   NewsAnalysisPanel,
   PriceAlertDrawer,
   SymbolInfoModal,
@@ -37,6 +38,8 @@ import {
   type MarketInstrument,
 } from '../data/marketsData';
 import {
+  computeIncrementalOrderMarginUsd,
+  computePositionPnlUsd,
   computeRequiredMarginUsd,
   formatSignedUsdCurrency,
   formatUsdCurrency,
@@ -45,6 +48,7 @@ import {
   getInitialQuantityForInstrument,
   getQuoteToUsdRate,
   parseMoneyValue,
+  resolvePositionUnits,
 } from '../utils/accountMath';
 
 /* ==========================================================================
@@ -61,6 +65,27 @@ export function formatSignedUsd(value: number): string {
 
 export function formatUsd(value: number): string {
   return formatUsdCurrency(value);
+}
+
+export function getQuantityDisplayUnit(instrument: MarketInstrument): string {
+  const clean = instrument.symbol
+    .trim()
+    .replace(/\.i#$/i, '')
+    .replace(/Cash#$/i, '')
+    .replace(/#$/i, '')
+    .toUpperCase();
+  if (instrument.category === 'Forex' && /^[A-Z]{6}$/.test(clean)) {
+    return clean.slice(0, 3);
+  }
+  return instrument.unitLabel;
+}
+
+export function formatAmountWithCommas(raw: string): string {
+  const clean = raw.replace(/,/g, '');
+  if (!clean || !/^\d*(\.\d*)?$/.test(clean)) return raw;
+  const [intPart, decPart] = clean.split('.');
+  const formattedInt = intPart ? Number(intPart).toLocaleString('en-US') : '';
+  return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
 }
 
 /* ==========================================================================
@@ -729,11 +754,11 @@ const MiniSwitch: React.FC<{
     aria-label={ariaLabel}
     onClick={() => onChange(!checked)}
     className={`relative w-[36px] h-[20px] rounded-full transition-colors cursor-pointer shrink-0 ${
-      checked ? 'bg-[#3bbf8c]' : 'bg-[#475467]'
+      checked ? 'bg-[#55c586]' : 'bg-[#4b5565]'
     }`}
   >
     <span
-      className={`absolute top-[4px] left-[4px] w-[12px] h-[12px] rounded-full bg-white shadow-sm transition-transform ${
+      className={`absolute top-[2px] left-[2px] w-[16px] h-[16px] rounded-full bg-white shadow-sm transition-transform ${
         checked ? 'translate-x-[16px]' : 'translate-x-0'
       }`}
     />
@@ -801,7 +826,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
     showToast,
   } = useAppState();
 
-  const { getInstrument } = useLiveMarketFeed();
+  const { instruments, getInstrument } = useLiveMarketFeed();
   const rawInstrument = getInstrument(selectedSymbol);
   const instrument = useMemo(
     () =>
@@ -817,8 +842,14 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
     [instrument.symbol, selectedAccount.accountType, selectedAccount.platform]
   );
 
+  const quantityUnitLabel = useMemo(() => getQuantityDisplayUnit(instrument), [instrument]);
+
   // Panel, popover & modal state
   const [ticketCollapsed, setTicketCollapsed] = useState<boolean>(false);
+  const [chartFullscreen, setChartFullscreen] = useState<boolean>(false);
+  const [fullscreenTicketOpen, setFullscreenTicketOpen] = useState<boolean>(false);
+  const [fullscreenSymMenuOpen, setFullscreenSymMenuOpen] = useState<boolean>(false);
+  const [fullscreenSearchOpen, setFullscreenSearchOpen] = useState<boolean>(false);
   const [rightToolPanel, setRightToolPanel] = useState<RightToolPanelId>('order');
   const [symbolInfoOpen, setSymbolInfoOpen] = useState<boolean>(false);
   const [priceAlertOpen, setPriceAlertOpen] = useState<boolean>(false);
@@ -855,10 +886,24 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
   }, [openPriceAlertSeq]);
   const [selectAccountModalOpen, setSelectAccountModalOpen] = useState<boolean>(false);
   const [oneClickConfirmOpen, setOneClickConfirmOpen] = useState<boolean>(false);
+  const [confirmOrderDraft, setConfirmOrderDraft] = useState<{ dir: 'buy' | 'sell' } | null>(null);
+  const [confirmClosePosId, setConfirmClosePosId] = useState<string | null>(null);
+  const [confirmUpdatePosDraft, setConfirmUpdatePosDraft] = useState<{
+    posId: string;
+    patch: { tpPrice?: number | null; slPrice?: number | null };
+  } | null>(null);
+  const [confirmCancelOrderId, setConfirmCancelOrderId] = useState<string | null>(null);
+  const [editingPosTpSlId, setEditingPosTpSlId] = useState<string | null>(null);
+  const [editPosTpEnabled, setEditPosTpEnabled] = useState<boolean>(false);
+  const [editPosSlEnabled, setEditPosSlEnabled] = useState<boolean>(false);
+  const [editPosTpInput, setEditPosTpInput] = useState<string>('');
+  const [editPosSlInput, setEditPosSlInput] = useState<string>('');
+  const [lineSyncRevision, setLineSyncRevision] = useState<number>(0);
   const [hoveredStripTool, setHoveredStripTool] = useState<string | null>(null);
 
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
   const chartEngineMenuRef = useRef<HTMLDivElement | null>(null);
+  const fullscreenSymMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Order ticket state
   const [oneClickOrder, setOneClickOrder] = useState<boolean>(false);
@@ -872,7 +917,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
     formatPrice(instrument.ask, instrument.decimals)
   );
   const [triggerEdited, setTriggerEdited] = useState<boolean>(false);
-  const [gtcEnabled, setGtcEnabled] = useState<boolean>(false);
+  const [gtcEnabled, setGtcEnabled] = useState<boolean>(true);
   const [cancelDate, setCancelDate] = useState<string>('27/12/2026');
   const [cancelTime, setCancelTime] = useState<string>('9:34 PM');
   const [tpSlEnabled, setTpSlEnabled] = useState<boolean>(false);
@@ -924,13 +969,31 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
       ) {
         setChartEngineMenuOpen(false);
       }
+      if (
+        fullscreenSymMenuRef.current &&
+        !fullscreenSymMenuRef.current.contains(e.target as Node)
+      ) {
+        setFullscreenSymMenuOpen(false);
+      }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAccountPopoverOpen(false);
         setChartEngineMenuOpen(false);
+        setFullscreenSymMenuOpen(false);
         setSelectAccountModalOpen(false);
         setOneClickConfirmOpen(false);
+        setConfirmOrderDraft(null);
+        setConfirmClosePosId(null);
+        if (confirmUpdatePosDraft) {
+          setConfirmUpdatePosDraft(null);
+          setLineSyncRevision((r) => r + 1);
+        }
+        setConfirmCancelOrderId(null);
+        setEditingPosTpSlId(null);
+        if (!fullscreenSearchOpen && !symbolInfoOpen && !priceAlertOpen) {
+          setChartFullscreen(false);
+        }
       }
     };
     document.addEventListener('mousedown', onDown);
@@ -975,7 +1038,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
   }, [symbolPositions, getPositionEntryPrice, instrument.bid]);
 
   const numericQty = useMemo(() => {
-    const parsed = parseFloat(amountInput);
+    const parsed = parseFloat(amountInput.replace(/,/g, ''));
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
   }, [amountInput]);
 
@@ -1098,7 +1161,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           : fallbackInit)
     );
     const units = sizeMode === 'lots' ? qty * effectiveContractSize : qty;
-    const unitLbl = sizeMode === 'lots' ? 'Lot(s)' : instrument.unitLabel;
+    const unitLbl = sizeMode === 'lots' ? 'Lot(s)' : quantityUnitLabel;
     const refPrice = side === 'buy' ? instrument.ask : instrument.bid;
     const orderType: 'Buy Limit' | 'Buy Stop' | 'Sell Limit' | 'Sell Stop' =
       side === 'buy'
@@ -1120,7 +1183,12 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
       gtc: true,
       expiryLabel: 'GTC',
     });
-    showToast(`${orderType} placed: ${qty} ${unitLbl} ${displaySym} @ ${pFmt}`);
+    const unitsToast = Number.isInteger(units)
+      ? units.toLocaleString('en-US')
+      : String(Number(units.toFixed(4)));
+    showToast(
+      `Done! You have placed a pending order to ${side.toUpperCase()} ${unitsToast} ${displaySym} at ${pFmt}.`
+    );
   };
 
   const chartExtraPriceLines = useMemo<ChartOverlayLine[]>(() => {
@@ -1234,29 +1302,42 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
   const computedMargin = useMemo(() => {
     if (orderContractUnits <= 0) return 0;
-    return computeRequiredMarginUsd({
+    return computeIncrementalOrderMarginUsd({
       units: orderContractUnits,
+      direction,
       price: activePrice,
       symbol: instrument.symbol,
+      existingSymbolPositions: symbolPositions,
       account: selectedAccount,
       instrument,
       lookupInstrument: getInstrument,
+      getEntryPrice: getPositionEntryPrice,
     });
-  }, [orderContractUnits, activePrice, instrument, selectedAccount, getInstrument]);
+  }, [
+    orderContractUnits,
+    direction,
+    activePrice,
+    instrument,
+    symbolPositions,
+    selectedAccount,
+    getInstrument,
+    getPositionEntryPrice,
+  ]);
 
   const insufficientMargin =
     !limitOrderEnabled &&
+    computedMargin > 0 &&
     (accountMetrics.freeMarginNum <= 0 || accountMetrics.freeMarginNum < computedMargin);
 
   const marginPercent = useMemo(() => {
-    if (accountMetrics.equityNum <= 0) return 0;
+    if (accountMetrics.equityNum <= 0 || computedMargin <= 0) return 0;
     return Math.min(100, (computedMargin / accountMetrics.equityNum) * 100);
   }, [computedMargin, accountMetrics.equityNum]);
 
   const sliderValue = useMemo(() => {
-    if (accountMetrics.equityNum <= 0) return 0;
+    if (accountMetrics.equityNum <= 0 || computedMargin <= 0) return 0;
     return Math.min(100, Math.max(0, Number(marginPercent.toFixed(2))));
-  }, [marginPercent, accountMetrics.equityNum]);
+  }, [marginPercent, accountMetrics.equityNum, computedMargin]);
 
   const handleSliderChange = (nextPct: number) => {
     if (accountMetrics.equityNum <= 0) return;
@@ -1300,7 +1381,13 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
   const isFav = favorites.includes(instrument.symbol);
 
-  const handlePlaceOrder = (overrideDir?: 'buy' | 'sell') => {
+  const formatUnitsForToast = (rawUnits: number): string => {
+    if (!Number.isFinite(rawUnits) || rawUnits <= 0) return '1';
+    if (Number.isInteger(rawUnits)) return rawUnits.toLocaleString('en-US');
+    return String(Number(rawUnits.toFixed(4)));
+  };
+
+  const executeOrderNow = (overrideDir?: 'buy' | 'sell') => {
     const execDir = overrideDir ?? direction;
     const execPrice = execDir === 'buy' ? instrument.ask : instrument.bid;
     const fallbackInit = getInitialQuantityForInstrument(instrument, selectedAccount);
@@ -1312,24 +1399,29 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           : fallbackInit)
     );
     const units = sizeMode === 'lots' ? qty * effectiveContractSize : qty;
-    const execMargin = computeRequiredMarginUsd({
+    const execMargin = computeIncrementalOrderMarginUsd({
       units,
+      direction: execDir,
       price: execPrice,
       symbol: instrument.symbol,
+      existingSymbolPositions: symbolPositions,
       account: selectedAccount,
       instrument,
       lookupInstrument: getInstrument,
+      getEntryPrice: getPositionEntryPrice,
     });
 
     if (
       !limitOrderEnabled &&
+      execMargin > 0 &&
       (accountMetrics.freeMarginNum <= 0 || accountMetrics.freeMarginNum < execMargin)
     ) {
       showToast("You don't have enough margin to place this order.");
       return;
     }
 
-    const unitLbl = sizeMode === 'lots' ? 'Lot(s)' : instrument.unitLabel;
+    const unitLbl = sizeMode === 'lots' ? 'Lot(s)' : quantityUnitLabel;
+    const unitsToast = formatUnitsForToast(units);
 
     // Resolve TP/SL prices for the actual execution direction/price
     let tpFormatted: string | undefined;
@@ -1370,14 +1462,14 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
     }
 
     if (limitOrderEnabled) {
-      const targetStr = triggerPriceInput.trim() || formatPrice(execPrice, instrument.decimals);
-      const parsedTarget = Number(targetStr.replace(/,/g, '')) || execPrice;
+      const rawTarget = Number(triggerPriceInput.trim().replace(/,/g, '')) || execPrice;
+      const targetStr = formatPrice(rawTarget, instrument.decimals);
       const orderType: 'Buy Limit' | 'Buy Stop' | 'Sell Limit' | 'Sell Stop' =
         execDir === 'buy'
-          ? parsedTarget < execPrice
+          ? rawTarget < execPrice
             ? 'Buy Limit'
             : 'Buy Stop'
-          : parsedTarget > execPrice
+          : rawTarget > execPrice
             ? 'Sell Limit'
             : 'Sell Stop';
 
@@ -1395,7 +1487,9 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         expiryLabel: gtcEnabled ? 'GTC' : `${cancelDate} ${cancelTime}`,
       });
 
-      showToast(`${orderType} placed: ${qty} ${unitLbl} ${displaySym} @ ${targetStr}`);
+      showToast(
+        `Done! You have placed a pending order to ${execDir.toUpperCase()} ${unitsToast} ${displaySym} at ${targetStr}.`
+      );
       return;
     }
 
@@ -1414,12 +1508,136 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
     });
 
     showToast(
-      `${execDir === 'buy' ? 'Buy' : 'Sell'} ${qty} ${unitLbl} ${displaySym} @ ${formatPrice(
+      `Done! You have ${execDir === 'buy' ? 'bought' : 'sold'} ${unitsToast} ${displaySym} at ${formatPrice(
         execPrice,
         instrument.decimals
-      )}`
+      )}.`
     );
   };
+
+  const handlePlaceOrder = (overrideDir?: 'buy' | 'sell') => {
+    const targetDir = overrideDir ?? direction;
+    if (!oneClickOrder) {
+      setConfirmOrderDraft({ dir: targetDir });
+      return;
+    }
+    executeOrderNow(targetDir);
+  };
+
+  const executeClosePositionWithToast = useCallback(
+    (posId: string) => {
+      const pos = positions.find((p) => p.id === posId);
+      if (pos) {
+        const rawInst = getInstrument(pos.symbol);
+        const instForPos = applyAccountSpread(rawInst, {
+          accountType: selectedAccount.accountType,
+          platform: selectedAccount.platform,
+        });
+        const closePx = pos.direction === 'buy' ? instForPos.bid : instForPos.ask;
+        const symDisp = formatDisplaySymbol(pos.symbol, selectedAccount);
+        closePosition(posId);
+        showToast(
+          `Position Closed: ${pos.direction.toUpperCase()} ${symDisp} closed at ${formatPrice(
+            closePx,
+            instForPos.decimals
+          )}.`
+        );
+      } else {
+        closePosition(posId);
+      }
+    },
+    [positions, getInstrument, selectedAccount, closePosition, showToast]
+  );
+
+  const handleChartClosePosition = useCallback(
+    (posId: string) => {
+      if (!oneClickOrder) {
+        setConfirmClosePosId(posId);
+        return;
+      }
+      executeClosePositionWithToast(posId);
+    },
+    [oneClickOrder, executeClosePositionWithToast]
+  );
+
+  const handleChartSetPositionTpSl = useCallback(
+    (posId: string, patch: { tpPrice?: number | null; slPrice?: number | null }) => {
+      if (!oneClickOrder) {
+        setConfirmUpdatePosDraft({ posId, patch });
+        return;
+      }
+      setPositionTpSlPrices(posId, patch);
+      showToast("You've updated your position.");
+    },
+    [oneClickOrder, setPositionTpSlPrices, showToast]
+  );
+
+  const handleOpenPositionTpSlEditor = useCallback(
+    (posId: string) => {
+      const pos = positions.find((p) => p.id === posId);
+      if (!pos) return;
+      const posInst = getInstrument(pos.symbol);
+      const hasTp = typeof pos.tpPrice === 'number' && pos.tpPrice > 0;
+      const hasSl = typeof pos.slPrice === 'number' && pos.slPrice > 0;
+      setEditPosTpEnabled(hasTp);
+      setEditPosSlEnabled(hasSl);
+      setEditPosTpInput(hasTp ? formatPrice(pos.tpPrice!, posInst.decimals) : '');
+      setEditPosSlInput(hasSl ? formatPrice(pos.slPrice!, posInst.decimals) : '');
+      setEditingPosTpSlId(posId);
+    },
+    [positions, getInstrument]
+  );
+
+  const handleChartUpdatePendingOrder = useCallback(
+    (
+      orderId: string,
+      patch: {
+        triggerPrice?: string;
+        orderType?: 'Buy Limit' | 'Buy Stop' | 'Sell Limit' | 'Sell Stop';
+        tpPrice?: number | null;
+        slPrice?: number | null;
+      }
+    ) => {
+      updatePendingOrder(orderId, patch);
+      showToast("You've updated your pending order.");
+    },
+    [updatePendingOrder, showToast]
+  );
+
+  const executeCancelPendingOrderWithToast = useCallback(
+    (orderId: string) => {
+      const ord = pendingOrders.find((o) => o.id === orderId);
+      cancelPendingOrder(orderId);
+      if (ord) {
+        const ordInst = getInstrument(ord.symbol);
+        const ordUnits = resolvePositionUnits(
+          ord.quantityFull,
+          ordInst,
+          selectedAccount,
+          ord.units
+        );
+        const uStr = Number.isInteger(ordUnits)
+          ? ordUnits.toLocaleString('en-US')
+          : String(Number(ordUnits.toFixed(4)));
+        const symDisp = formatDisplaySymbol(ord.symbol, selectedAccount);
+        showToast(
+          `You've cancelled your pending order to ${ord.direction.toUpperCase()} ${uStr} ${symDisp} at ${ord.triggerPrice}.`
+        );
+      }
+    },
+    [pendingOrders, cancelPendingOrder, getInstrument, selectedAccount, showToast]
+  );
+
+  const handleChartCancelPendingOrder = useCallback(
+    (orderId: string) => {
+      if (!oneClickOrder) {
+        setConfirmCancelOrderId(orderId);
+        return;
+      }
+      executeCancelPendingOrderWithToast(orderId);
+    },
+    [oneClickOrder, executeCancelPendingOrderWithToast]
+  );
 
   const handleSideClick = (nextDir: 'buy' | 'sell') => {
     setDirection(nextDir);
@@ -1431,18 +1649,16 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
   const handleQuickOverlayOrder = (side: 'buy' | 'sell') => {
     setDirection(side);
     if (!oneClickOrder) {
-      setRightToolPanel('order');
-      setTicketCollapsed(false);
-      showToast(`Prepared ${side.toUpperCase()} ticket for ${displaySym} — enable One Click Order for instant execution`);
+      setConfirmOrderDraft({ dir: side });
       return;
     }
-    if (accountMetrics.freeMarginNum < computedMargin) {
+    if (computedMargin > 0 && accountMetrics.freeMarginNum < computedMargin) {
       setRightToolPanel('order');
       setTicketCollapsed(false);
       showToast("You don't have enough margin to place this order.");
       return;
     }
-    handlePlaceOrder(side);
+    executeOrderNow(side);
   };
 
   const chartCallbacksRef = useRef({
@@ -1524,7 +1740,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             </button>
           )}
 
-          {/* Account Pill -> Opens Anchored Account Summary Popover (Exact button.account-btn: h=38, r=24, p=8, bg=var(--background-100-alpha)) */}
+          {/* Account Pill -> Opens Anchored Account Summary Popover (Exact live step_18_shot_1.png: h=38, r=24, dark amber Demo badge) */}
           <button
             type="button"
             aria-expanded={accountPopoverOpen}
@@ -1534,7 +1750,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             <span
               className={`h-[20px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${
                 selectedAccount.accountType === 'Demo'
-                  ? 'bg-[#fdb022] text-white'
+                  ? 'bg-[#3b2819] text-[#f79009]'
                   : 'bg-[#123828] text-[#47cd89]'
               }`}
             >
@@ -1559,69 +1775,95 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             />
           </button>
 
-          {/* Anchored Account Summary Popover (Exact sec_126 & sec_173) */}
+          {/* Anchored Account Summary Popover (Exact live step_18_shot_2.png) */}
           {accountPopoverOpen && (
             <div
               role="dialog"
               aria-label="Account Summary"
-              className="absolute top-[56px] left-[24px] w-[280px] rounded-[16px] bg-[#212b40] border border-white/[0.07] p-[18px] shadow-2xl z-50"
+              className="absolute top-[56px] left-[24px] w-[308px] rounded-[16px] bg-[#212b40] border border-white/[0.07] p-[20px] shadow-2xl z-50"
             >
-              <div className="flex items-start justify-between gap-[8px]">
-                <div className="flex items-center gap-[6px] flex-wrap pt-[2px]">
-                  <span
-                    className={`px-[7px] py-[2px] rounded-[5px] text-[11px] font-semibold border ${
-                      selectedAccount.accountType === 'Real'
-                        ? 'border-[#17b26a]/60 bg-[#17b26a]/10 text-[#47cd89]'
-                        : 'border-[#fdb022]/60 bg-[#fdb022]/10 text-[#fdb022]'
-                    }`}
-                  >
-                    {selectedAccount.accountType}
-                  </span>
-                  <span className="px-[7px] py-[2px] rounded-[5px] text-[11px] font-medium border border-white/[0.14] text-[#cbd5e1]">
-                    {selectedAccount.platform}
-                  </span>
-                </div>
+              <div className="flex justify-end">
                 <button
                   type="button"
                   aria-label="Close Account Summary"
                   onClick={() => setAccountPopoverOpen(false)}
-                  className="w-[24px] h-[24px] rounded-md hover:bg-white/10 text-[#cbd5e1] flex items-center justify-center cursor-pointer shrink-0"
+                  className="w-[24px] h-[24px] rounded-md hover:bg-white/10 text-white flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <XClose24Icon className="w-[18px] h-[18px]" />
                 </button>
               </div>
 
-              <div className="mt-[10px] text-[15px] font-bold text-white leading-[20px]">
+              <div className="mt-[4px] flex items-center gap-[6px] flex-wrap">
+                <span
+                  className={`px-[8px] py-[2px] rounded-[6px] text-[11.5px] font-semibold border ${
+                    selectedAccount.accountType === 'Real'
+                      ? 'border-[#17b26a]/70 bg-[#17b26a]/10 text-[#47cd89]'
+                      : 'border-[#f79009]/70 bg-[#f79009]/10 text-[#f79009]'
+                  }`}
+                >
+                  {selectedAccount.accountType}
+                </span>
+                <span className="px-[8px] py-[2px] rounded-[6px] text-[11.5px] font-medium border border-white/[0.18] text-[#cbd5e1]">
+                  {selectedAccount.platform}
+                </span>
+              </div>
+
+              <div className="mt-[10px] text-[16px] font-bold text-white leading-[22px]">
                 {selectedAccount.fullLabel}
               </div>
               <button
                 type="button"
                 onClick={handleCopyAccountId}
-                className="mt-[3px] inline-flex items-center gap-[5px] text-[12px] text-[#8e9bb0] hover:text-white tabular-nums cursor-pointer"
+                className="mt-[4px] inline-flex items-center gap-[6px] text-[12.5px] text-[#94a3b8] hover:text-white tabular-nums cursor-pointer"
               >
                 <span>#{selectedAccount.id}</span>
-                <svg viewBox="0 0 16 16" className="w-[12px] h-[12px]" fill="none">
+                <svg viewBox="0 0 16 16" className="w-[13px] h-[13px]" fill="none">
                   <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
                   <path d="M10.5 5.5V4C10.5 3.45 10.05 3 9.5 3H4C3.45 3 3 3.45 3 4V9.5C3 10.05 3.45 10.5 4 10.5H5.5" stroke="currentColor" strokeWidth="1.4" />
                 </svg>
               </button>
 
-              <div className="my-[14px] h-[1px] bg-white/[0.07]" />
+              <div className="my-[14px] h-[1px] bg-white/[0.08]" />
 
-              <div className="space-y-[7px] text-[12.5px] tabular-nums">
+              <div className="space-y-[9px] text-[13px] tabular-nums">
                 {[
-                  { label: 'Equity', value: accountMetrics.equity },
-                  { label: 'Unrealized P/L', value: accountMetrics.unrealizedPnl },
-                  { label: 'Balance', value: accountMetrics.balance },
-                  { label: 'Margin', value: accountMetrics.marginPopover },
-                  { label: 'Free Margin', value: accountMetrics.freeMargin },
-                  { label: 'Margin Level', value: accountMetrics.marginLevel },
-                  { label: 'Credit', value: accountMetrics.credit },
-                  { label: 'Leverage', value: selectedAccount.leverage },
+                  { label: 'Equity', value: accountMetrics.equity, tone: 'white' as const },
+                  {
+                    label: 'Unrealized P/L',
+                    value: accountMetrics.unrealizedPnl,
+                    tone:
+                      !accountMetrics.showPnlInHeader || accountMetrics.unrealizedPnl === '$0.00'
+                        ? ('white' as const)
+                        : accountMetrics.pnlPositive
+                          ? ('pos' as const)
+                          : ('neg' as const),
+                  },
+                  { label: 'Balance', value: accountMetrics.balance, tone: 'white' as const },
+                  { label: 'Margin', value: accountMetrics.marginPopover, tone: 'white' as const },
+                  { label: 'Free Margin', value: accountMetrics.freeMargin, tone: 'white' as const },
+                  {
+                    label: 'Margin Level',
+                    value: accountMetrics.marginLevel.endsWith('%')
+                      ? `${accountMetrics.marginLevel.slice(0, -1)} %`
+                      : accountMetrics.marginLevel,
+                    tone: 'white' as const,
+                  },
+                  { label: 'Credit', value: accountMetrics.credit, tone: 'white' as const },
+                  { label: 'Leverage', value: selectedAccount.leverage, tone: 'white' as const },
                 ].map((row) => (
                   <div key={row.label} className="flex items-center justify-between">
-                    <span className="text-[#8e9bb0]">{row.label}</span>
-                    <span className="text-white font-semibold">{row.value}</span>
+                    <span className="text-[#94a3b8]">{row.label}</span>
+                    <span
+                      className={`font-semibold ${
+                        row.tone === 'pos'
+                          ? 'text-[#47cd89]'
+                          : row.tone === 'neg'
+                            ? 'text-[#f97066]'
+                            : 'text-white'
+                      }`}
+                    >
+                      {row.value}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -1759,10 +2001,143 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
       </div>
 
       {/* === MIDDLE WORKSPACE SPLIT (Chart Column + Right Order Ticket/Tool Drawer + Far-Right 48px Strip) === */}
-      <div className="flex-1 min-h-0 flex flex-col desktop:flex-row overflow-y-auto desktop:overflow-hidden">
+      <div
+        className={
+          chartFullscreen
+            ? 'fixed inset-0 z-[65] flex flex-col bg-[#0f172a] overflow-hidden'
+            : 'flex-1 min-h-0 flex flex-col desktop:flex-row overflow-y-auto desktop:overflow-hidden'
+        }
+      >
+        {/* FULLSCREEN TOP BAR (Exact live step_41_shot_4.png: XM logo | X | Symbol selector ... Search | Order Panel toggle) */}
+        {chartFullscreen && (
+          <div className="h-[54px] shrink-0 border-b border-[#253048] px-[16px] flex items-center justify-between bg-[#0f172a] relative z-40">
+            <div className="flex items-center gap-[14px]">
+              {/* Verbatim XM Brand Mark */}
+              <div className="flex items-center select-none pr-[2px]">
+                <svg viewBox="0 0 58 20" className="h-[17px] w-auto block" fill="none">
+                  <path d="M1.2 3.2L6.8 10L1.2 16.8H5.1L10.7 10L5.1 3.2H1.2Z" fill="#E51937" />
+                  <path
+                    d="M11.6 3.2L17.4 10L11.4 16.8H16.3L19.9 12.5L23.5 16.8H28.4L22.4 10L28.2 3.2H23.3L19.9 7.3L16.5 3.2H11.6Z"
+                    fill="#FFFFFF"
+                  />
+                  <path
+                    d="M30.4 3.2V16.8H34.5V9.1L38.9 15.6H41.4L45.8 9.1V16.8H49.9V3.2H45.5L40.2 11.1L34.9 3.2H30.4Z"
+                    fill="#FFFFFF"
+                  />
+                </svg>
+              </div>
+
+              <div className="w-[1px] h-[22px] bg-[#253048]" />
+
+              <button
+                type="button"
+                aria-label="Exit Fullscreen Chart"
+                onClick={() => setChartFullscreen(false)}
+                className="w-[34px] h-[34px] rounded-[8px] border border-[#334155] hover:bg-white/[0.06] text-[#e2e8f0] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <XClose24Icon className="w-[18px] h-[18px]" />
+              </button>
+
+              <div className="relative" ref={fullscreenSymMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setFullscreenSymMenuOpen((o) => !o)}
+                  className="h-[34px] min-w-[214px] px-[12px] rounded-[8px] border border-[#334155] hover:bg-white/[0.05] flex items-center justify-between gap-[10px] text-white transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-[8px] min-w-0">
+                    <MarketInstrumentIcon instrument={instrument} size={18} />
+                    <span className="text-[14px] font-semibold truncate">{displaySym}</span>
+                  </span>
+                  <ChevronDown16Icon
+                    className={`w-[15px] h-[15px] text-[#cbd5e1] transition-transform ${
+                      fullscreenSymMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {fullscreenSymMenuOpen && (
+                  <div className="absolute left-0 top-[40px] w-[264px] max-h-[360px] overflow-y-auto xm-scroll-container rounded-[12px] bg-[#242d41] border border-white/[0.08] shadow-2xl py-[4px] z-50">
+                    {instruments.slice(0, 18).map((item) => {
+                      const dSym = formatDisplaySymbol(item.symbol, selectedAccount);
+                      const active = item.id === instrument.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSymbol(item.symbol);
+                            setFullscreenSymMenuOpen(false);
+                          }}
+                          className={`w-full h-[42px] px-[14px] flex items-center justify-between gap-[8px] text-left cursor-pointer ${
+                            active
+                              ? 'bg-[#313d56] text-white font-semibold'
+                              : 'text-[#e2e8f0] hover:bg-white/[0.05]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-[9px] min-w-0">
+                            <MarketInstrumentIcon instrument={item} size={20} />
+                            <span className="text-[13.5px] truncate">{dSym}</span>
+                          </span>
+                          <span className="text-[12.5px] tabular-nums text-[#cbd5e1]">
+                            {formatPrice(item.bid, item.decimals)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-[8px]">
+              <button
+                type="button"
+                aria-label="Search Symbols"
+                onClick={() => setFullscreenSearchOpen(true)}
+                className="w-[34px] h-[34px] rounded-[8px] border border-[#334155] hover:bg-white/[0.06] text-[#e2e8f0] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <svg viewBox="0 0 20 20" className="w-[16px] h-[16px] block" fill="none">
+                  <path
+                    d="M17.5 17.5L14.5834 14.5833M16.6667 9.58333C16.6667 13.4954 13.4954 16.6667 9.58333 16.6667C5.67132 16.6667 2.5 13.4954 2.5 9.58333C2.5 5.67132 5.67132 2.5 9.58333 2.5C13.4954 2.5 16.6667 5.67132 16.6667 9.58333Z"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                aria-label="Toggle Order Ticket"
+                onClick={() => setFullscreenTicketOpen((o) => !o)}
+                className={`w-[34px] h-[34px] rounded-[8px] border border-[#334155] flex items-center justify-center transition-colors cursor-pointer ${
+                  fullscreenTicketOpen
+                    ? 'bg-[#313d56] text-white'
+                    : 'hover:bg-white/[0.06] text-[#e2e8f0] hover:text-white'
+                }`}
+              >
+                <svg viewBox="0 0 20 20" className="w-[16px] h-[16px] block" fill="none">
+                  <rect
+                    x="2.75"
+                    y="3.5"
+                    width="14.5"
+                    height="13"
+                    rx="2.2"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  />
+                  <path d="M12.25 3.8V16.2" stroke="currentColor" strokeWidth="1.6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex-1 min-h-0 flex flex-col desktop:flex-row overflow-y-auto desktop:overflow-hidden">
         {/* CENTER CHART COLUMN */}
         <div className="flex-1 min-w-0 min-h-[420px] desktop:min-h-0 flex flex-col overflow-hidden">
           {/* 1. Instrument Strip (Exact live XM: 57px h, 24px px, 32px icon, 4 right action icons, #0f172a) */}
+          {!chartFullscreen && (
           <div className="h-[57px] shrink-0 border-b border-[#253048] px-[16px] desktop:px-[24px] flex items-center justify-between gap-[10px] bg-[#0f172a]">
             <div className="flex items-center gap-[8px] min-w-0">
               <MarketInstrumentIcon instrument={instrument} size={32} />
@@ -1812,7 +2187,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   </span>
                   <span
                     className={`text-[12px] font-semibold tabular-nums leading-[16px] ${
-                      symbolPnlTotal >= 0 ? 'text-[#17b26a]' : 'text-[#f04438]'
+                      Math.abs(symbolPnlTotal) < 0.005
+                        ? 'text-white'
+                        : symbolPnlTotal > 0
+                          ? 'text-[#47cd89]'
+                          : 'text-[#f97066]'
                     }`}
                   >
                     {formatSignedUsd(symbolPnlTotal)}
@@ -1914,23 +2293,25 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
               <button
                 type="button"
                 aria-label="Toggle Fullscreen Chart"
-                title={ticketCollapsed ? 'Show Order Panel' : 'Maximize Chart'}
-                onClick={() => setTicketCollapsed((c) => !c)}
-                className={`hidden desktop:flex w-[20px] h-[20px] rounded-full items-center justify-center transition-colors cursor-pointer ${
-                  ticketCollapsed ? 'text-white' : 'hover:text-white'
-                }`}
+                title="Fullscreen Chart"
+                onClick={() => {
+                  setChartFullscreen(true);
+                  setFullscreenTicketOpen(false);
+                }}
+                className="hidden desktop:flex w-[20px] h-[20px] rounded-full items-center justify-center hover:text-white transition-colors cursor-pointer"
               >
                 <svg viewBox="0 0 24 24" className="w-[20px] h-[20px] block" fill="none">
                   <path
                     fillRule="evenodd"
                     clipRule="evenodd"
-                    d="M7.7587 2L8 2C8.55229 2 9 2.44772 9 3C9 3.55229 8.55229 4 8 4H7.8C6.94342 4 6.36113 4.00078 5.91104 4.03755C5.47262 4.07337 5.24842 4.1383 5.09202 4.21799C4.7157 4.40973 4.40973 4.7157 4.21799 5.09202C4.1383 5.24842 4.07337 5.47262 4.03755 5.91104C4.00078 6.36113 4 6.94342 4 7.8V8C4 8.55229 3.55229 9 3 9C2.44772 9 2 8.55229 2 8L2 7.7587C1.99999 6.95373 1.99998 6.28937 2.04419 5.74817C2.09012 5.18608 2.18868 4.66937 2.43597 4.18404C2.81947 3.43139 3.43139 2.81947 4.18404 2.43597C4.66937 2.18868 5.18608 2.09012 5.74817 2.04419C6.28937 1.99998 6.95373 1.99999 7.7587 2ZM18.089 4.03755C17.6389 4.00078 17.0566 4 16.2 4H16C15.4477 4 15 3.55229 15 3C15 2.44772 15.4477 2 16 2L16.2413 2C17.0463 1.99999 17.7106 1.99998 18.2518 2.04419C18.8139 2.09012 19.3306 2.18868 19.816 2.43598C20.5686 2.81947 21.1805 3.43139 21.564 4.18404C21.8113 4.66937 21.9099 5.18608 21.9558 5.74817C22 6.28936 22 6.95372 22 7.75868V8C22 8.55229 21.5523 9 21 9C20.4477 9 20 8.55229 20 8V7.8C20 6.94342 19.9992 6.36113 19.9624 5.91104C19.9266 5.47262 19.8617 5.24842 19.782 5.09202C19.5903 4.7157 19.2843 4.40973 18.908 4.21799C18.7516 4.1383 18.5274 4.07337 18.089 4.03755ZM3 15C3.55229 15 4 15.4477 4 16V16.2C4 17.0566 4.00078 17.6389 4.03755 18.089C4.07337 18.5274 4.1383 18.7516 4.21799 18.908C4.40973 19.2843 4.7157 19.5903 5.09202 19.782C5.24842 19.8617 5.47262 19.9266 5.91104 19.9624C6.36113 19.9992 6.94342 20 7.8 20H8C8.55229 20 9 20.4477 9 21C9 21.5523 8.55229 22 8 22H7.75868C6.95372 22 6.28936 22 5.74817 21.9558C5.18608 21.9099 4.66937 21.8113 4.18404 21.564C3.43139 21.1805 2.81947 20.5686 2.43597 19.816C2.18868 19.3306 2.09012 18.8139 2.04419 18.2518C1.99998 17.7106 1.99999 17.0463 2 16.2413L2 16C2 15.4477 2.44772 15 3 15ZM21 15C21.5523 15 22 15.4477 22 16V16.2413C22 17.0463 22 17.7106 21.9558 18.2518C21.9099 18.8139 21.8113 19.3306 21.564 19.816C21.1805 20.5686 20.5686 21.1805 19.816 21.564C19.3306 21.8113 18.8139 21.9099 18.2518 21.9558C17.7106 22 17.0463 22 16.2413 22H16C15.4477 22 15 21.5523 15 21C15 20.4477 15.4477 20 16 20H16.2C17.0566 20 17.6389 19.9992 18.089 19.9624C18.5274 19.9266 18.7516 19.8617 18.908 19.782C19.2843 19.5903 19.5903 19.2843 19.782 18.908C19.8617 18.7516 19.9266 18.5274 19.9624 18.089C19.9992 17.6389 20 17.0566 20 16.2V16C20 15.4477 20.4477 15 21 15Z"
+                    d="M7.7587 2L8 2C8.55229 2 9 2.44772 9 3C9 3.55229 8.55229 4 8 4H7.8C6.94342 4 6.36113 4.00078 5.91104 4.03755C5.47262 4.07337 5.24842 4.1383 5.09202 4.21799C4.7157 4.40973 4.40973 4.7157 4.21799 5.09202C4.1383 5.24842 4.07337 5.47262 4.03755 5.91104C4.00078 6.36113 4 6.94342 4 7.8V8C4 8.55229 3.55229 9 3 9C2.44772 9 2 8.55229 2 8L2 7.7587C1.99999 6.95373 1.99998 6.28937 2.04419 5.74817C2.09012 5.18608 2.18868 4.66937 2.43597 4.18404C2.81947 3.43139 3.43139 2.81947 4.18404 2.43597C4.66937 2.18868 5.18608 2.09012 5.74817 2.04419C6.28937 1.99998 6.95373 1.99999 7.7587 2ZM18.089 4.03755C17.6389 4.00078 17.0566 4 16.2 4H16C15.4477 4 15 3.55229 15 3C15 2.44772 15.4477 2 16 2L16.2413 2C17.0463 1.99999 17.7106 1.99998 18.2518 2.04419C18.8139 2.09012 19.3306 2.18868 19.816 2.43598C20.5686 2.81947 21.1805 3.43139 19.816 2.43598ZM18.089 4.03755C17.6389 4.00078 17.0566 4 16.2 4H16C15.4477 4 15 3.55229 15 3C15 2.44772 15.4477 2 16 2L16.2413 2C17.0463 1.99999 17.7106 1.99998 18.2518 2.04419C18.8139 2.09012 19.3306 2.18868 19.816 2.43598C20.5686 2.81947 21.1805 3.43139 21.564 4.18404C21.8113 4.66937 21.9099 5.18608 21.9558 5.74817C22 6.28936 22 6.95372 22 7.75868V8C22 8.55229 21.5523 9 21 9C20.4477 9 20 8.55229 20 8V7.8C20 6.94342 19.9992 6.36113 19.9624 5.91104C19.9266 5.47262 19.8617 5.24842 19.782 5.09202C19.5903 4.7157 19.2843 4.40973 18.908 4.21799C18.7516 4.1383 18.5274 4.07337 18.089 4.03755ZM3 15C3.55229 15 4 15.4477 4 16V16.2C4 17.0566 4.00078 17.6389 4.03755 18.089C4.07337 18.5274 4.1383 18.7516 4.21799 18.908C4.40973 19.2843 4.7157 19.5903 5.09202 19.782C5.24842 19.8617 5.47262 19.9266 5.91104 19.9624C6.36113 19.9992 6.94342 20 7.8 20H8C8.55229 20 9 20.4477 9 21C9 21.5523 8.55229 22 8 22H7.75868C6.95372 22 6.28936 22 5.74817 21.9558C5.18608 21.9099 4.66937 21.8113 4.18404 21.564C3.43139 21.1805 2.81947 20.5686 2.43597 19.816C2.18868 19.3306 2.09012 18.8139 2.04419 18.2518C1.99998 17.7106 1.99999 17.0463 2 16.2413L2 16C2 15.4477 2.44772 15 3 15ZM21 15C21.5523 15 22 15.4477 22 16V16.2413C22 17.0463 22 17.7106 21.9558 18.2518C21.9099 18.8139 21.8113 19.3306 21.564 19.816C21.1805 20.5686 20.5686 21.1805 19.816 21.564C19.3306 21.8113 18.8139 21.9099 18.2518 21.9558C17.7106 22 17.0463 22 16.2413 22H16C15.4477 22 15 21.5523 15 21C15 20.4477 15.4477 20 16 20H16.2C17.0566 20 17.6389 19.9992 18.089 19.9624C18.5274 19.9266 18.7516 19.8617 18.908 19.782C19.2843 19.5903 19.5903 19.2843 19.782 18.908C19.8617 18.7516 19.9266 18.5274 19.9624 18.089C19.9992 17.6389 20 17.0566 20 16.2V16C20 15.4477 20.4477 15 21 15Z"
                     fill="currentColor"
                   />
                 </svg>
               </button>
             </div>
           </div>
+          )}
 
           {/* 2. Seamless #0f172a Live Multi-Chart TradingView Charting Library Terminal */}
           <div
@@ -1997,7 +2378,10 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
               <TradingViewRealChart
                 instrument={instrument}
                 showQuickOverlay={
-                  !instrument.marketClosed && (ticketCollapsed || rightToolPanel !== 'order')
+                  !instrument.marketClosed &&
+                  (chartFullscreen
+                    ? !fullscreenTicketOpen
+                    : ticketCollapsed || rightToolPanel !== 'order')
                 }
                 onQuickOrder={stableQuickOrder}
                 positionOverlay={positionOverlay}
@@ -2005,18 +2389,18 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 symbolPositions={symbolPositions}
                 symbolPendingOrders={symbolPendingOrders}
                 symbolPriceAlerts={symbolPriceAlerts}
-                orderQtyLabel={`${amountInput || '0.01'} ${
-                  sizeMode === 'lots' ? 'Lot(s)' : instrument.unitLabel
+                orderQtyLabel={`${formatAmountWithCommas(amountInput || '0.01')} ${
+                  sizeMode === 'lots' ? 'Lot(s)' : quantityUnitLabel
                 }`}
                 onSelectInstrument={stableSelectInstrument}
                 onCreateAlertAtPrice={stableCreateAlert}
                 onPlacePendingAtPrice={stablePlacePending}
                 onPrefillOrderAtPrice={stablePrefillOrder}
-                onSetPositionTpSl={setPositionTpSlPrices}
+                onSetPositionTpSl={handleChartSetPositionTpSl}
                 onReversePosition={reversePosition}
-                onClosePosition={closePosition}
-                onUpdatePendingOrder={updatePendingOrder}
-                onCancelPendingOrder={cancelPendingOrder}
+                onClosePosition={handleChartClosePosition}
+                onUpdatePendingOrder={handleChartUpdatePendingOrder}
+                onCancelPendingOrder={handleChartCancelPendingOrder}
                 onUpdatePriceAlert={updatePriceAlert}
                 onRemovePriceAlert={removePriceAlert}
                 onOpenChartEngineMenu={stableToggleEngineMenu}
@@ -2027,7 +2411,10 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 mode={chartEngineMode}
                 instrument={instrument}
                 showQuickOverlay={
-                  !instrument.marketClosed && (ticketCollapsed || rightToolPanel !== 'order')
+                  !instrument.marketClosed &&
+                  (chartFullscreen
+                    ? !fullscreenTicketOpen
+                    : ticketCollapsed || rightToolPanel !== 'order')
                 }
                 onQuickOrder={stableQuickOrder}
                 positionOverlay={positionOverlay}
@@ -2036,11 +2423,13 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 symbolPendingOrders={symbolPendingOrders}
                 symbolPriceAlerts={symbolPriceAlerts}
                 onSelectInstrument={stableSelectInstrument}
-                onSetPositionTpSl={setPositionTpSlPrices}
+                onSetPositionTpSl={handleChartSetPositionTpSl}
+                onEditPositionTpSl={handleOpenPositionTpSlEditor}
                 onReversePosition={reversePosition}
-                onClosePosition={closePosition}
-                onUpdatePendingOrder={updatePendingOrder}
-                onCancelPendingOrder={cancelPendingOrder}
+                onClosePosition={handleChartClosePosition}
+                lineSyncRevision={lineSyncRevision}
+                onUpdatePendingOrder={handleChartUpdatePendingOrder}
+                onCancelPendingOrder={handleChartCancelPendingOrder}
                 onUpdatePriceAlert={updatePriceAlert}
                 onRemovePriceAlert={removePriceAlert}
                 onSwitchMode={handleSelectChartEngine}
@@ -2051,6 +2440,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         </div>
 
         {/* === MOBILE TOOL-PANEL SWITCHER BAR (<1025px) === */}
+        {!chartFullscreen && (
         <div className="desktop:hidden shrink-0 border-t border-[#1d263a] bg-[#101729] px-[10px] py-[8px] flex items-center justify-between gap-[4px] overflow-x-auto no-scrollbar">
           {MOBILE_TOOL_TABS.map((tab) => {
             const active = !ticketCollapsed && rightToolPanel === tab.id;
@@ -2073,10 +2463,13 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             );
           })}
         </div>
+        )}
 
-        {/* === RIGHT ORDER TICKET (256px w, Exact Top-Aligned Market Closed Card matching step_12.png) === */}
-        {!ticketCollapsed && rightToolPanel === 'order' && instrument.marketClosed && (
-          <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#1d263a] bg-[#101729] flex flex-col px-[16px] py-[16px] desktop:h-full overflow-hidden">
+        {/* === RIGHT ORDER TICKET (256px w, Exact Top-Aligned Market Closed Card) === */}
+        {((!chartFullscreen && !ticketCollapsed && rightToolPanel === 'order') ||
+          (chartFullscreen && fullscreenTicketOpen)) &&
+          instrument.marketClosed && (
+          <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#253048] bg-[#0f172a] flex flex-col px-[16px] py-[16px] desktop:h-full overflow-hidden">
             <div className="rounded-[16px] bg-[#182135] p-[16px] text-left">
               <div className="text-[13px] leading-[19px] text-[#cbd5e1]">
                 Closed until{' '}
@@ -2098,7 +2491,9 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         )}
 
         {/* === RIGHT ORDER TICKET (256px w, 208px inner, exact live XM #0f172a box palette & borders) === */}
-        {!ticketCollapsed && rightToolPanel === 'order' && !instrument.marketClosed && (
+        {((!chartFullscreen && !ticketCollapsed && rightToolPanel === 'order') ||
+          (chartFullscreen && fullscreenTicketOpen)) &&
+          !instrument.marketClosed && (
           <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#253048] bg-[#0f172a] flex flex-col desktop:h-full overflow-hidden">
             <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[24px] py-[16px] flex flex-col gap-[16px]">
               {/* One Click Order Row */}
@@ -2115,7 +2510,6 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                       } else {
                         setOneClickOrder(false);
                         setOneClickConfirmOpen(false);
-                        showToast('One Click Order disabled');
                       }
                     }}
                     ariaLabel="One Click Order"
@@ -2191,14 +2585,14 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
               {/* Paired Group: Quantity/Lots + Amount + Margin */}
               <div className="flex flex-col gap-[8px]">
-                {/* Quantity / Lots Segmented Tabs (app-order-tabs: 208x30, 1px --borders-100-alpha, 28px inner buttons) */}
-                <div className="h-[30px] p-[1px] rounded-[8px] border border-[#94a3b8]/[0.12] grid grid-cols-2">
+                {/* Quantity / Lots Segmented Tabs (Matches media_1798558448761_7575b29e.jpg: 208x32, #384358 active tab) */}
+                <div className="h-[32px] p-[2px] rounded-[8px] border border-[#94a3b8]/[0.18] grid grid-cols-2">
                   <button
                     type="button"
                     onClick={() => handleSwitchSizeMode('quantity')}
-                    className={`h-[28px] rounded-[7px] text-[12px] leading-[16px] font-semibold transition-colors cursor-pointer ${
+                    className={`h-[26px] rounded-[6px] text-[12px] leading-[16px] font-semibold transition-colors cursor-pointer ${
                       sizeMode === 'quantity'
-                        ? 'bg-[#253048] text-white'
+                        ? 'bg-[#384358] text-white'
                         : 'bg-transparent text-[#cbd5e1] hover:text-white'
                     }`}
                   >
@@ -2207,9 +2601,9 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSwitchSizeMode('lots')}
-                    className={`h-[28px] rounded-[7px] text-[12px] leading-[16px] font-semibold transition-colors cursor-pointer ${
+                    className={`h-[26px] rounded-[6px] text-[12px] leading-[16px] font-semibold transition-colors cursor-pointer ${
                       sizeMode === 'lots'
-                        ? 'bg-[#253048] text-white'
+                        ? 'bg-[#384358] text-white'
                         : 'bg-transparent text-[#cbd5e1] hover:text-white'
                     }`}
                   >
@@ -2217,8 +2611,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   </button>
                 </div>
 
-                {/* Unified Amount Input Box (app-incremental-input: 208x56, font-size 16px, #182135 surface) */}
-                <label className="h-[56px] rounded-[12px] border border-[#253048] focus-within:border-[#2e90fa] bg-[#182135] px-[14px] flex flex-col justify-center cursor-text transition-colors">
+                {/* Unified Amount Input Box (Matches media_1798558448761_7575b29e.jpg & step_37_media_0.png "1,000 EUR") */}
+                <label className="h-[56px] rounded-[12px] border border-[#94a3b8]/[0.3] focus-within:border-[#2e90fa] bg-[#141d30] px-[14px] flex flex-col justify-center cursor-text transition-colors">
                   <span className="text-[11px] text-[#94a3b8] leading-[14px]">Amount</span>
                   <div className="flex items-baseline mt-[2px] min-w-0">
                     <span className="inline-grid items-baseline shrink-0">
@@ -2226,20 +2620,20 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         aria-hidden="true"
                         className="col-start-1 row-start-1 invisible whitespace-pre text-[16px] font-medium leading-[22px] tabular-nums"
                       >
-                        {amountInput || '0'}
+                        {formatAmountWithCommas(amountInput) || '0'}
                       </span>
                       <input
                         type="text"
                         size={1}
                         inputMode="decimal"
                         aria-label="Order Amount"
-                        value={amountInput}
-                        onChange={(e) => setAmountInput(e.target.value)}
+                        value={formatAmountWithCommas(amountInput)}
+                        onChange={(e) => setAmountInput(e.target.value.replace(/,/g, ''))}
                         className="col-start-1 row-start-1 w-0 min-w-full bg-transparent border-0 outline-none text-[16px] font-medium leading-[22px] text-white tabular-nums p-0"
                       />
                     </span>
-                    <span className="ml-[4px] text-[16px] font-medium leading-[22px] text-white select-none truncate">
-                      {sizeMode === 'lots' ? 'Lot(s)' : instrument.unitLabel}
+                    <span className="ml-[5px] text-[16px] font-medium leading-[22px] text-white select-none truncate">
+                      {sizeMode === 'lots' ? 'Lot(s)' : quantityUnitLabel}
                     </span>
                   </div>
                 </label>
@@ -2251,11 +2645,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   </div>
                 ) : (
                   <div className="flex flex-col gap-[6px] pt-[2px]">
-                    <div className="text-[12px] font-medium leading-[16px] text-[#64758b] tabular-nums">
+                    <div className="text-[12px] font-medium leading-[16px] text-[#94a3b8] tabular-nums">
                       Required Margin {formatUsd(computedMargin)}
                     </div>
                     <div className="flex items-center gap-[10px]">
-                      <div className="relative flex-1 h-[6px] rounded-full bg-[#253048] overflow-hidden">
+                      <div className="relative flex-1 h-[6px] rounded-full bg-[#475569]/75 overflow-hidden">
                         <div
                           className="h-full rounded-full bg-[#1570ef] transition-all duration-150"
                           style={{ width: `${sliderValue}%` }}
@@ -2272,9 +2666,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         />
                       </div>
                       <span className="text-[14px] font-medium leading-[20px] text-white tabular-nums shrink-0">
-                        {accountMetrics.equityNum <= 0 || marginPercent < 0.5
-                          ? `${Number(marginPercent.toFixed(2))}%`
-                          : `${marginPercent.toFixed(1)}%`}
+                        {computedMargin <= 0 || accountMetrics.equityNum <= 0
+                          ? '0%'
+                          : marginPercent < 10
+                            ? `${marginPercent.toFixed(2)}%`
+                            : `${marginPercent.toFixed(1)}%`}
                       </span>
                     </div>
                   </div>
@@ -2283,7 +2679,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
               {/* Paired Borderless Toggle Cards (8px gap, --background-100-alpha, exact 48px collapsed) */}
               <div className="flex flex-col gap-[8px]">
-                {/* Toggle Card 1: Buy/Sell When Price is */}
+                {/* Toggle Card 1: Buy/Sell When Price is (Matches live step_47_shot_2.png) */}
                 <div className="min-h-[48px] rounded-[12px] bg-[#94a3b8]/[0.12] px-[16px] py-[14px] flex flex-col justify-center gap-[10px]">
                   <div className="flex items-center justify-between gap-[6px]">
                     <span className="text-[12px] font-medium leading-[16px] text-[#e2e8f0]">
@@ -2297,8 +2693,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   </div>
                   {limitOrderEnabled && (
                     <>
-                      <div className="rounded-[10px] border border-[#253048] focus-within:border-[#2e90fa] bg-[#141c2f] px-[12px] py-[7px]">
-                        <div className="text-[10.5px] text-[#64758b] leading-[14px]">Price</div>
+                      <div className="h-[56px] rounded-[12px] border border-[#94a3b8]/[0.3] focus-within:border-[#2e90fa] bg-[#141d30] px-[14px] flex flex-col justify-center">
+                        <div className="text-[11px] text-[#94a3b8] leading-[14px]">Price</div>
                         <input
                           type="text"
                           aria-label="Trigger Price"
@@ -2307,59 +2703,64 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                             setTriggerEdited(true);
                             setTriggerPriceInput(e.target.value);
                           }}
-                          className="w-full bg-transparent border-0 outline-none text-[14px] font-medium text-white tabular-nums mt-[1px]"
+                          className="w-full bg-transparent border-0 outline-none text-[16px] font-medium text-white tabular-nums mt-[2px]"
                         />
                       </div>
 
-                      <div className="text-[11.5px] text-[#94a3b8] tabular-nums">
+                      <div className="text-[12px] text-[#94a3b8] tabular-nums">
                         Current {direction === 'buy' ? 'Buy' : 'Sell'} Price:{' '}
-                        <span className="text-white font-medium">
+                        <span className="text-[#cbd5e1] font-medium">
                           {formatPrice(activePrice, instrument.decimals)}
                         </span>
                       </div>
-
-                      <div className="flex items-center justify-between pt-[2px]">
-                        <span className="text-[12px] font-medium leading-[16px] text-[#e2e8f0]">
-                          Good Until Cancelled
-                        </span>
-                        <MiniSwitch
-                          checked={gtcEnabled}
-                          onChange={setGtcEnabled}
-                          ariaLabel="Good Until Cancelled"
-                        />
-                      </div>
-
-                      {!gtcEnabled && (
-                        <div className="flex flex-col gap-[8px]">
-                          <div className="rounded-[10px] border border-[#253048] focus-within:border-[#2e90fa] bg-[#141c2f] px-[12px] py-[7px]">
-                            <div className="text-[10.5px] text-[#64758b] leading-[14px]">
-                              Cancellation Date
-                            </div>
-                            <input
-                              type="text"
-                              aria-label="Cancellation Date"
-                              value={cancelDate}
-                              onChange={(e) => setCancelDate(e.target.value)}
-                              className="w-full bg-transparent border-0 outline-none text-[13.5px] font-medium text-white tabular-nums mt-[1px]"
-                            />
-                          </div>
-                          <div className="rounded-[10px] border border-[#253048] focus-within:border-[#2e90fa] bg-[#141c2f] px-[12px] py-[7px]">
-                            <div className="text-[10.5px] text-[#64758b] leading-[14px]">Time</div>
-                            <input
-                              type="text"
-                              aria-label="Cancellation Time"
-                              value={cancelTime}
-                              onChange={(e) => setCancelTime(e.target.value)}
-                              className="w-full bg-transparent border-0 outline-none text-[13.5px] font-medium text-white tabular-nums mt-[1px]"
-                            />
-                          </div>
-                        </div>
-                      )}
                     </>
                   )}
                 </div>
 
-                {/* Toggle Card 2: TP/SL */}
+                {/* Separate Card: Good Until Cancelled (Matches live step_47_shot_2.png distinct rounded card) */}
+                {limitOrderEnabled && (
+                  <div className="min-h-[48px] rounded-[12px] bg-[#94a3b8]/[0.12] px-[16px] py-[14px] flex flex-col justify-center gap-[10px]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[12px] font-medium leading-[16px] text-[#e2e8f0]">
+                        Good Until Cancelled
+                      </span>
+                      <MiniSwitch
+                        checked={gtcEnabled}
+                        onChange={setGtcEnabled}
+                        ariaLabel="Good Until Cancelled"
+                      />
+                    </div>
+
+                    {!gtcEnabled && (
+                      <div className="flex flex-col gap-[8px]">
+                        <div className="h-[52px] rounded-[12px] border border-[#94a3b8]/[0.3] focus-within:border-[#2e90fa] bg-[#141d30] px-[14px] flex flex-col justify-center">
+                          <div className="text-[10.5px] text-[#94a3b8] leading-[14px]">
+                            Cancellation Date
+                          </div>
+                          <input
+                            type="text"
+                            aria-label="Cancellation Date"
+                            value={cancelDate}
+                            onChange={(e) => setCancelDate(e.target.value)}
+                            className="w-full bg-transparent border-0 outline-none text-[14px] font-medium text-white tabular-nums mt-[1px]"
+                          />
+                        </div>
+                        <div className="h-[52px] rounded-[12px] border border-[#94a3b8]/[0.3] focus-within:border-[#2e90fa] bg-[#141d30] px-[14px] flex flex-col justify-center">
+                          <div className="text-[10.5px] text-[#94a3b8] leading-[14px]">Time</div>
+                          <input
+                            type="text"
+                            aria-label="Cancellation Time"
+                            value={cancelTime}
+                            onChange={(e) => setCancelTime(e.target.value)}
+                            className="w-full bg-transparent border-0 outline-none text-[14px] font-medium text-white tabular-nums mt-[1px]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Toggle Card 2: TP/SL (Matches live step_47_shot_3.png) */}
                 <div className="min-h-[48px] rounded-[12px] bg-[#94a3b8]/[0.12] px-[16px] py-[14px] flex flex-col justify-center gap-[10px]">
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] font-medium leading-[16px] text-[#e2e8f0]">
@@ -2373,14 +2774,14 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   </div>
                   {tpSlEnabled && (
                     <>
-                      <div className="h-[30px] rounded-[8px] bg-[#101729] border border-[#253048] p-[1px] grid grid-cols-2">
+                      <div className="h-[32px] rounded-[8px] border border-[#94a3b8]/[0.18] p-[2px] grid grid-cols-2">
                         <button
                           type="button"
                           onClick={() => setTpSlMode('price')}
-                          className={`rounded-[6px] text-[12px] transition-colors cursor-pointer ${
+                          className={`h-[26px] rounded-[6px] text-[12px] transition-colors cursor-pointer ${
                             tpSlMode === 'price'
-                              ? 'bg-[#253048] text-white font-semibold'
-                              : 'text-[#94a3b8] hover:text-white font-medium'
+                              ? 'bg-[#384358] text-white font-semibold'
+                              : 'text-[#cbd5e1] hover:text-white font-semibold'
                           }`}
                         >
                           Price
@@ -2388,41 +2789,88 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => setTpSlMode('amount')}
-                          className={`rounded-[6px] text-[12px] transition-colors cursor-pointer ${
+                          className={`h-[26px] rounded-[6px] text-[12px] transition-colors cursor-pointer ${
                             tpSlMode === 'amount'
-                              ? 'bg-[#253048] text-white font-semibold'
-                              : 'text-[#94a3b8] hover:text-white font-medium'
+                              ? 'bg-[#384358] text-white font-semibold'
+                              : 'text-[#cbd5e1] hover:text-white font-semibold'
                           }`}
                         >
                           Amount
                         </button>
                       </div>
 
-                      <p className="text-[11px] leading-[15px] text-[#94a3b8] m-0">
+                      <p className="text-[11.5px] leading-[16px] text-[#94a3b8] m-0">
                         Final amounts may differ from the input values.
                       </p>
 
                       <div className="flex flex-col gap-[8px]">
-                        <input
-                          type="text"
-                          value={tpInput}
-                          onChange={(e) => setTpInput(e.target.value)}
-                          placeholder={
-                            tpSlMode === 'price' ? 'Take Profit Level' : 'Take Profit Amount ($)'
-                          }
-                          aria-label="Take Profit Level"
-                          className="w-full h-[52px] rounded-[10px] bg-[#141c2f] border border-[#253048] focus:border-[#17b26a] px-[12px] text-[13px] text-white placeholder-[#64758b] tabular-nums outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={slInput}
-                          onChange={(e) => setSlInput(e.target.value)}
-                          placeholder={
-                            tpSlMode === 'price' ? 'Stop Loss Level' : 'Stop Loss Amount ($)'
-                          }
-                          aria-label="Stop Loss Level"
-                          className="w-full h-[52px] rounded-[10px] bg-[#141c2f] border border-[#253048] focus:border-[#f04438] px-[12px] text-[13px] text-white placeholder-[#64758b] tabular-nums outline-none"
-                        />
+                        <div>
+                          <input
+                            type="text"
+                            value={tpInput}
+                            onChange={(e) => setTpInput(e.target.value)}
+                            placeholder={
+                              tpSlMode === 'price' ? 'Take Profit Level' : 'Take Profit Amount ($)'
+                            }
+                            aria-label="Take Profit Level"
+                            className="w-full h-[54px] rounded-[12px] bg-[#141d30] border border-[#94a3b8]/[0.3] focus:border-[#17b26a] px-[14px] text-[13.5px] text-white placeholder-[#94a3b8] tabular-nums outline-none"
+                          />
+                          {resolvedTpSlPrices.tpPrice && orderContractUnits > 0 && (
+                            <div className="mt-[4px] px-[2px] flex items-center justify-between text-[11px] tabular-nums text-[#94a3b8]">
+                              <span>Est. Profit</span>
+                              <span className="text-[#47cd89] font-semibold">
+                                {formatSignedUsd(
+                                  computePositionPnlUsd({
+                                    entryPrice:
+                                      limitOrderEnabled &&
+                                      Number(triggerPriceInput.replace(/,/g, '')) > 0
+                                        ? Number(triggerPriceInput.replace(/,/g, ''))
+                                        : activePrice,
+                                    exitPrice: resolvedTpSlPrices.tpPrice,
+                                    direction,
+                                    units: orderContractUnits,
+                                    symbol: instrument.symbol,
+                                    lookupInstrument: getInstrument,
+                                  })
+                                )}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div>
+                          <input
+                            type="text"
+                            value={slInput}
+                            onChange={(e) => setSlInput(e.target.value)}
+                            placeholder={
+                              tpSlMode === 'price' ? 'Stop Loss Level' : 'Stop Loss Amount ($)'
+                            }
+                            aria-label="Stop Loss Level"
+                            className="w-full h-[54px] rounded-[12px] bg-[#141d30] border border-[#94a3b8]/[0.3] focus:border-[#f04438] px-[14px] text-[13.5px] text-white placeholder-[#94a3b8] tabular-nums outline-none"
+                          />
+                          {resolvedTpSlPrices.slPrice && orderContractUnits > 0 && (
+                            <div className="mt-[4px] px-[2px] flex items-center justify-between text-[11px] tabular-nums text-[#94a3b8]">
+                              <span>Est. Loss</span>
+                              <span className="text-[#f97066] font-semibold">
+                                {formatSignedUsd(
+                                  computePositionPnlUsd({
+                                    entryPrice:
+                                      limitOrderEnabled &&
+                                      Number(triggerPriceInput.replace(/,/g, '')) > 0
+                                        ? Number(triggerPriceInput.replace(/,/g, ''))
+                                        : activePrice,
+                                    exitPrice: resolvedTpSlPrices.slPrice,
+                                    direction,
+                                    units: orderContractUnits,
+                                    symbol: instrument.symbol,
+                                    lookupInstrument: getInstrument,
+                                  })
+                                )}
+                              </span>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </>
                   )}
@@ -2501,7 +2949,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         )}
 
         {/* === RIGHT TOOL DRAWER (375px, exact #0f172a --background-0-alt & #253048 --borders-200) === */}
-        {!ticketCollapsed && rightToolPanel !== 'order' && (
+        {!chartFullscreen && !ticketCollapsed && rightToolPanel !== 'order' && (
           <aside className="w-full desktop:w-[375px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#253048] bg-[#0f172a] overflow-hidden">
             {rightToolPanel === 'ask-ai' && (
               <AskAiPanel
@@ -2579,6 +3027,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         )}
 
         {/* === FAR-RIGHT 48px TOOL STRIP (Exact Live XM #0f172a, #253048 border, #64758b inactive, rgba(148,163,184,0.12) active box) === */}
+        {!chartFullscreen && (
         <div className="hidden desktop:flex w-[48px] shrink-0 border-l border-[#253048] bg-[#0f172a] flex-col items-center text-[#64758b] relative z-30">
           {[
             {
@@ -2654,7 +3103,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   }
                   className={`w-[32px] h-[32px] flex items-center justify-center transition-all ${
                     tool.isAi && tool.isActive
-                      ? 'rounded-full text-white shadow-lg'
+                      ? 'rounded-[8px] text-white shadow-lg'
                       : tool.isActive
                         ? 'rounded-[8px] bg-[#94a3b8]/[0.12] text-white'
                         : 'rounded-[8px] hover:bg-[#94a3b8]/[0.12] hover:text-white'
@@ -2679,7 +3128,28 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             </div>
           ))}
         </div>
+        )}
+        </div>
       </div>
+
+      {/* === FULLSCREEN SEARCH MODAL === */}
+      {fullscreenSearchOpen && (
+        <MarketSearchModal
+          instruments={instruments}
+          favorites={favorites}
+          onToggleFavorite={(sym) => {
+            const exists = favorites.includes(sym);
+            const disp = formatDisplaySymbol(sym, selectedAccount);
+            toggleFavorite(sym);
+            showToast(
+              exists ? `Removed ${disp} from My Watchlist` : `Added ${disp} to My Watchlist`
+            );
+          }}
+          onSelectSymbol={(sym) => setSelectedSymbol(sym)}
+          onClose={() => setFullscreenSearchOpen(false)}
+          renderIcon={(inst, size) => <MarketInstrumentIcon instrument={inst} size={size} />}
+        />
+      )}
 
       {/* === BOTTOM 25px ACCOUNT STATUS BAR (Exact app-account-financial-info-bar.small-desktop: h=25, 11px/12px font-medium, 8px gap) === */}
       <footer className="hidden desktop:flex h-[25px] shrink-0 border-t border-[#253048] bg-[#0f172a] px-[16px] items-center justify-end gap-[8px] text-[11px] font-medium leading-[12px] text-[#94a3b8] tabular-nums select-none whitespace-nowrap overflow-hidden">
@@ -2705,7 +3175,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         </span>
       </footer>
 
-      {/* === ONE CLICK ORDER CONFIRMATION POPOVER (Matches sec_192) === */}
+      {/* === ONE CLICK ORDER CONFIRMATION POPOVER (Matches live step_47_shot_4.png) === */}
       {oneClickConfirmOpen && (
         <div
           role="dialog"
@@ -2716,31 +3186,30 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="fixed top-[116px] right-[58px] w-[248px] rounded-[14px] bg-[#232d42] border border-white/[0.08] p-[16px] shadow-2xl"
+            className="fixed top-[104px] right-[58px] w-[264px] rounded-[16px] bg-[#263044] border border-white/[0.08] p-[20px] shadow-2xl"
           >
-            <h3 className="text-[15px] font-bold text-white m-0 leading-[20px]">
+            <h3 className="text-[16px] font-bold text-white m-0 leading-[22px]">
               One Click Order
             </h3>
-            <p className="mt-[8px] text-[12.5px] leading-[18px] text-[#cbd5e1] m-0">
+            <p className="mt-[10px] text-[13.5px] leading-[20px] text-[#e2e8f0] m-0">
               If you activate one-click trading, you&apos;ll skip confirmations and place orders
               instantly with one click.
             </p>
-            <div className="mt-[14px] flex flex-col gap-[8px]">
+            <div className="mt-[16px] flex flex-col gap-[8px]">
               <button
                 type="button"
                 onClick={() => {
                   setOneClickOrder(true);
                   setOneClickConfirmOpen(false);
-                  showToast('One Click Order activated');
                 }}
-                className="w-full h-[38px] rounded-[8px] bg-[#1f75fe] hover:bg-[#2e85ff] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                className="w-full h-[40px] rounded-[8px] bg-[#3b82f6] hover:bg-[#2563eb] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
               >
                 Activate
               </button>
               <button
                 type="button"
                 onClick={() => setOneClickConfirmOpen(false)}
-                className="w-full h-[38px] rounded-[8px] border border-white/[0.16] hover:bg-white/[0.06] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                className="w-full h-[40px] rounded-[8px] border border-[#94a3b8]/[0.28] hover:bg-white/[0.06] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -2748,6 +3217,347 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           </div>
         </div>
       )}
+
+      {/* === CONFIRM ORDER POPOVER WHEN ONE CLICK ORDER IS OFF (Matches live step_54_shot_1.png) === */}
+      {confirmOrderDraft && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Order"
+          onClick={() => setConfirmOrderDraft(null)}
+          className="fixed inset-0 z-[75] bg-black/45"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="fixed bottom-[34px] right-[114px] w-[312px] rounded-[16px] bg-[#263044] border border-white/[0.08] p-[20px] shadow-2xl"
+          >
+            <h3 className="text-[18px] font-bold text-white m-0 leading-[24px]">Confirm Order</h3>
+            <p className="mt-[10px] text-[13.5px] leading-[20px] text-white font-medium m-0 tabular-nums">
+              {limitOrderEnabled
+                ? `Place ${confirmOrderDraft.dir === 'buy' ? 'Buy' : 'Sell'} Order`
+                : confirmOrderDraft.dir === 'buy'
+                  ? 'Buy'
+                  : 'Sell'}{' '}
+              {formatAmountWithCommas(
+                String(
+                  numericQty ||
+                    (sizeMode === 'lots'
+                      ? Number(
+                          (
+                            getInitialQuantityForInstrument(instrument, selectedAccount) /
+                            Math.max(1, effectiveContractSize)
+                          ).toFixed(4)
+                        )
+                      : getInitialQuantityForInstrument(instrument, selectedAccount))
+                )
+              )}{' '}
+              {sizeMode === 'lots' ? 'Lot(s)' : quantityUnitLabel} {displaySym}{' '}
+              <span className="text-[#94a3b8] font-normal">at</span>{' '}
+              {limitOrderEnabled && triggerPriceInput.trim()
+                ? triggerPriceInput.trim()
+                : formatPrice(
+                    confirmOrderDraft.dir === 'buy' ? instrument.ask : instrument.bid,
+                    instrument.decimals
+                  )}
+            </p>
+            <div className="mt-[16px] flex flex-col gap-[8px]">
+              <button
+                type="button"
+                onClick={() => {
+                  const dirToExec = confirmOrderDraft.dir;
+                  setConfirmOrderDraft(null);
+                  executeOrderNow(dirToExec);
+                }}
+                style={{
+                  background:
+                    confirmOrderDraft.dir === 'buy'
+                      ? 'linear-gradient(180.31deg, #098df0 -294.57%, #45cb76 121.05%)'
+                      : 'linear-gradient(180deg, #d80027 -53.57%, #d24499 275%)',
+                }}
+                className="w-full h-[44px] rounded-[10px] text-white text-[14px] font-semibold transition-all hover:brightness-105 cursor-pointer"
+              >
+                Place Order
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmOrderDraft(null)}
+                className="w-full h-[44px] rounded-[10px] border border-[#94a3b8]/[0.28] hover:bg-white/[0.06] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === CLOSE POSITION CONFIRMATION MODAL (Matches live step_96_shot_1.png & step_102_shot_1.png) === */}
+      {confirmClosePosId &&
+        (() => {
+          const targetPos = positions.find((p) => p.id === confirmClosePosId);
+          const pnlVal = targetPos ? parseCurrencyNum(targetPos.pnl) : 0;
+          const closeCtaLabel =
+            Math.abs(pnlVal) < 0.005
+              ? 'Close at $0.00'
+              : pnlVal > 0
+                ? `Close for ${formatUsd(Math.abs(pnlVal))} Profit`
+                : `Close at -${formatUsd(Math.abs(pnlVal))} Loss`;
+          return (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Close Position Confirmation"
+              onClick={() => setConfirmClosePosId(null)}
+              className="fixed inset-0 z-[76] flex items-center justify-center bg-black/55 p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[332px] rounded-[16px] bg-[#263044] border border-white/[0.08] p-[22px] shadow-2xl"
+              >
+                <h3 className="text-[17px] font-bold text-white m-0 leading-[24px]">
+                  Are you sure you want to close your position?
+                </h3>
+                <div className="mt-[18px] flex flex-col gap-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pid = confirmClosePosId;
+                      setConfirmClosePosId(null);
+                      executeClosePositionWithToast(pid);
+                    }}
+                    className="w-full h-[44px] rounded-[10px] bg-[#3b82f6] hover:bg-[#2563eb] text-white text-[14px] font-semibold transition-colors cursor-pointer tabular-nums"
+                  >
+                    {closeCtaLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClosePosId(null)}
+                    className="w-full h-[44px] rounded-[10px] border border-[#94a3b8]/[0.28] hover:bg-white/[0.06] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* === UPDATE POSITION TP/SL CONFIRMATION MODAL (Matches live XM drag/cancel TP/SL confirm) === */}
+      {confirmUpdatePosDraft && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Update Position Confirmation"
+          onClick={() => {
+            setConfirmUpdatePosDraft(null);
+            setLineSyncRevision((r) => r + 1);
+          }}
+          className="fixed inset-0 z-[76] flex items-center justify-center bg-black/55 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[332px] rounded-[16px] bg-[#263044] border border-white/[0.08] p-[22px] shadow-2xl"
+          >
+            <h3 className="text-[17px] font-bold text-white m-0 leading-[24px]">
+              Are you sure you want to update your position?
+            </h3>
+            <div className="mt-[18px] flex flex-col gap-[10px]">
+              <button
+                type="button"
+                onClick={() => {
+                  const { posId, patch } = confirmUpdatePosDraft;
+                  setConfirmUpdatePosDraft(null);
+                  setPositionTpSlPrices(posId, patch);
+                  showToast("You've updated your position.");
+                }}
+                className="w-full h-[44px] rounded-[10px] bg-[#3b82f6] hover:bg-[#2563eb] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmUpdatePosDraft(null);
+                  setLineSyncRevision((r) => r + 1);
+                }}
+                className="w-full h-[44px] rounded-[10px] border border-[#94a3b8]/[0.28] hover:bg-white/[0.06] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === CANCEL PENDING ORDER CONFIRMATION MODAL (Matches live step_75_shot_1.png) === */}
+      {confirmCancelOrderId && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cancel Pending Order Confirmation"
+          onClick={() => setConfirmCancelOrderId(null)}
+          className="fixed inset-0 z-[76] flex items-center justify-center bg-black/55 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[332px] rounded-[16px] bg-[#263044] border border-white/[0.08] p-[22px] shadow-2xl"
+          >
+            <h3 className="text-[17px] font-bold text-white m-0 leading-[24px]">
+              Are you sure you want to cancel your pending order?
+            </h3>
+            <div className="mt-[18px] flex flex-col gap-[10px]">
+              <button
+                type="button"
+                onClick={() => {
+                  const oid = confirmCancelOrderId;
+                  setConfirmCancelOrderId(null);
+                  executeCancelPendingOrderWithToast(oid);
+                }}
+                className="w-full h-[44px] rounded-[10px] bg-[#3b82f6] hover:bg-[#2563eb] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmCancelOrderId(null)}
+                className="w-full h-[44px] rounded-[10px] border border-[#94a3b8]/[0.28] hover:bg-white/[0.06] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === ON-CHART POSITION TP/SL EDITOR MODAL (Triggered when clicking a chart position pill) === */}
+      {editingPosTpSlId &&
+        (() => {
+          const targetPos = positions.find((p) => p.id === editingPosTpSlId);
+          if (!targetPos) return null;
+          const posInst = getInstrument(targetPos.symbol);
+          const posSymDisp = formatDisplaySymbol(targetPos.symbol, selectedAccount);
+          return (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Modify ${posSymDisp} Position`}
+              onClick={() => setEditingPosTpSlId(null)}
+              className="fixed inset-0 z-[76] flex items-center justify-center bg-black/55 p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[360px] rounded-[16px] bg-[#212a3d] border border-white/[0.08] p-[22px] shadow-2xl flex flex-col gap-[14px]"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-[16px] font-bold text-white m-0">
+                      {posSymDisp} · {targetPos.direction.toUpperCase()}
+                    </h3>
+                    <div className="text-[12px] text-[#94a3b8] mt-[2px] tabular-nums">
+                      Entry {formatPrice(targetPos.entryPrice ?? posInst.bid, posInst.decimals)} ·{' '}
+                      {targetPos.quantityFull}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close Position Editor"
+                    onClick={() => setEditingPosTpSlId(null)}
+                    className="w-[28px] h-[28px] rounded-lg hover:bg-white/10 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <XClose24Icon className="w-[18px] h-[18px]" />
+                  </button>
+                </div>
+
+                <div className="rounded-[12px] bg-[#94a3b8]/[0.12] px-[14px] py-[12px] flex flex-col gap-[10px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] font-medium text-white">Take Profit</span>
+                    <MiniSwitch
+                      checked={editPosTpEnabled}
+                      onChange={(next) => {
+                        setEditPosTpEnabled(next);
+                        if (next && !editPosTpInput) {
+                          const base = targetPos.entryPrice ?? posInst.bid;
+                          const delta =
+                            posInst.category === 'Forex' ? 0.002 : Math.max(base * 0.005, 1);
+                          const defTp =
+                            targetPos.direction === 'buy' ? base + delta : base - delta;
+                          setEditPosTpInput(formatPrice(defTp, posInst.decimals));
+                        }
+                      }}
+                      ariaLabel="Take Profit"
+                    />
+                  </div>
+                  {editPosTpEnabled && (
+                    <input
+                      type="text"
+                      value={editPosTpInput}
+                      onChange={(e) => setEditPosTpInput(e.target.value)}
+                      placeholder="Take Profit Price"
+                      className="w-full h-[46px] rounded-[10px] bg-[#141d30] border border-[#94a3b8]/[0.3] focus:border-[#22ab94] px-[12px] text-[14px] text-white tabular-nums outline-none"
+                    />
+                  )}
+                </div>
+
+                <div className="rounded-[12px] bg-[#94a3b8]/[0.12] px-[14px] py-[12px] flex flex-col gap-[10px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] font-medium text-white">Stop Loss</span>
+                    <MiniSwitch
+                      checked={editPosSlEnabled}
+                      onChange={(next) => {
+                        setEditPosSlEnabled(next);
+                        if (next && !editPosSlInput) {
+                          const base = targetPos.entryPrice ?? posInst.bid;
+                          const delta =
+                            posInst.category === 'Forex' ? 0.001 : Math.max(base * 0.003, 0.5);
+                          const defSl =
+                            targetPos.direction === 'buy' ? base - delta : base + delta;
+                          setEditPosSlInput(formatPrice(defSl, posInst.decimals));
+                        }
+                      }}
+                      ariaLabel="Stop Loss"
+                    />
+                  </div>
+                  {editPosSlEnabled && (
+                    <input
+                      type="text"
+                      value={editPosSlInput}
+                      onChange={(e) => setEditPosSlInput(e.target.value)}
+                      placeholder="Stop Loss Price"
+                      className="w-full h-[46px] rounded-[10px] bg-[#141d30] border border-[#94a3b8]/[0.3] focus:border-[#e89b25] px-[12px] text-[14px] text-white tabular-nums outline-none"
+                    />
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-[8px] pt-[2px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rawTp = Number(editPosTpInput.replace(/,/g, ''));
+                      const rawSl = Number(editPosSlInput.replace(/,/g, ''));
+                      setPositionTpSlPrices(targetPos.id, {
+                        tpPrice:
+                          editPosTpEnabled && Number.isFinite(rawTp) && rawTp > 0 ? rawTp : null,
+                        slPrice:
+                          editPosSlEnabled && Number.isFinite(rawSl) && rawSl > 0 ? rawSl : null,
+                      });
+                      setEditingPosTpSlId(null);
+                      showToast("You've updated your position.");
+                    }}
+                    className="w-full h-[42px] rounded-[10px] bg-[#3b82f6] hover:bg-[#2563eb] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingPosTpSlId(null)}
+                    className="w-full h-[42px] rounded-[10px] border border-[#94a3b8]/[0.28] hover:bg-white/[0.06] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
       {/* === WHITE ONBOARDING MODAL: POWERFUL NEW FEATURES (Matches sec_041) === */}
       {showOnboardingTour && !hasSeenMarketsTour && (
@@ -2849,7 +3659,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         />
       )}
 
-      {/* === CENTERED SELECT ACCOUNT MODAL (Exact sec_129: 480px, #202a3e, Strategy Manager badge) === */}
+      {/* === CENTERED SELECT ACCOUNT MODAL (Exact live step_108_shot_1.png & step_110_shot_1.png) === */}
       {selectAccountModalOpen && (
         <div
           role="dialog"
@@ -2860,7 +3670,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[480px] rounded-[20px] bg-[#202a3e] p-[24px] shadow-2xl"
+            className="w-full max-w-[480px] rounded-[16px] bg-[#212a3d] p-[24px] shadow-2xl"
           >
             <h2 className="text-center text-[16px] font-semibold leading-[24px] text-white mb-[18px]">
               Select Account
@@ -2877,10 +3687,12 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     onClick={() => {
                       setSelectedAccountId(acc.id);
                       setSelectAccountModalOpen(false);
-                      showToast(`Switched to ${acc.accountType} ${acc.fullLabel} #${acc.id}`);
+                      showToast(
+                        `You have successfully switched to your #${acc.id} - ${acc.fullLabel} account`
+                      );
                     }}
-                    className={`w-full rounded-[14px] p-[16px] flex items-start justify-between text-left transition-colors cursor-pointer ${
-                      active ? 'bg-[#2c384f]' : 'bg-transparent hover:bg-white/[0.04]'
+                    className={`w-full rounded-[12px] p-[16px] flex items-center justify-between text-left transition-colors cursor-pointer ${
+                      active ? 'bg-[#2e3951]' : 'bg-transparent hover:bg-white/[0.04]'
                     }`}
                   >
                     <div className="min-w-0 pr-3">
@@ -2891,7 +3703,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         {acc.equityInt}
                         {acc.equityDec}
                       </div>
-                      <div className="text-[12px] leading-[16px] text-[#8e9bb0] mt-[6px] tabular-nums">
+                      <div className="text-[12px] leading-[16px] text-[#94a3b8] mt-[6px] tabular-nums">
                         #{acc.id}, {acc.accountSubtitle}
                       </div>
                     </div>
@@ -2900,8 +3712,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                       <span
                         className={`px-[8px] py-[2px] rounded-[6px] text-[11.5px] font-semibold border ${
                           accIsReal
-                            ? 'border-[#17b26a]/70 text-[#47cd89] bg-[#17b26a]/10'
-                            : 'border-[#fdb022]/70 text-[#fdb022] bg-[#fdb022]/10'
+                            ? 'border-[#17b26a]/80 text-[#47cd89] bg-transparent'
+                            : 'border-[#f79009]/80 text-[#f79009] bg-transparent'
                         }`}
                       >
                         {acc.accountType}
@@ -2923,7 +3735,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 setSelectAccountModalOpen(false);
                 setRightDrawer('create-account');
               }}
-              className="mt-[18px] w-full h-[46px] rounded-[12px] bg-[#1570ef] hover:bg-[#2e90fa] text-white text-[14px] font-semibold flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
+              className="mt-[18px] w-full h-[46px] rounded-[10px] bg-[#3b82f6] hover:bg-[#2563eb] text-white text-[14px] font-semibold flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
             >
               <Plus24Icon className="w-[18px] h-[18px]" />
               <span>Create New Account</span>

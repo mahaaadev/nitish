@@ -79,12 +79,17 @@ export const MarketsPage: React.FC = () => {
   const [newWatchlistName, setNewWatchlistName] = useState<string>('');
   const [categoryOpen, setCategoryOpen] = useState<boolean>(false);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [searchInitialCat, setSearchInitialCat] = useState<
+    'All' | 'Stocks CFDs'
+  >('All');
   const [watchlistCollapsed, setWatchlistCollapsed] = useState<boolean>(false);
   const [mobileView, setMobileView] = useState<'list' | 'chart'>('list');
   const [stockCountryFilter, setStockCountryFilter] = useState<string>('All');
   const [stockSectorFilter, setStockSectorFilter] = useState<string>('All');
+  const [openStockSubMenu, setOpenStockSubMenu] = useState<'country' | 'sector' | null>(null);
 
   const categoryRef = useRef<HTMLDivElement | null>(null);
+  const stockFilterRef = useRef<HTMLDivElement | null>(null);
   const newWlInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeInstrument = useMemo(
@@ -103,6 +108,9 @@ export const MarketsPage: React.FC = () => {
       if (categoryRef.current && !categoryRef.current.contains(e.target as Node)) {
         setCategoryOpen(false);
         setCreatingWatchlist(false);
+      }
+      if (stockFilterRef.current && !stockFilterRef.current.contains(e.target as Node)) {
+        setOpenStockSubMenu(null);
       }
     };
     document.addEventListener('mousedown', onDown);
@@ -285,7 +293,10 @@ export const MarketsPage: React.FC = () => {
               <button
                 type="button"
                 aria-label="Search watchlist"
-                onClick={() => setSearchOpen(true)}
+                onClick={() => {
+                  setSearchInitialCat('All');
+                  setSearchOpen(true);
+                }}
                 className="w-[24px] h-[24px] rounded-full hover:bg-white/[0.06] flex items-center justify-center hover:text-white transition-colors cursor-pointer"
               >
                 <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block" fill="none">
@@ -309,34 +320,100 @@ export const MarketsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Stocks CFDs Countries / Sectors Sub-Filter Bar (Matches step_38_shot_1.png) */}
+          {/* Stocks CFDs Countries / Sectors Sub-Filter Bar (Matches live step_21_shot_1.png) */}
           {category === 'Stocks CFDs' && (
-            <div className="px-[16px] pb-[10px] shrink-0">
-              <div className="h-[38px] rounded-[10px] bg-[#182135] px-[12px] flex items-center gap-[14px] text-[12.5px] text-[#e2e8f0]">
-                <label className="inline-flex items-center gap-[4px] cursor-pointer">
-                  <select
-                    aria-label="Filter by Country"
-                    value={stockCountryFilter}
-                    onChange={(e) => setStockCountryFilter(e.target.value)}
-                    className="bg-transparent text-[#e2e8f0] font-medium outline-none cursor-pointer"
+            <div className="px-[16px] pb-[10px] shrink-0 relative z-30" ref={stockFilterRef}>
+              <div className="h-[38px] rounded-[10px] bg-[#94a3b8]/[0.12] px-[14px] flex items-center gap-[18px] text-[13px] text-[#e2e8f0]">
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenStockSubMenu((cur) => (cur === 'country' ? null : 'country'))
+                    }
+                    className="inline-flex items-center gap-[6px] font-medium text-[#e2e8f0] hover:text-white cursor-pointer"
                   >
-                    <option value="All" className="bg-[#182135]">Countries</option>
-                    <option value="United States" className="bg-[#182135]">United States</option>
-                  </select>
-                </label>
-                <label className="inline-flex items-center gap-[4px] cursor-pointer">
-                  <select
-                    aria-label="Filter by Sector"
-                    value={stockSectorFilter}
-                    onChange={(e) => setStockSectorFilter(e.target.value)}
-                    className="bg-transparent text-[#e2e8f0] font-medium outline-none cursor-pointer"
+                    <span>
+                      {stockCountryFilter === 'All' ? 'Countries' : stockCountryFilter}
+                    </span>
+                    <ChevronDown16Icon
+                      className={`w-[14px] h-[14px] text-[#cbd5e1] transition-transform ${
+                        openStockSubMenu === 'country' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {openStockSubMenu === 'country' && (
+                    <div className="absolute left-0 top-[30px] w-[176px] rounded-[12px] bg-[#242d41] shadow-2xl overflow-hidden py-[4px] z-50">
+                      {(['All', 'United States'] as const).map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => {
+                            setStockCountryFilter(opt);
+                            setOpenStockSubMenu(null);
+                          }}
+                          className={`w-full h-[38px] px-[14px] text-left text-[13px] flex items-center justify-between cursor-pointer ${
+                            stockCountryFilter === opt
+                              ? 'bg-[#313d56] text-white font-semibold'
+                              : 'text-[#e2e8f0] hover:bg-white/[0.05]'
+                          }`}
+                        >
+                          <span>{opt === 'All' ? 'All Countries' : opt}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenStockSubMenu((cur) => (cur === 'sector' ? null : 'sector'))
+                    }
+                    className="inline-flex items-center gap-[6px] font-medium text-[#e2e8f0] hover:text-white cursor-pointer"
                   >
-                    <option value="All" className="bg-[#182135]">Sectors</option>
-                    <option value="Technology" className="bg-[#182135]">Technology</option>
-                    <option value="Consumer" className="bg-[#182135]">Consumer</option>
-                    <option value="Aerospace & Technology" className="bg-[#182135]">Aerospace</option>
-                  </select>
-                </label>
+                    <span>
+                      {stockSectorFilter === 'All'
+                        ? 'Sectors'
+                        : stockSectorFilter === 'Aerospace & Technology'
+                          ? 'Aerospace'
+                          : stockSectorFilter}
+                    </span>
+                    <ChevronDown16Icon
+                      className={`w-[14px] h-[14px] text-[#cbd5e1] transition-transform ${
+                        openStockSubMenu === 'sector' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {openStockSubMenu === 'sector' && (
+                    <div className="absolute left-0 top-[30px] w-[186px] rounded-[12px] bg-[#242d41] shadow-2xl overflow-hidden py-[4px] z-50">
+                      {(
+                        [
+                          { val: 'All', label: 'All Sectors' },
+                          { val: 'Technology', label: 'Technology' },
+                          { val: 'Consumer', label: 'Consumer' },
+                          { val: 'Aerospace & Technology', label: 'Aerospace' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() => {
+                            setStockSectorFilter(opt.val);
+                            setOpenStockSubMenu(null);
+                          }}
+                          className={`w-full h-[38px] px-[14px] text-left text-[13px] flex items-center justify-between cursor-pointer ${
+                            stockSectorFilter === opt.val
+                              ? 'bg-[#313d56] text-white font-semibold'
+                              : 'text-[#e2e8f0] hover:bg-white/[0.05]'
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -376,54 +453,84 @@ export const MarketsPage: React.FC = () => {
                 </button>
               </div>
             ) : (
-              filteredInstruments.map((item, idx) => {
-                const isSelected = activeInstrument.id === item.id;
-                const isPos = item.changePercent >= 0;
-                const isClosed = Boolean(item.marketClosed);
-                const displaySym = formatDisplaySymbol(item.symbol, selectedAccount);
+              <>
+                {filteredInstruments.map((item, idx) => {
+                  const isSelected = activeInstrument.id === item.id;
+                  const isZeroPct =
+                    Math.abs(item.changePercent) < 0.005 ||
+                    item.changeLabel === '0.00%' ||
+                    item.changeLabel === '+0.00%';
+                  const isPos = item.changePercent > 0;
+                  const isClosed = Boolean(item.marketClosed);
+                  const displaySym = formatDisplaySymbol(item.symbol, selectedAccount);
 
-                const priceColor = 'text-white';
-                const pctColor = isPos ? 'text-[#17b26a]' : 'text-[#f04438]';
+                  const priceColor = 'text-white';
+                  const pctColor = isZeroPct
+                    ? 'text-[#94a3b8]'
+                    : isPos
+                      ? 'text-[#17b26a]'
+                      : 'text-[#f04438]';
+                  const pctText = isZeroPct ? '0.00%' : item.changeLabel;
 
-                return (
-                  <div key={item.id} className="relative">
+                  return (
+                    <div key={item.id} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectInstrument(item.symbol)}
+                        className={`w-full h-[65px] px-[16px] flex items-center justify-between gap-[4px] text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#94a3b8]/[0.12]'
+                            : 'hover:bg-[#94a3b8]/[0.08]'
+                        } ${isClosed ? 'opacity-[0.38]' : ''}`}
+                      >
+                        <div className="flex items-center gap-[12px] min-w-0 flex-1">
+                          <MarketInstrumentIcon instrument={item} size={32} />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[14px] font-semibold text-white leading-[20px] truncate">
+                              {displaySym}
+                            </div>
+                            <div className="text-[12px] font-normal text-[#94a3b8] leading-[16px] truncate">
+                              {isClosed ? 'Market Closed' : (item.shortSubtitle ?? item.name)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="text-right tabular-nums shrink-0 pl-[4px]">
+                          <div className={`text-[14px] font-semibold leading-[20px] ${priceColor}`}>
+                            {formatPrice(item.bid, item.decimals)}
+                          </div>
+                          <div className={`text-[12px] font-normal leading-[16px] ${pctColor}`}>
+                            {pctText}
+                          </div>
+                        </div>
+                      </button>
+                      {/* Ionic bottom 1px row divider starting at 16px under icon (matches live step_18_shot_1.png) */}
+                      {idx < filteredInstruments.length - 1 && (
+                        <div className="ml-[16px] h-[1px] bg-[#253048]/80" />
+                      )}
+                    </div>
+                  );
+                })}
+
+                {category === 'Stocks CFDs' && (
+                  <div className="px-[20px] py-[22px] border-t border-[#253048]/80 flex flex-col items-center text-center gap-[14px]">
+                    <p className="text-[12.5px] leading-[18px] text-[#94a3b8] m-0">
+                      We display the top 40 instruments here. Additional instruments can be accessed
+                      through search.
+                    </p>
                     <button
                       type="button"
-                      onClick={() => handleSelectInstrument(item.symbol)}
-                      className={`w-full h-[65px] px-[16px] flex items-center justify-between gap-[4px] text-left transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#94a3b8]/[0.12]'
-                          : 'hover:bg-[#94a3b8]/[0.08]'
-                      } ${isClosed ? 'opacity-[0.38]' : ''}`}
+                      onClick={() => {
+                        setSearchInitialCat('Stocks CFDs');
+                        setSearchOpen(true);
+                      }}
+                      className="h-[36px] px-[16px] rounded-[8px] border border-white/[0.16] hover:bg-white/[0.06] text-white text-[13px] font-semibold transition-colors cursor-pointer"
                     >
-                      <div className="flex items-center gap-[12px] min-w-0 flex-1">
-                        <MarketInstrumentIcon instrument={item} size={32} />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[14px] font-semibold text-white leading-[20px] truncate">
-                            {displaySym}
-                          </div>
-                          <div className="text-[12px] font-normal text-[#64758b] leading-[16px] truncate">
-                            {isClosed ? 'Market Closed' : (item.shortSubtitle ?? item.name)}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="text-right tabular-nums shrink-0 pl-[4px]">
-                        <div className={`text-[14px] font-semibold leading-[20px] ${priceColor}`}>
-                          {formatPrice(item.bid, item.decimals)}
-                        </div>
-                        <div className={`text-[12px] font-normal leading-[16px] ${pctColor}`}>
-                          {item.changeLabel}
-                        </div>
-                      </div>
+                      Search More
                     </button>
-                    {/* Ionic bottom 1px row divider (--inner-border-width: 0 0 1px 0) */}
-                    {idx < filteredInstruments.length - 1 && (
-                      <div className="ml-[60px] mr-[16px] h-[1px] bg-[#253048]/70" />
-                    )}
                   </div>
-                );
-              })
+                )}
+              </>
             )}
           </div>
         </aside>
@@ -501,6 +608,7 @@ export const MarketsPage: React.FC = () => {
         <MarketSearchModal
           instruments={instruments}
           favorites={favorites}
+          initialCategory={searchInitialCat}
           onToggleFavorite={(sym) => {
             const exists = favorites.includes(sym);
             const disp = formatDisplaySymbol(sym, selectedAccount);

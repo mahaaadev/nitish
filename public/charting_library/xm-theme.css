@@ -50,11 +50,6 @@ html.theme-dark #footer-chart-panel {
   background-color: #0f172a !important;
 }
 
-/* Match my.xm.com single-line "Save" button (hide duplicate stacked blue "Save" sub-caption) */
-[class*="saveString-"] {
-  display: none !important;
-}
-
 /* Price axis currency pill & A/L scale buttons in bottom-right corner */
 html.theme-dark [class*="price-axis-currency-label-wrapper"] [class*="price-axis-currency-label"],
 html.theme-dark [class*="priceScaleModeButtons__button"] {

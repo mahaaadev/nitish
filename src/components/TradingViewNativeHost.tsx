@@ -10,6 +10,7 @@ import {
   type MarketInstrument,
   type Timeframe,
 } from '../data/marketsData';
+import { computePositionPnlUsd, parseMoneyValue, resolvePositionUnits } from '../utils/accountMath';
 import type { ChartOverlayLine } from './TradingViewRealChart';
 
 export type ChartEngineMode = 'tv-sdk' | 'tv-live' | 'xm-custom';
@@ -483,6 +484,7 @@ interface TvPositionLineApi {
   setLineLength?: (val: number, unit?: 'percentage' | 'pixel') => TvPositionLineApi;
   setExtendLeft?: (extend: boolean) => TvPositionLineApi;
   onClose?: (cb: () => void) => TvPositionLineApi;
+  onModify?: (cb: () => void) => TvPositionLineApi;
   onReverse?: (cb: () => void) => TvPositionLineApi;
   remove: () => void;
 }
@@ -492,6 +494,7 @@ interface TvOrderLineApi {
   setText: (t: string) => TvOrderLineApi;
   setPrice: (p: number) => TvOrderLineApi;
   setQuantity?: (q: string) => TvOrderLineApi;
+  setQuantityTextColor?: (c: string) => TvOrderLineApi;
   setBodyFont?: (font: string) => TvOrderLineApi;
   setQuantityFont?: (font: string) => TvOrderLineApi;
   setBodyBackgroundColor?: (c: string) => TvOrderLineApi;
@@ -648,8 +651,10 @@ export interface TradingViewNativeHostProps {
     posId: string,
     patch: { tpPrice?: number | null; slPrice?: number | null }
   ) => void;
+  onEditPositionTpSl?: (posId: string) => void;
   onReversePosition?: (posId: string) => void;
   onClosePosition?: (posId: string) => void;
+  lineSyncRevision?: number;
   onUpdatePendingOrder?: (
     orderId: string,
     patch: {
@@ -678,8 +683,10 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   symbolPriceAlerts = [],
   onSelectInstrument,
   onSetPositionTpSl,
+  onEditPositionTpSl,
   onReversePosition,
   onClosePosition,
+  lineSyncRevision = 0,
   onUpdatePendingOrder,
   onCancelPendingOrder,
   onUpdatePriceAlert,
@@ -995,6 +1002,8 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             'symbol_search_hot_key',
             'header_quick_search',
             'header_fullscreen_button',
+            // Hide calendar Go-To-Date icon next to 1H..MAX time frames (matches live my.xm.com)
+            'go_to_date',
             // Keep main pane clean on initial open (Volume remains available in fx Indicators)
             'create_volume_indicator_by_default',
             // Keep Left Drawing Rail ending cleanly at the Trash Remove button without bottom clipping
@@ -1009,12 +1018,13 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             'header_in_fullscreen_mode',
           ],
           time_frames: [
+            { text: '1h', resolution: '1', description: '1 Hour', title: '1H' },
             { text: '1d', resolution: '5', description: '1 Day', title: '1D' },
-            { text: '5d', resolution: '15', description: '5 Days', title: '5D' },
-            { text: '1m', resolution: '60', description: '1 Month', title: '1M' },
-            { text: '3m', resolution: '240', description: '3 Months', title: '3M' },
-            { text: '6m', resolution: '1D', description: '6 Months', title: '6M' },
+            { text: '1w', resolution: '60', description: '1 Week', title: '1W' },
+            { text: '1m', resolution: '1D', description: '1 Month', title: '1M' },
+            { text: '3m', resolution: '1D', description: '3 Months', title: '3M' },
             { text: '1y', resolution: '1D', description: '1 Year', title: '1Y' },
+            { text: '50y', resolution: '1M', description: 'All', title: 'MAX' },
           ],
           save_load_adapter: createLocalSaveLoadAdapter(),
           custom_formatters: {
@@ -1100,6 +1110,37 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
               onSelectInstrumentRef.current(matched);
             }
           });
+
+          // Strip parentheses around UTC+2 in bottom clock ("18:17:17 (UTC+2)" -> "18:17:17 UTC+2") matching live my.xm.com
+          try {
+            const hostEl = document.getElementById(containerId);
+            const iframeDoc = hostEl?.querySelector('iframe')?.contentDocument;
+            if (iframeDoc?.body) {
+              const stripTzParens = () => {
+                const tzBtn = iframeDoc.querySelector('[data-name="time-zone-menu"]');
+                if (!tzBtn) return;
+                const walker = iframeDoc.createTreeWalker(tzBtn, NodeFilter.SHOW_TEXT);
+                let node = walker.nextNode();
+                while (node) {
+                  const val = node.nodeValue ?? '';
+                  if (/\(UTC[^)]*\)/.test(val)) {
+                    node.nodeValue = val.replace(/\((UTC[^)]*)\)/g, '$1');
+                  }
+                  node = walker.nextNode();
+                }
+              };
+              stripTzParens();
+              const tzObs = new MutationObserver(stripTzParens);
+              tzObs.observe(iframeDoc.body, {
+                subtree: true,
+                childList: true,
+                characterData: true,
+              });
+              drawnLinesRef.current.push({ remove: () => tzObs.disconnect() });
+            }
+          } catch {
+            // ignore cross-frame edge cases
+          }
 
           setChartReady(true);
           setStatus('ready');
@@ -1208,27 +1249,38 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     const TV_PILL_QTY_FONT =
       'bold 12px -apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif';
 
+    const formatAbsUnitsBadge = (rawUnits: number): string => {
+      const safe = Number.isFinite(rawUnits) && rawUnits > 0 ? rawUnits : 1;
+      if (safe >= 100) return Math.round(safe).toLocaleString('en-US');
+      if (Number.isInteger(safe)) return safe.toFixed(1);
+      return String(Number(safe.toFixed(4)));
+    };
+
+    const resolvePosAbsUnits = (pos: PortfolioPosition): number =>
+      resolvePositionUnits(pos.quantityFull, instrument, undefined, pos.units);
+
     const formatXmPositionUnits = (pos: PortfolioPosition): string => {
-      if (typeof pos.units === 'number' && Number.isFinite(pos.units) && pos.units > 0) {
-        return Number.isInteger(pos.units) ? pos.units.toFixed(1) : String(Number(pos.units.toFixed(2)));
-      }
-      const match = (pos.quantityShort || pos.quantityFull || '1').match(/[\d.,]+/);
-      if (match) {
-        const parsed = Number(match[0].replace(/,/g, ''));
-        if (Number.isFinite(parsed) && parsed > 0) {
-          return Number.isInteger(parsed) ? parsed.toFixed(1) : String(parsed);
-        }
-      }
-      return '1.0';
+      const absStr = formatAbsUnitsBadge(resolvePosAbsUnits(pos));
+      // Live my.xm.com shows signed negative quantity on SELL pills ("[ -1,000 | -0.10 USD | × ]")
+      return pos.direction === 'sell' ? `-${absStr}` : absStr;
     };
 
-    const formatXmPositionUsdPnl = (rawPnl: string, positive: boolean): string => {
-      const numStr = rawPnl.replace(/[^0-9.,]/g, '').trim() || '0.00';
-      return `${positive ? '+ ' : '- '}${numStr} USD`;
+    const formatXmSignedUsdPill = (pnlNum: number): { text: string; color: string } => {
+      const absVal = Math.abs(pnlNum);
+      if (absVal < 0.005) {
+        return { text: '0.00 USD', color: '#94a3b8' };
+      }
+      const numStr = absVal.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      return pnlNum > 0
+        ? { text: `+ ${numStr} USD`, color: '#22ab94' }
+        : { text: `- ${numStr} USD`, color: '#ef5350' };
     };
 
-    // 1. Live Open Positions matching live my.xm.com 1:1:
-    //    BUY = Royal Blue (#2962ff), SELL = Red (#ef5350), rounded [ 1.0 | - 0.49 USD | × ], dotted right-only line
+    // 1. Live Open Positions matching live my.xm.com 1:1 (step_56_shot_1, step_64_shot_3, step_66_shot_2, step_104_shot_1):
+    //    BUY = Royal Blue (#2962ff), SELL = Red (#ef5350) with signed "-1,000", solid 1px full-width line
     if (symbolPositions.length > 0 && chart.createPositionLine) {
       for (const pos of symbolPositions) {
         const entry = pos.entryPrice;
@@ -1236,9 +1288,11 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
         try {
           const isBuy = pos.direction === 'buy';
           const sideAccent = isBuy ? '#2962ff' : '#ef5350';
-          const pnlTextColor = pos.pnlPositive ? '#22ab94' : '#ef5350';
-          const qtyBadge = formatXmPositionUnits(pos);
-          const pnlLabel = formatXmPositionUsdPnl(pos.pnl, pos.pnlPositive);
+          const posUnits = resolvePosAbsUnits(pos);
+          const unsignedQtyBadge = formatAbsUnitsBadge(posUnits);
+          const signedQtyBadge = formatXmPositionUnits(pos);
+          const rawPnlVal = parseMoneyValue(pos.pnl);
+          const { text: pnlLabel, color: pnlTextColor } = formatXmSignedUsdPill(rawPnlVal);
 
           const pLine = chart.createPositionLine();
           pLine.setDirection?.(pos.direction);
@@ -1247,15 +1301,14 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           pLine.setQuantityTextColor?.('#ffffff');
           pLine
             .setPrice(entry)
-            .setQuantity(qtyBadge)
+            .setQuantity(signedQtyBadge)
             .setText(pnlLabel)
             .setBodyBackgroundColor('#0f172a')
             .setBodyBorderColor(sideAccent)
             .setLineColor(sideAccent);
-          pLine.setLineStyle?.(1); // Dotted connector matching live my.xm.com
+          pLine.setLineStyle?.(0); // Solid 1px full-width line matching live step_56_shot_1 & step_66_shot_2
           pLine.setLineWidth?.(1);
-          pLine.setExtendLeft?.(false); // Short dotted line only between pill & right price scale
-          pLine.setLineLength?.(48, 'pixel');
+          pLine.setExtendLeft?.(true);
           pLine.setBodyTextColor?.(pnlTextColor);
           pLine.setQuantityBackgroundColor?.(sideAccent);
           pLine.setQuantityBorderColor?.(sideAccent);
@@ -1263,29 +1316,50 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           pLine.setCloseButtonBorderColor?.(sideAccent);
           pLine.setCloseButtonIconColor?.(sideAccent);
 
+          if (onEditPositionTpSl) {
+            pLine.onModify?.(() => onEditPositionTpSl(pos.id));
+          }
           if (onClosePosition) {
             pLine.onClose?.(() => onClosePosition(pos.id));
           }
           drawnLinesRef.current.push({ remove: () => pLine.remove() });
 
-          // Draggable TP line
+          // Draggable TP line matching step_64_shot_2 & step_64_shot_3:
+          // Outlined green (#22ab94) dark pill "[ 1,000 | + 1.94 USD | × ]", solid 1px line
           if (
             typeof pos.tpPrice === 'number' &&
             pos.tpPrice > 0 &&
             chart.createOrderLine
           ) {
+            const tpColor = '#22ab94';
+            const estTpPnl = computePositionPnlUsd({
+              entryPrice: entry,
+              exitPrice: pos.tpPrice,
+              direction: pos.direction,
+              units: posUnits,
+              symbol: pos.symbol,
+              lookupInstrument: getInstrumentRef.current,
+            });
+            const tpPnlFmt = formatXmSignedUsdPill(estTpPnl);
             const tpLine = chart.createOrderLine();
+            tpLine.setBodyFont?.(TV_PILL_BODY_FONT);
+            tpLine.setQuantityFont?.(TV_PILL_BODY_FONT);
             tpLine
               .setPrice(pos.tpPrice)
-              .setText(`TP · ${formatPrice(pos.tpPrice, instrument.decimals)}`)
-              .setLineColor('#17b26a')
-              .setLineStyle(2);
-            tpLine.setQuantity?.('TP');
+              .setText(tpPnlFmt.text)
+              .setLineColor(tpColor)
+              .setLineStyle(0);
+            tpLine.setExtendLeft?.(true);
+            tpLine.setQuantity?.(unsignedQtyBadge);
+            tpLine.setQuantityTextColor?.(tpColor);
             tpLine.setBodyBackgroundColor?.('#0f172a');
-            tpLine.setBodyBorderColor?.('#17b26a');
-            tpLine.setBodyTextColor?.('#47cd89');
-            tpLine.setQuantityBackgroundColor?.('#17b26a');
-            tpLine.setQuantityBorderColor?.('#17b26a');
+            tpLine.setBodyBorderColor?.(tpColor);
+            tpLine.setBodyTextColor?.(tpColor);
+            tpLine.setQuantityBackgroundColor?.('#0f172a');
+            tpLine.setQuantityBorderColor?.(tpColor);
+            tpLine.setCancelButtonBackgroundColor?.('#0f172a');
+            tpLine.setCancelButtonBorderColor?.(tpColor);
+            tpLine.setCancelButtonIconColor?.(tpColor);
             if (onSetPositionTpSl) {
               tpLine.onMove?.(() => {
                 const nextTp = Number(tpLine.getPrice().toFixed(instrument.decimals));
@@ -1298,24 +1372,42 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             drawnLinesRef.current.push({ remove: () => tpLine.remove() });
           }
 
-          // Draggable SL line
+          // Draggable SL line matching step_64_shot_3 & step_66_shot_2:
+          // Outlined amber/orange (#e89b25) dark pill "[ 1,000 | - 0.46 USD | × ]", solid 1px line
           if (
             typeof pos.slPrice === 'number' &&
             pos.slPrice > 0 &&
             chart.createOrderLine
           ) {
+            const slColor = '#e89b25';
+            const estSlPnl = computePositionPnlUsd({
+              entryPrice: entry,
+              exitPrice: pos.slPrice,
+              direction: pos.direction,
+              units: posUnits,
+              symbol: pos.symbol,
+              lookupInstrument: getInstrumentRef.current,
+            });
+            const slPnlFmt = formatXmSignedUsdPill(estSlPnl);
             const slLine = chart.createOrderLine();
+            slLine.setBodyFont?.(TV_PILL_BODY_FONT);
+            slLine.setQuantityFont?.(TV_PILL_BODY_FONT);
             slLine
               .setPrice(pos.slPrice)
-              .setText(`SL · ${formatPrice(pos.slPrice, instrument.decimals)}`)
-              .setLineColor('#f23645')
-              .setLineStyle(2);
-            slLine.setQuantity?.('SL');
+              .setText(slPnlFmt.text)
+              .setLineColor(slColor)
+              .setLineStyle(0);
+            slLine.setExtendLeft?.(true);
+            slLine.setQuantity?.(unsignedQtyBadge);
+            slLine.setQuantityTextColor?.(slColor);
             slLine.setBodyBackgroundColor?.('#0f172a');
-            slLine.setBodyBorderColor?.('#f23645');
-            slLine.setBodyTextColor?.('#f97066');
-            slLine.setQuantityBackgroundColor?.('#f23645');
-            slLine.setQuantityBorderColor?.('#f23645');
+            slLine.setBodyBorderColor?.(slColor);
+            slLine.setBodyTextColor?.(slColor);
+            slLine.setQuantityBackgroundColor?.('#0f172a');
+            slLine.setQuantityBorderColor?.(slColor);
+            slLine.setCancelButtonBackgroundColor?.('#0f172a');
+            slLine.setCancelButtonBorderColor?.(slColor);
+            slLine.setCancelButtonIconColor?.(slColor);
             if (onSetPositionTpSl) {
               slLine.onMove?.(() => {
                 const nextSl = Number(slLine.getPrice().toFixed(instrument.decimals));
@@ -1347,25 +1439,45 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
       }
     }
 
-    // 2. Draggable Pending Orders
+    // 2. Draggable Pending Orders matching live step_68_shot_2:
+    //    Outlined dark pill "[ 1,000 | LMT | × ]" (or STP), solid 1px line, blue-bordered price-axis badge
     if (chart.createOrderLine && symbolPendingOrders.length > 0) {
       for (const ord of symbolPendingOrders) {
         const px = Number(String(ord.triggerPrice).replace(/,/g, ''));
         if (!Number.isFinite(px) || px <= 0) continue;
         try {
-          const c = ord.direction === 'buy' ? '#2962ff' : '#f23645';
+          const isBuyOrd = ord.direction === 'buy';
+          const c = isBuyOrd ? '#2962ff' : '#ef5350';
+          const textTone = isBuyOrd ? '#60a5fa' : '#f87171';
+          const ordUnits = resolvePositionUnits(
+            ord.quantityFull,
+            instrument,
+            undefined,
+            ord.units
+          );
+          const absOrdQty = formatAbsUnitsBadge(ordUnits);
+          const signedOrdQty = isBuyOrd ? absOrdQty : `-${absOrdQty}`;
+          const shortType = /stop/i.test(ord.orderType ?? '') ? 'STP' : 'LMT';
+
           const oLine = chart.createOrderLine();
+          oLine.setBodyFont?.(TV_PILL_BODY_FONT);
+          oLine.setQuantityFont?.(TV_PILL_BODY_FONT);
           oLine
             .setPrice(px)
-            .setText(`${ord.orderType ?? `${ord.direction.toUpperCase()} LIMIT`}`)
+            .setText(shortType)
             .setLineColor(c)
-            .setLineStyle(2);
-          oLine.setQuantity?.(ord.quantityFull);
+            .setLineStyle(0);
+          oLine.setExtendLeft?.(true);
+          oLine.setQuantity?.(signedOrdQty);
+          oLine.setQuantityTextColor?.(textTone);
           oLine.setBodyBackgroundColor?.('#0f172a');
           oLine.setBodyBorderColor?.(c);
-          oLine.setBodyTextColor?.('#e2e8f0');
-          oLine.setQuantityBackgroundColor?.(c);
+          oLine.setBodyTextColor?.(textTone);
+          oLine.setQuantityBackgroundColor?.('#0f172a');
           oLine.setQuantityBorderColor?.(c);
+          oLine.setCancelButtonBackgroundColor?.('#0f172a');
+          oLine.setCancelButtonBorderColor?.(c);
+          oLine.setCancelButtonIconColor?.(textTone);
           if (onUpdatePendingOrder) {
             oLine.onMove?.(() => {
               const nextPx = formatPrice(oLine.getPrice(), instrument.decimals);
@@ -1440,13 +1552,15 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   }, [
     mode,
     chartReady,
-    instrument.decimals,
+    instrument,
+    lineSyncRevision,
     positionOverlay,
     extraPriceLines,
     symbolPositions,
     symbolPendingOrders,
     symbolPriceAlerts,
     onSetPositionTpSl,
+    onEditPositionTpSl,
     onReversePosition,
     onClosePosition,
     onUpdatePendingOrder,
@@ -1459,13 +1573,13 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     <div className="w-full h-full relative bg-[#0f172a] overflow-hidden">
       <div id={containerId} className="w-full h-full" />
 
-      {/* Quick SELL | spread | BUY floating overlay matching my.xm.com when Order Ticket is collapsed */}
+      {/* Quick SELL | spread | BUY floating overlay matching live my.xm.com Fullscreen / collapsed ticket mode */}
       {status === 'ready' && showQuickOverlay && onQuickOrder && (
-        <div className="pointer-events-auto absolute top-[72px] left-[64px] z-20 flex items-center gap-[5px] select-none">
+        <div className="pointer-events-auto absolute top-[68px] left-[60px] z-20 flex items-center gap-[8px] select-none">
           <button
             type="button"
             onClick={() => onQuickOrder('sell')}
-            className="min-w-[78px] h-[34px] px-[8px] rounded-[4px] bg-[#ef5350] hover:bg-[#e53935] text-white flex flex-col items-center justify-center transition-colors cursor-pointer shadow-md"
+            className="min-w-[74px] h-[34px] px-[10px] rounded-[5px] bg-[#f23645] hover:bg-[#e12d3c] text-white flex flex-col items-center justify-center transition-colors cursor-pointer shadow-md"
           >
             <span className="text-[12px] font-semibold tabular-nums leading-[14px]">
               {formatPrice(instrument.bid, instrument.decimals)}
@@ -1474,13 +1588,13 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
               SELL
             </span>
           </button>
-          <span className="min-w-[24px] text-center text-[11px] font-medium text-[#e2e8f0] tabular-nums">
+          <span className="min-w-[20px] text-center text-[11px] font-medium text-[#cbd5e1] tabular-nums">
             {instrument.spreadInt}
           </span>
           <button
             type="button"
             onClick={() => onQuickOrder('buy')}
-            className="min-w-[78px] h-[34px] px-[8px] rounded-[4px] bg-[#3bbf8c] hover:bg-[#34b180] text-white flex flex-col items-center justify-center transition-colors cursor-pointer shadow-md"
+            className="min-w-[74px] h-[34px] px-[10px] rounded-[5px] bg-[#10b981] hover:bg-[#0ea572] text-white flex flex-col items-center justify-center transition-colors cursor-pointer shadow-md"
           >
             <span className="text-[12px] font-semibold tabular-nums leading-[14px]">
               {formatPrice(instrument.ask, instrument.decimals)}

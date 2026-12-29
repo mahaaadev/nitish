@@ -184,7 +184,7 @@ export function resolvePositionUnits(
   if (typeof explicitUnits === 'number' && Number.isFinite(explicitUnits) && explicitUnits > 0) {
     return explicitUnits;
   }
-  const match = quantityFull.match(/([\d.]+)/);
+  const match = quantityFull.replace(/,/g, '').match(/([\d.]+)/);
   const qty = match ? parseFloat(match[1]) : getInitialQuantityForInstrument(instrument, account);
   const safeQty = Number.isFinite(qty) && qty > 0 ? qty : 0.01;
   const isLots = /lot/i.test(quantityFull);
@@ -213,6 +213,110 @@ export function computeRequiredMarginUsd(params: {
   const notionalUsd = units * price * quoteToUsd;
   const effLeverage = getEffectiveLeverage(account, instrument);
   return Math.max(0.01, Number((notionalUsd / effLeverage).toFixed(2)));
+}
+
+function normalizeHedgingSymbolKey(symbol: string): string {
+  return symbol.trim().replace(/\.i#$/i, '').replace(/#$/i, '').toUpperCase();
+}
+
+function computeNetSymbolMarginFromLegs(params: {
+  buyUnits: number;
+  buyMargin: number;
+  sellUnits: number;
+  sellMargin: number;
+}): number {
+  const { buyUnits, buyMargin, sellUnits, sellMargin } = params;
+  if (buyUnits <= 0) return Number(sellMargin.toFixed(2));
+  if (sellUnits <= 0) return Number(buyMargin.toFixed(2));
+  // Live XM MT5 100% Hedged Margin Discount: equal opposite positions require $0.00 hedged margin
+  if (Math.abs(buyUnits - sellUnits) < 1e-9) return 0;
+  if (buyUnits > sellUnits) {
+    return Number(((buyMargin * (buyUnits - sellUnits)) / buyUnits).toFixed(2));
+  }
+  return Number(((sellMargin * (sellUnits - buyUnits)) / sellUnits).toFixed(2));
+}
+
+/**
+ * Computes incremental Required Margin in USD for a candidate market order on live XM MT5,
+ * accounting for XM's 100% Hedged Margin Discount (returns negative delta e.g. -$1.07 when
+ * hedging an existing opposite position on the same symbol, matching live my.xm.com/markets).
+ */
+export function computeIncrementalOrderMarginUsd(params: {
+  units: number;
+  direction: 'buy' | 'sell';
+  price: number;
+  symbol: string;
+  existingSymbolPositions: PortfolioPosition[];
+  account?: Pick<TradingAccount, 'leverage' | 'platform'>;
+  instrument: Pick<
+    MarketInstrument,
+    'leverageNum' | 'category' | 'contractSize' | 'defaultQty' | 'unitLabel' | 'bid'
+  >;
+  lookupInstrument?: (sym: string) => MarketInstrument | undefined;
+  getEntryPrice?: (posId: string) => number | undefined;
+}): number {
+  const {
+    units,
+    direction,
+    price,
+    symbol,
+    existingSymbolPositions,
+    account,
+    instrument,
+    lookupInstrument,
+    getEntryPrice,
+  } = params;
+  if (!(units > 0) || !(price > 0)) return 0;
+
+  let buyUnits = 0;
+  let buyMargin = 0;
+  let sellUnits = 0;
+  let sellMargin = 0;
+
+  for (const pos of existingSymbolPositions) {
+    const pUnits = resolvePositionUnits(pos.quantityFull, instrument, account, pos.units);
+    const pEntry = pos.entryPrice ?? getEntryPrice?.(pos.id) ?? instrument.bid;
+    const pMargin = computeRequiredMarginUsd({
+      units: pUnits,
+      price: pEntry,
+      symbol: pos.symbol,
+      account,
+      instrument,
+      lookupInstrument,
+    });
+    if (pos.direction === 'buy') {
+      buyUnits += pUnits;
+      buyMargin += pMargin;
+    } else {
+      sellUnits += pUnits;
+      sellMargin += pMargin;
+    }
+  }
+
+  const beforeNet = computeNetSymbolMarginFromLegs({
+    buyUnits,
+    buyMargin,
+    sellUnits,
+    sellMargin,
+  });
+
+  const orderLegMargin = computeRequiredMarginUsd({
+    units,
+    price,
+    symbol,
+    account,
+    instrument,
+    lookupInstrument,
+  });
+
+  const afterNet = computeNetSymbolMarginFromLegs({
+    buyUnits: direction === 'buy' ? buyUnits + units : buyUnits,
+    buyMargin: direction === 'buy' ? buyMargin + orderLegMargin : buyMargin,
+    sellUnits: direction === 'sell' ? sellUnits + units : sellUnits,
+    sellMargin: direction === 'sell' ? sellMargin + orderLegMargin : sellMargin,
+  });
+
+  return Number((afterNet - beforeNet).toFixed(2));
 }
 
 export function computePositionPnlUsd(params: {
@@ -261,6 +365,11 @@ export function computeAccountSnapshot(params: {
   let openPnlNum = 0;
   let marginNum = 0;
 
+  const legsBySymbol = new Map<
+    string,
+    { buyUnits: number; buyMargin: number; sellUnits: number; sellMargin: number }
+  >();
+
   for (const pos of positions) {
     openPnlNum += parseMoneyValue(pos.pnl);
     const inst = lookupInstrument(pos.symbol);
@@ -271,7 +380,7 @@ export function computeAccountSnapshot(params: {
       account,
       pos.units ?? positionScales[pos.id]
     );
-    marginNum += computeRequiredMarginUsd({
+    const legMargin = computeRequiredMarginUsd({
       units,
       price: entry,
       symbol: pos.symbol,
@@ -279,6 +388,25 @@ export function computeAccountSnapshot(params: {
       instrument: inst,
       lookupInstrument,
     });
+    const symKey = normalizeHedgingSymbolKey(pos.symbol);
+    const bucket = legsBySymbol.get(symKey) ?? {
+      buyUnits: 0,
+      buyMargin: 0,
+      sellUnits: 0,
+      sellMargin: 0,
+    };
+    if (pos.direction === 'buy') {
+      bucket.buyUnits += units;
+      bucket.buyMargin += legMargin;
+    } else {
+      bucket.sellUnits += units;
+      bucket.sellMargin += legMargin;
+    }
+    legsBySymbol.set(symKey, bucket);
+  }
+
+  for (const bucket of legsBySymbol.values()) {
+    marginNum += computeNetSymbolMarginFromLegs(bucket);
   }
 
   openPnlNum = Math.abs(openPnlNum) < 0.005 ? 0 : Number(openPnlNum.toFixed(2));
