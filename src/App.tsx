@@ -310,11 +310,23 @@ const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) =>
       case 'portfolio':
         return <PortfolioPage />;
       case 'copy-trading':
-        return <CopyTradingPage />;
+        return (
+          <div className="w-full desktop:max-w-[1110px] min-[1366px]:max-w-none">
+            <CopyTradingPage />
+          </div>
+        );
       case 'competitions':
-        return <CompetitionsPage />;
+        return (
+          <div className="w-full desktop:max-w-[1110px] min-[1366px]:max-w-none">
+            <CompetitionsPage />
+          </div>
+        );
       case 'traders-club':
-        return <TradersClubPage />;
+        return (
+          <div className="w-full desktop:max-w-[1110px] min-[1366px]:max-w-none">
+            <TradersClubPage />
+          </div>
+        );
       case 'home':
       default:
         return (
@@ -379,7 +391,7 @@ const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) =>
   };
 
   return (
-    <div className="h-full w-full flex bg-[#101729] text-white overflow-hidden relative">
+    <div className="h-full w-full flex bg-[#0f172a] text-white overflow-hidden relative">
       {/* Desktop Left Navigation Rail (81px wide) */}
       <SidebarRail
         activePage={activePage}
@@ -398,7 +410,7 @@ const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) =>
       )}
 
       {/* Right Main Column */}
-      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden bg-[#101729]">
+      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden bg-[#0f172a]">
         {/* Context-Sensitive Top Header (mobileOnly on markets & portfolio where TradingWorkspace renders desktop 65px header) */}
         <TopHeader
           pageTitle={PAGE_TITLES[activePage]}
@@ -481,7 +493,7 @@ const AppShellContent: React.FC<AppShellContentProps> = ({ modal, setModal }) =>
             role="dialog"
             aria-modal="true"
             aria-label="Home Customisation"
-            className="fixed top-0 right-0 bottom-0 w-full desktop:w-[375px] z-[70] bg-[#0d1322] border-l border-[#1d263a] shadow-2xl flex flex-col overflow-hidden select-none"
+            className="fixed top-0 right-0 bottom-0 w-full desktop:w-[375px] z-[70] bg-[#0d1322] border-l border-[#253048] shadow-2xl flex flex-col overflow-hidden select-none"
           >
             {/* Top Close Row + Title */}
             <div className="pt-[16px] px-[24px] flex flex-col shrink-0">

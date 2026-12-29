@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CompetitionDetailView,
   CompClockIcon,
@@ -8,7 +8,6 @@ import {
   formatCardCountdown,
   HallOfFameView,
   ParticipantsMascotCluster,
-  ParticipatingEmptyRingsSvg,
 } from '../components/CompetitionsSubViews';
 import { useAppState } from '../context/AppStateContext';
 import {
@@ -359,6 +358,31 @@ const CompetitionPosterCard: React.FC<{
   );
 };
 
+const COMP_RIPPLE_DELAYS_MS = [0, -375, -750, -1125] as const;
+
+const AnimatedParticipatingEmptyRingsSvg: React.FC = () => (
+  <svg
+    viewBox="0 0 150 150"
+    width={148}
+    height={148}
+    className="w-[148px] h-[148px] shrink-0 block text-[#475569] select-none"
+    fill="none"
+    aria-hidden="true"
+  >
+    <g transform="translate(75, 75)">
+      {COMP_RIPPLE_DELAYS_MS.map((delayMs) => (
+        <g
+          key={delayMs}
+          className="xm-conveyor-ripple-ring"
+          style={{ animationDelay: `${delayMs}ms` }}
+        >
+          <circle cx="0" cy="0" r="67.5" stroke="currentColor" strokeWidth="4" fill="none" />
+        </g>
+      ))}
+    </g>
+  </svg>
+);
+
 /* ==========================================================================
    MAIN COMPETITIONS PAGE — Exact 1:1 Match to https://my.xm.com/competitions/*
    ========================================================================== */
@@ -378,13 +402,16 @@ export const CompetitionsPage: React.FC = () => {
   );
   const [detailCompId, setDetailCompId] = useState<string | null>(initialRoute.detailId);
 
-  // Live ticking seconds elapsed since page mount so every competition timer ticks live
+  // Drift-free wall-clock 1000ms live countdown ticker so Ends In Xh Ym Zs ticks every second
+  const mountTsRef = useRef<number>(Date.now());
   const [elapsedSec, setElapsedSec] = useState<number>(0);
 
   useEffect(() => {
+    mountTsRef.current = Date.now();
     const id = window.setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
-    }, 1000);
+      const next = Math.floor((Date.now() - mountTsRef.current) / 1000);
+      setElapsedSec((prev) => (prev === next ? prev : next));
+    }, 250);
     return () => window.clearInterval(id);
   }, []);
 
@@ -508,7 +535,7 @@ export const CompetitionsPage: React.FC = () => {
   return (
     <div className="w-full max-w-[1150px] mx-auto px-[16px] desktop:px-[24px] pb-[48px]">
       {/* Sticky Top Header & Underline Tabs (Matches step_95_shot_1..3.png) */}
-      <div className="sticky top-0 z-20 bg-[#101729] pt-[12px]">
+      <div className="sticky top-0 z-20 bg-[#0f172a] pt-[12px]">
         {/* Page Title (h1Box: h=56, 24px bold white) */}
         <h1 className="min-h-[56px] py-[12px] flex items-center text-[24px] leading-[32px] font-bold text-white m-0">
           Competitions
@@ -633,7 +660,7 @@ export const CompetitionsPage: React.FC = () => {
                 <section aria-label="Participating Competitions">
                   {participatingCards.length === 0 ? (
                     <div className="pt-[40px] pb-[24px] flex flex-col items-center justify-center text-center">
-                      <ParticipatingEmptyRingsSvg />
+                      <AnimatedParticipatingEmptyRingsSvg />
                       <p className="mt-[22px] mb-[20px] text-[14px] leading-[20px] text-[#94a3b8]">
                         You are not currently participating in any competitions — join one to
                         get started.

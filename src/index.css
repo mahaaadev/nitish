@@ -5,6 +5,12 @@
 @tailwind utilities;
 
 @layer base {
+  :root,
+  .dark {
+    --canvas-bg: #0f172a;
+    --borders-200: #253048;
+  }
+
   html,
   body,
   #root {
@@ -12,7 +18,7 @@
     margin: 0;
     padding: 0;
     font-family: var(--ion-font-family);
-    background-color: var(--canvas-bg);
+    background-color: #0f172a;
     color: var(--text-1000);
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
@@ -25,12 +31,17 @@
   }
 }
 
-/* XM Custom Slim Scrollbar inside ion-content */
+/* XM Custom Slim 4px Scrollbar inside ion-content (Note: Chrome 121+ disables ::-webkit-scrollbar if scrollbar-width is set, so scope scrollbar-width to Firefox only) */
 .xm-scroll-container {
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .xm-scroll-container {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
 }
 
 .xm-scroll-container::-webkit-scrollbar {
@@ -132,5 +143,92 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+}
+
+/* SVGator Outward Conveyor-Belt Ripple Empty State (148x148, 4 rings, 1500ms period) */
+@keyframes xm-conveyor-ripple {
+  0% {
+    transform: scale(0.25);
+    opacity: 0;
+  }
+  20% {
+    transform: scale(0.39);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(0.625);
+    opacity: 1;
+  }
+  81% {
+    transform: scale(0.86);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.xm-conveyor-ripple-ring {
+  animation: xm-conveyor-ripple 1500ms linear infinite;
+  will-change: transform, opacity;
+}
+
+/* Continuous Rive-like Ask AI Sparkle Breathing & Counter-Phased Shimmer */
+@keyframes xm-ai-star-main {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.88) rotate(4deg);
+    opacity: 0.84;
+  }
+}
+
+@keyframes xm-ai-star-mini {
+  0%,
+  100% {
+    transform: scale(0.82) rotate(0deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.16) rotate(-8deg);
+    opacity: 1;
+  }
+}
+
+.xm-ai-sparkle-main {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: xm-ai-star-main 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.xm-ai-sparkle-mini {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: xm-ai-star-mini 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.xm-right-tool-drawer svg[viewBox='0 0 64 64'] {
+  width: 64px;
+  height: 64px;
+}
+
+.xm-right-tool-drawer svg[viewBox='0 0 64 64'] > path:first-of-type {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: xm-ai-star-main 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.xm-right-tool-drawer svg[viewBox='0 0 64 64'] > path:last-of-type {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: xm-ai-star-mini 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 

@@ -165,8 +165,8 @@ export const MarketsPage: React.FC = () => {
             mobileView === 'list' ? 'flex' : 'hidden desktop:flex'
           } w-full desktop:w-[320px] h-full shrink-0 border-r border-[#253048] bg-[#0f172a] flex-col overflow-hidden select-none`}
         >
-          {/* Top 76px Header (matches app-watchlists-header-desktop: 311x76) */}
-          <div className="h-[76px] shrink-0 px-[16px] flex items-center justify-between gap-[8px] relative z-40">
+          {/* Top 76px Header (Category at x=97,y=24; Search at x=312,y=24; Close at x=352,y=24 — 0px shift with Trades Blotter) */}
+          <div className="h-[76px] pt-[8px] pb-[12px] pl-[16px] pr-[24px] shrink-0 flex items-center justify-between gap-[8px] relative z-40">
             {/* Category Dropdown: 🔥 Popular v */}
             <div className="relative" ref={categoryRef}>
               <button
@@ -176,7 +176,7 @@ export const MarketsPage: React.FC = () => {
                   setCategoryOpen((o) => !o);
                   setCreatingWatchlist(false);
                 }}
-                className="flex items-center gap-[10px] py-[4px] pr-[4px] rounded-[8px] hover:bg-white/[0.04] outline-none focus:outline-none transition-colors cursor-pointer"
+                className="h-[24px] flex items-center gap-[10px] pr-[4px] rounded-[8px] hover:bg-white/[0.04] outline-none focus:outline-none transition-colors cursor-pointer"
               >
                 <WatchlistCategoryIcon category={category} size={20} />
                 <span className="text-[16px] font-semibold leading-[24px] text-white truncate max-w-[156px]">
@@ -193,7 +193,7 @@ export const MarketsPage: React.FC = () => {
                 <div
                   role="menu"
                   aria-label="Watchlist Categories"
-                  className="absolute left-0 top-[48px] w-[294px] rounded-[16px] bg-[#242d41] shadow-2xl overflow-hidden z-50"
+                  className="absolute left-0 top-[44px] w-[294px] rounded-[16px] bg-[#242d41] shadow-2xl overflow-hidden z-50"
                 >
                   <div className="max-h-[680px] overflow-y-auto xm-scroll-container">
                     {[...WATCHLIST_CATEGORIES, ...customWatchlists].map((cat, idx) => {
@@ -237,7 +237,7 @@ export const MarketsPage: React.FC = () => {
                           value={newWatchlistName}
                           onChange={(e) => setNewWatchlistName(e.target.value)}
                           placeholder="Watchlist name..."
-                          className="flex-1 h-[34px] rounded-[8px] bg-[#101729] border border-[#2e90fa] px-[10px] text-[13px] text-white placeholder-[#64758b] outline-none"
+                          className="flex-1 h-[34px] rounded-[8px] bg-[#0f172a] border border-[#2e90fa] px-[10px] text-[13px] text-white placeholder-[#64758b] outline-none"
                         />
                         <button
                           type="submit"
@@ -418,8 +418,8 @@ export const MarketsPage: React.FC = () => {
             </div>
           )}
 
-          {/* Scrollable Instrument Watchlist Rows (311px inner + 8px right scrollbar gutter, 65px row, inset hairline dividers) */}
-          <div className="flex-1 overflow-y-auto xm-scroll-container pr-[2px]">
+          {/* Scrollable Instrument Watchlist Rows (exact 65px pitch: y=76, 141, 206..., inset hairline dividers) */}
+          <div className="flex-1 overflow-y-auto xm-scroll-container">
             {isSwitchingAccount ? (
               <div className="px-[16px] py-[6px] space-y-[10px]">
                 {Array.from({ length: 11 }).map((_, idx) => (
@@ -473,11 +473,11 @@ export const MarketsPage: React.FC = () => {
                   const pctText = isZeroPct ? '0.00%' : item.changeLabel;
 
                   return (
-                    <div key={item.id} className="relative">
+                    <div key={item.id} className="relative h-[65px]">
                       <button
                         type="button"
                         onClick={() => handleSelectInstrument(item.symbol)}
-                        className={`w-full h-[65px] px-[16px] flex items-center justify-between gap-[4px] text-left transition-colors cursor-pointer ${
+                        className={`w-full h-full px-[16px] flex items-center justify-between gap-[4px] text-left transition-colors cursor-pointer ${
                           isSelected
                             ? 'bg-[#94a3b8]/[0.12]'
                             : 'hover:bg-[#94a3b8]/[0.08]'
@@ -504,9 +504,9 @@ export const MarketsPage: React.FC = () => {
                           </div>
                         </div>
                       </button>
-                      {/* Ionic bottom 1px row divider starting at 16px under icon (matches live step_18_shot_1.png) */}
+                      {/* Ionic bottom 1px row divider overlaid inside 65px row box so pitch is exact 65px (y=76, 141, 206...) */}
                       {idx < filteredInstruments.length - 1 && (
-                        <div className="ml-[16px] h-[1px] bg-[#253048]/80" />
+                        <div className="pointer-events-none absolute bottom-0 left-[16px] right-0 h-[1px] bg-[#253048]/80" />
                       )}
                     </div>
                   );

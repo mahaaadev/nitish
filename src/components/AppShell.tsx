@@ -73,7 +73,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
   return (
     <aside
       aria-label="Primary Sidebar Navigation"
-      className="hidden desktop:flex w-[81px] h-full shrink-0 bg-[#101729] border-r border-[#1d263a] flex-col items-center relative z-30 select-none"
+      className="hidden desktop:flex w-[81px] h-full shrink-0 bg-[#0f172a] border-r border-[#253048] flex-col items-center relative z-30 select-none"
     >
       {/* Top XM Logo — x=16, y=20 (48x28) */}
       <button
@@ -212,29 +212,29 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
           onClick={() => setOpen((o) => !o)}
           aria-label="Switch trading account"
           aria-expanded={open}
-          className="h-[38px] rounded-full bg-[#1a2235] hover:bg-[#222c44] pl-[8px] pr-[12px] inline-flex items-center gap-[8px] transition-colors cursor-pointer"
+          className="h-[38px] rounded-[24px] bg-[#94a3b8]/[0.12] hover:bg-[#94a3b8]/[0.18] p-[8px] pr-[10px] inline-flex items-center gap-[8px] transition-colors cursor-pointer"
         >
           <span
-            className={`px-[9px] py-[2px] rounded-full text-[12px] font-semibold leading-[18px] ${
-              isDemo ? 'bg-[#523718] text-[#fdb022]' : 'bg-[#123828] text-[#47cd89]'
+            className={`h-[20px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${
+              isDemo ? 'bg-[#3b2819] text-[#f79009]' : 'bg-[#123828] text-[#47cd89]'
             }`}
           >
             {selectedAccount.accountType}
           </span>
-          <span className="text-[13.5px] font-semibold text-white tabular-nums">
+          <span className="text-[14px] font-semibold leading-[20px] text-white tabular-nums">
             {masked ? '••••••' : `${selectedAccount.equityInt}${selectedAccount.equityDec}`}
           </span>
           {selectedAccount.pnlState !== 'zero' && (
             <span
-              className={`text-[13px] font-medium tabular-nums ${
-                selectedAccount.pnlPositive ? 'text-[#47cd89]' : 'text-[#f04438]'
+              className={`text-[12px] font-semibold leading-[16px] tabular-nums ${
+                selectedAccount.pnlPositive ? 'text-[#47cd89]' : 'text-[#f97066]'
               }`}
             >
               {masked ? '••••' : selectedAccount.pnlDisplay}
             </span>
           )}
           <ChevronDown16Icon
-            className={`w-[16px] h-[16px] text-[#cbd5e1] transition-transform ${
+            className={`w-[16px] h-[16px] text-[#94a3b8] transition-transform ${
               open ? 'rotate-180' : ''
             }`}
           />
@@ -496,8 +496,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     <header
       className={`${
         mobileOnly ? 'flex desktop:hidden' : 'flex'
-      } w-full h-[56px] desktop:h-[65px] shrink-0 bg-[#101729] ${
-        showDesktopBottomBorder ? 'desktop:border-b desktop:border-[#1d263a]' : ''
+      } w-full h-[56px] desktop:h-[65px] shrink-0 bg-[#0f172a] ${
+        showDesktopBottomBorder ? 'desktop:border-b desktop:border-[#253048]' : ''
       } items-center justify-between px-[16px] desktop:px-[24px] relative z-20`}
     >
       {/* Mobile Title (hidden on desktop >= 1025px; omitted on Home matching my.xm.com/member) */}
@@ -557,7 +557,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             <span
               data-testid="unread-notifications-dot"
               aria-hidden="true"
-              className="absolute -top-[1px] -right-[1px] w-[8px] h-[8px] rounded-full bg-[#f04438] ring-2 ring-[#101729]"
+              className="absolute -top-[1px] -right-[1px] w-[8px] h-[8px] rounded-full bg-[#f04438] ring-2 ring-[#0f172a]"
             />
           )}
         </button>
@@ -623,7 +623,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     <nav
       role="tablist"
       aria-label="Mobile Bottom Navigation"
-      className="desktop:hidden w-full h-[65px] shrink-0 bg-[#101729] border-t border-[#1d263a] grid grid-cols-5 items-center z-30 select-none"
+      className="desktop:hidden w-full h-[65px] shrink-0 bg-[#0f172a] border-t border-[#253048] grid grid-cols-5 items-center z-30 select-none"
     >
       {mobileTabs.map((tab) => {
         const isActive = currentActive === tab.id;

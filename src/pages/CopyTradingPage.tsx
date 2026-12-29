@@ -13,7 +13,6 @@ import {
 } from '../data/socialCompData';
 import {
   ApexSparklineSvg,
-  ConcentricRingsEmptySvg,
   CopyTradingAvatar,
   formatDollar,
   formatReturnPct,
@@ -22,6 +21,34 @@ import {
   StrategyDetailView,
 } from '../components/CopyTradingSubViews';
 import { ChevronDown16Icon, XClose24Icon } from '../components/Icons';
+
+const RIPPLE_RING_DELAYS_MS = [0, -375, -750, -1125] as const;
+
+const AnimatedRippleEmptySvg: React.FC<{ size?: number; className?: string }> = ({
+  size = 148,
+  className = 'text-[#475569]',
+}) => (
+  <svg
+    viewBox="0 0 150 150"
+    width={size}
+    height={size}
+    className={`shrink-0 block ${className}`}
+    fill="none"
+    aria-hidden="true"
+  >
+    <g transform="translate(75, 75)">
+      {RIPPLE_RING_DELAYS_MS.map((delayMs) => (
+        <g
+          key={delayMs}
+          className="xm-conveyor-ripple-ring"
+          style={{ animationDelay: `${delayMs}ms` }}
+        >
+          <circle cx="0" cy="0" r="67.5" stroke="currentColor" strokeWidth="4" fill="none" />
+        </g>
+      ))}
+    </g>
+  </svg>
+);
 
 type CopyTradingTopTab = 'strategies' | 'portfolio' | 'manager';
 
@@ -533,7 +560,7 @@ export const CopyTradingPage: React.FC = () => {
         <div
           role="tablist"
           aria-label="Copy Trading Sections"
-          className="inline-flex items-center gap-[12px] border-b border-[#1d263a]"
+          className="inline-flex items-center gap-[12px] border-b border-[#253048]"
         >
           {(
             [
@@ -595,7 +622,7 @@ export const CopyTradingPage: React.FC = () => {
                       onClick={() =>
                         setOpenDropdown((prev) => (prev === 'category' ? null : 'category'))
                       }
-                      className={`h-[40px] px-[14px] rounded-[8px] bg-[#101729] text-white text-[14px] leading-[20px] font-medium inline-flex items-center gap-[10px] transition-all cursor-pointer ${
+                      className={`h-[40px] px-[14px] rounded-[8px] bg-[#0f172a] text-white text-[14px] leading-[20px] font-medium inline-flex items-center gap-[10px] transition-all cursor-pointer ${
                         openDropdown === 'category'
                           ? 'border border-[#2e90fa] ring-[3px] ring-[#2e90fa]/30'
                           : 'border border-[#334155] hover:border-[#475569]'
@@ -665,7 +692,7 @@ export const CopyTradingPage: React.FC = () => {
                         setDraftAssets(selectedAssets);
                         setOpenDropdown((prev) => (prev === 'assets' ? null : 'assets'));
                       }}
-                      className={`h-[40px] px-[14px] rounded-[8px] bg-[#101729] text-white text-[14px] leading-[20px] font-medium inline-flex items-center gap-[10px] transition-all cursor-pointer ${
+                      className={`h-[40px] px-[14px] rounded-[8px] bg-[#0f172a] text-white text-[14px] leading-[20px] font-medium inline-flex items-center gap-[10px] transition-all cursor-pointer ${
                         openDropdown === 'assets'
                           ? 'border border-[#2e90fa] ring-[3px] ring-[#2e90fa]/30'
                           : 'border border-[#334155] hover:border-[#475569]'
@@ -895,10 +922,10 @@ export const CopyTradingPage: React.FC = () => {
                 </div>
               )}
 
-              {/* 3-Column Strategy Cards Grid (356.66px x 3 + 16px x 2 = 1102px, exact match to final_step_108.png) */}
+              {/* 3-Column Strategy Cards Grid (523x436 x 2 at 1280x800; 356.66x436 x 3 = 1102px at 1440x900) */}
               {visibleStrategies.length === 0 ? (
                 <div className="py-[96px] flex flex-col items-center justify-center text-center">
-                  <ConcentricRingsEmptySvg size={148} />
+                  <AnimatedRippleEmptySvg size={148} />
                   <div className="mt-[22px] text-[14px] leading-[20px] text-[#94a3b8]">
                     No data to display
                   </div>
@@ -922,10 +949,10 @@ export const CopyTradingPage: React.FC = () => {
                             handleOpenStrategyDetail(strategy);
                           }
                         }}
-                        className="min-h-[436px] rounded-[16px] bg-[#161e31] border border-[#242e44] hover:border-[#364463] px-[16px] pt-[18px] pb-[18px] cursor-pointer transition-colors flex flex-col text-left focus:outline-none focus:border-[#2e90fa]"
+                        className="h-[436px] rounded-[16px] bg-[#161e31] border border-[#242e44] hover:border-[#364463] px-[16px] pt-[18px] pb-[18px] cursor-pointer transition-colors flex flex-col text-left focus:outline-none focus:border-[#2e90fa]"
                       >
                         {/* Card Header: 48x48 Avatar + Strategy Name / @handle + Vertically-Centered Rounded-full Risk Pill */}
-                        <div className="flex items-center justify-between gap-[10px] min-h-[48px]">
+                        <div className="flex items-center justify-between gap-[10px] h-[48px] shrink-0">
                           <div className="flex items-center gap-[12px] min-w-0 flex-1">
                             <CopyTradingAvatar
                               avatarUrl={strategy.avatarUrl}
@@ -934,7 +961,7 @@ export const CopyTradingPage: React.FC = () => {
                               size={48}
                             />
                             <div className="min-w-0 flex-1">
-                              <h2 className="text-[16px] font-semibold text-white leading-[22px] m-0 break-words">
+                              <h2 className="text-[16px] font-semibold text-white leading-[22px] m-0 truncate">
                                 {strategy.name}
                               </h2>
                               <div className="text-[12px] text-[#94a3b8] leading-[16px] mt-[2px] truncate">
@@ -1111,7 +1138,7 @@ export const CopyTradingPage: React.FC = () => {
               </h2>
 
               {portfolioSection === 'subscriptions' ? (
-                <div className="p-[3px] rounded-[8px] bg-[#101729] border border-[#263147] inline-flex items-center">
+                <div className="p-[3px] rounded-[8px] bg-[#0f172a] border border-[#263147] inline-flex items-center">
                   {(['active', 'history'] as const).map((mode) => (
                     <button
                       key={mode}
@@ -1128,7 +1155,7 @@ export const CopyTradingPage: React.FC = () => {
                   ))}
                 </div>
               ) : (
-                <div className="p-[3px] rounded-[8px] bg-[#101729] border border-[#263147] inline-flex items-center">
+                <div className="p-[3px] rounded-[8px] bg-[#0f172a] border border-[#263147] inline-flex items-center">
                   {(['open', 'closed'] as const).map((mode) => (
                     <button
                       key={mode}
@@ -1288,7 +1315,7 @@ export const CopyTradingPage: React.FC = () => {
               </div>
             ) : (
               <div className="min-h-[430px] py-[72px] px-[24px] flex flex-col items-center justify-center text-center">
-                <ConcentricRingsEmptySvg size={148} />
+                <AnimatedRippleEmptySvg size={148} />
                 <div className="mt-[24px] text-[13.5px] leading-[20px] text-[#94a3b8]">
                   {portfolioSection === 'subscriptions' && subscriptionsView === 'active'
                     ? "You don't have any active subscription yet. Visit strategies to find the best for you."
@@ -1318,7 +1345,7 @@ export const CopyTradingPage: React.FC = () => {
             aria-modal="true"
             aria-label="Filters"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[375px] h-full bg-[#101729] border-l border-[#1d263a] flex flex-col overflow-hidden shadow-2xl"
+            className="w-full max-w-[375px] h-full bg-[#0f172a] border-l border-[#253048] flex flex-col overflow-hidden shadow-2xl"
           >
             {/* Header */}
             <div className="h-[64px] px-[24px] flex items-center justify-between shrink-0">
@@ -1364,7 +1391,7 @@ export const CopyTradingPage: React.FC = () => {
                 </div>
               </section>
 
-              <hr className="border-0 border-t border-[#1d263a] m-0" />
+              <hr className="border-0 border-t border-[#253048] m-0" />
 
               {/* Sliders: Risk score (0..10), Fees (0%..50%), Min. Investment (0..1000) with hollow white-ring thumb */}
               <section className="flex flex-col gap-[22px]">
@@ -1420,7 +1447,7 @@ export const CopyTradingPage: React.FC = () => {
                         <span
                           aria-hidden="true"
                           style={{ left: `calc(${pct}% - ${(pct / 100) * 20}px)` }}
-                          className="pointer-events-none absolute w-[20px] h-[20px] rounded-full border-[4px] border-white bg-[#101729] shadow"
+                          className="pointer-events-none absolute w-[20px] h-[20px] rounded-full border-[4px] border-white bg-[#0f172a] shadow"
                         />
                         <input
                           type="range"
@@ -1438,7 +1465,7 @@ export const CopyTradingPage: React.FC = () => {
                 })}
               </section>
 
-              <hr className="border-0 border-t border-[#1d263a] m-0" />
+              <hr className="border-0 border-t border-[#253048] m-0" />
 
               {/* Trading Frequency (h=32 pills matching step_87_shot_1.png) */}
               <section className="flex flex-col gap-[12px]">
@@ -1585,14 +1612,14 @@ export const CopyTradingPage: React.FC = () => {
             <div className="flex-1 overflow-y-auto xm-scroll-container px-[24px] pb-[24px] flex flex-col">
               {searchQuery.trim().length < 4 ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center">
-                  <ConcentricRingsEmptySvg size={148} className="text-[#64758b]" />
+                  <AnimatedRippleEmptySvg size={148} className="text-[#64758b]" />
                   <div className="mt-[28px] text-[14px] text-[#94a3b8]">
                     Enter a strategy name or username to find what you&apos;re looking for
                   </div>
                 </div>
               ) : searchResults.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center">
-                  <ConcentricRingsEmptySvg size={148} className="text-[#64758b]" />
+                  <AnimatedRippleEmptySvg size={148} className="text-[#64758b]" />
                   <div className="mt-[28px] text-[14px] text-[#94a3b8]">
                     No data to display
                   </div>
@@ -1706,7 +1733,7 @@ export const CopyTradingPage: React.FC = () => {
                 step={50}
                 value={investAmount}
                 onChange={(e) => setInvestAmount(e.target.value)}
-                className="w-full h-[42px] rounded-[8px] bg-[#101729] border border-[#2d3850] px-[12px] text-[15px] font-semibold text-white tabular-nums focus:outline-none focus:border-[#2e90fa]"
+                className="w-full h-[42px] rounded-[8px] bg-[#0f172a] border border-[#2d3850] px-[12px] text-[15px] font-semibold text-white tabular-nums focus:outline-none focus:border-[#2e90fa]"
               />
             </div>
 
@@ -1723,7 +1750,7 @@ export const CopyTradingPage: React.FC = () => {
                     className={`h-[36px] rounded-[8px] text-[12.5px] font-semibold transition-colors cursor-pointer ${
                       copyMode === m
                         ? 'bg-[#1570ef] text-white'
-                        : 'bg-[#101729] border border-[#2d3850] text-[#94a3b8] hover:text-white'
+                        : 'bg-[#0f172a] border border-[#2d3850] text-[#94a3b8] hover:text-white'
                     }`}
                   >
                     {m}

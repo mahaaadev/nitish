@@ -400,10 +400,12 @@ const StripTradeIcon: React.FC = () => (
 const StripAskAiIcon: React.FC<{ active?: boolean }> = ({ active }) => (
   <svg viewBox="0 0 24 24" className="w-[22px] h-[22px] block" fill="none">
     <path
+      className="xm-ai-sparkle-main"
       d="M11.5 2.6C11.88 5.95 13.95 8.52 17.15 9.88C18.05 10.26 18.85 10.48 19.7 10.78C18.85 11.08 18.05 11.3 17.15 11.68C13.95 13.04 11.88 15.61 11.5 18.96C11.12 15.61 9.05 13.04 5.85 11.68C4.95 11.3 4.15 11.08 3.3 10.78C4.15 10.48 4.95 10.26 5.85 9.88C9.05 8.52 11.12 5.95 11.5 2.6Z"
       fill={active ? '#ffffff' : '#94a3b8'}
     />
     <path
+      className="xm-ai-sparkle-mini"
       d="M18.6 3.2C18.74 4.35 19.42 5.2 20.5 5.65C19.42 6.1 18.74 6.95 18.6 8.1C18.46 6.95 17.78 6.1 16.7 5.65C17.78 5.2 18.46 4.35 18.6 3.2Z"
       fill={active ? '#ffffff' : '#94a3b8'}
     />
@@ -1920,13 +1922,19 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         <div className="flex items-center gap-[24px] text-[#94a3b8] shrink-0">
           <button
             type="button"
+            id="notifications-button"
             aria-label="Notifications"
+            data-has-unread-notifications={unreadCount > 0 ? 'true' : 'false'}
             onClick={() => toggleRightDrawer('notifications')}
             className="group relative w-[24px] h-[24px] p-0 rounded-[6px] bg-transparent text-[#94a3b8] hover:text-white active:text-[#94a3b8] flex items-center justify-center transition-colors cursor-pointer"
           >
             <HeaderBellIcon />
             {unreadCount > 0 && (
-              <span className="absolute -top-[1px] -right-[1px] w-[7.5px] h-[7.5px] rounded-full bg-[#f04438] ring-2 ring-[#101729]" />
+              <span
+                data-testid="unread-notifications-dot"
+                aria-hidden="true"
+                className="absolute -top-[1px] -right-[1px] w-[8px] h-[8px] rounded-full bg-[#f04438] ring-2 ring-[#0f172a]"
+              />
             )}
           </button>
           <button
@@ -1950,7 +1958,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
       </header>
 
       {/* === MOBILE COMPACT SUB-HEADER (<1025px) === */}
-      <div className="desktop:hidden h-[46px] shrink-0 border-b border-[#1d263a] px-[12px] flex items-center justify-between gap-[8px] bg-[#101729]">
+      <div className="desktop:hidden h-[46px] shrink-0 border-b border-[#253048] px-[12px] flex items-center justify-between gap-[8px] bg-[#0f172a]">
         {onMobileBack ? (
           <button
             type="button"
@@ -2135,7 +2143,13 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
         <div className="flex-1 min-h-0 flex flex-col desktop:flex-row overflow-y-auto desktop:overflow-hidden">
         {/* CENTER CHART COLUMN */}
-        <div className="flex-1 min-w-0 min-h-[420px] desktop:min-h-0 flex flex-col overflow-hidden">
+        <div
+          className={`flex-1 min-w-0 min-h-[420px] desktop:min-h-0 flex flex-col overflow-hidden ${
+            (!chartFullscreen && !ticketCollapsed) || (chartFullscreen && fullscreenTicketOpen)
+              ? 'desktop:border-r desktop:border-[#253048]'
+              : ''
+          }`}
+        >
           {/* 1. Instrument Strip (Exact live XM: 57px h, 24px px, 32px icon, 4 right action icons, #0f172a) */}
           {!chartFullscreen && (
           <div className="h-[57px] shrink-0 border-b border-[#253048] px-[16px] desktop:px-[24px] flex items-center justify-between gap-[10px] bg-[#0f172a]">
@@ -2441,7 +2455,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
         {/* === MOBILE TOOL-PANEL SWITCHER BAR (<1025px) === */}
         {!chartFullscreen && (
-        <div className="desktop:hidden shrink-0 border-t border-[#1d263a] bg-[#101729] px-[10px] py-[8px] flex items-center justify-between gap-[4px] overflow-x-auto no-scrollbar">
+        <div className="desktop:hidden shrink-0 border-t border-[#253048] bg-[#0f172a] px-[10px] py-[8px] flex items-center justify-between gap-[4px] overflow-x-auto no-scrollbar">
           {MOBILE_TOOL_TABS.map((tab) => {
             const active = !ticketCollapsed && rightToolPanel === tab.id;
             return (
@@ -2469,7 +2483,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         {((!chartFullscreen && !ticketCollapsed && rightToolPanel === 'order') ||
           (chartFullscreen && fullscreenTicketOpen)) &&
           instrument.marketClosed && (
-          <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#253048] bg-[#0f172a] flex flex-col px-[16px] py-[16px] desktop:h-full overflow-hidden">
+          <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 border-[#253048] bg-[#0f172a] flex flex-col px-[16px] py-[16px] desktop:h-full overflow-hidden">
             <div className="rounded-[16px] bg-[#182135] p-[16px] text-left">
               <div className="text-[13px] leading-[19px] text-[#cbd5e1]">
                 Closed until{' '}
@@ -2477,7 +2491,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   {instrument.closedUntil ?? 'Dec 28, 04:32'}
                 </strong>
               </div>
-              <div className="mt-[12px] rounded-[12px] border border-white/[0.08] bg-[#101729]/55 px-[14px] py-[11px]">
+              <div className="mt-[12px] rounded-[12px] border border-white/[0.08] bg-[#0f172a]/55 px-[14px] py-[11px]">
                 <div className="flex items-center gap-[7px] text-[12px] text-[#94a3b8]">
                   <span className="w-[6px] h-[6px] rounded-full bg-[#f04438] shrink-0" />
                   <span>Opens in:</span>
@@ -2494,7 +2508,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         {((!chartFullscreen && !ticketCollapsed && rightToolPanel === 'order') ||
           (chartFullscreen && fullscreenTicketOpen)) &&
           !instrument.marketClosed && (
-          <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#253048] bg-[#0f172a] flex flex-col desktop:h-full overflow-hidden">
+          <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 border-[#253048] bg-[#0f172a] flex flex-col desktop:h-full overflow-hidden">
             <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[24px] py-[16px] flex flex-col gap-[16px]">
               {/* One Click Order Row */}
               <div className="relative">
@@ -2585,12 +2599,12 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
               {/* Paired Group: Quantity/Lots + Amount + Margin */}
               <div className="flex flex-col gap-[8px]">
-                {/* Quantity / Lots Segmented Tabs (Matches media_1798558448761_7575b29e.jpg: 208x32, #384358 active tab) */}
-                <div className="h-[32px] p-[2px] rounded-[8px] border border-[#94a3b8]/[0.18] grid grid-cols-2">
+                {/* Quantity / Lots Segmented Tabs (Exact 208x30 outer -> 103x28 buttons at y=186, #384358 active tab) */}
+                <div className="h-[30px] p-0 rounded-[8px] border border-[#94a3b8]/[0.18] grid grid-cols-2 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => handleSwitchSizeMode('quantity')}
-                    className={`h-[26px] rounded-[6px] text-[12px] leading-[16px] font-semibold transition-colors cursor-pointer ${
+                    className={`h-[28px] rounded-[6px] text-[12px] leading-[16px] font-semibold transition-colors cursor-pointer ${
                       sizeMode === 'quantity'
                         ? 'bg-[#384358] text-white'
                         : 'bg-transparent text-[#cbd5e1] hover:text-white'
@@ -2601,7 +2615,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSwitchSizeMode('lots')}
-                    className={`h-[26px] rounded-[6px] text-[12px] leading-[16px] font-semibold transition-colors cursor-pointer ${
+                    className={`h-[28px] rounded-[6px] text-[12px] leading-[16px] font-semibold transition-colors cursor-pointer ${
                       sizeMode === 'lots'
                         ? 'bg-[#384358] text-white'
                         : 'bg-transparent text-[#cbd5e1] hover:text-white'
@@ -2611,7 +2625,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   </button>
                 </div>
 
-                {/* Unified Amount Input Box (Matches media_1798558448761_7575b29e.jpg & step_37_media_0.png "1,000 EUR") */}
+                {/* Unified Amount Input Box (Exact 208x56 at y=223) */}
                 <label className="h-[56px] rounded-[12px] border border-[#94a3b8]/[0.3] focus-within:border-[#2e90fa] bg-[#141d30] px-[14px] flex flex-col justify-center cursor-text transition-colors">
                   <span className="text-[11px] text-[#94a3b8] leading-[14px]">Amount</span>
                   <div className="flex items-baseline mt-[2px] min-w-0">
@@ -2638,13 +2652,13 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   </div>
                 </label>
 
-                {/* Insufficient Margin Warning OR Required Margin Bar */}
+                {/* Insufficient Margin Warning OR Required Margin Bar (exact 46px height so switches sit at y=363 & y=419 and Place Order at y=470 on both Real & Demo) */}
                 {insufficientMargin ? (
-                  <div className="text-[12px] leading-[16px] text-[#f04438] font-normal pt-[2px]">
+                  <div className="min-h-[46px] text-[12px] leading-[16px] text-[#f04438] font-normal pt-[2px] flex items-center">
                     You don&apos;t have enough margin to place this order.
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-[6px] pt-[2px]">
+                  <div className="flex flex-col gap-[8px] pt-[2px]">
                     <div className="text-[12px] font-medium leading-[16px] text-[#94a3b8] tabular-nums">
                       Required Margin {formatUsd(computedMargin)}
                     </div>
@@ -2877,8 +2891,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 </div>
               </div>
 
-              {/* Place Order CTA (Exact 208x60, --gradient-primary-green / --gradient-primary-red, 20x20 arrow) */}
-              <div>
+              {/* Place Order CTA (Exact 208x60 at y=470, --gradient-primary-green / --gradient-primary-red, 20x20 arrow) */}
+              <div className="mt-[1px]">
                 <button
                   type="button"
                   disabled={insufficientMargin}
@@ -2950,7 +2964,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
         {/* === RIGHT TOOL DRAWER (375px, exact #0f172a --background-0-alt & #253048 --borders-200) === */}
         {!chartFullscreen && !ticketCollapsed && rightToolPanel !== 'order' && (
-          <aside className="w-full desktop:w-[375px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#253048] bg-[#0f172a] overflow-hidden">
+          <aside className="xm-right-tool-drawer w-full desktop:w-[375px] shrink-0 border-t desktop:border-t-0 border-[#253048] bg-[#0f172a] overflow-hidden">
             {rightToolPanel === 'ask-ai' && (
               <AskAiPanel
                 instrument={instrument}
@@ -3026,9 +3040,9 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           </aside>
         )}
 
-        {/* === FAR-RIGHT 48px TOOL STRIP (Exact Live XM #0f172a, #253048 border, #64758b inactive, rgba(148,163,184,0.12) active box) === */}
+        {/* === FAR-RIGHT 48px TOOL STRIP (1px left border + 48px inner = 6 seamless 48x48 buttons at y=65..305) === */}
         {!chartFullscreen && (
-        <div className="hidden desktop:flex w-[48px] shrink-0 border-l border-[#253048] bg-[#0f172a] flex-col items-center text-[#64758b] relative z-30">
+        <div className="hidden desktop:flex w-[49px] shrink-0 border-l border-[#253048] bg-[#0f172a] flex-col items-center text-[#64758b] relative z-30">
           {[
             {
               id: 'order',
