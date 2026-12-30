@@ -604,7 +604,7 @@ function ensureHostedTvJsLoaded(): Promise<TvWidgetConstructor | null> {
   return tvJsPromise;
 }
 
-const CL_CACHE_BUST = 'v=20261230v2';
+const CL_CACHE_BUST = 'v=20261230v3';
 
 const SELF_HOSTED_CANDIDATE_PATHS = [
   `/charting_library/charting_library.standalone.js?${CL_CACHE_BUST}`,
