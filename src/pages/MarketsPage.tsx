@@ -485,7 +485,7 @@ export const MarketsPage: React.FC = () => {
                         type="button"
                         aria-current={isSelected ? 'true' : undefined}
                         onClick={() => handleSelectInstrument(item.symbol)}
-                        className={`w-full h-full px-[16px] flex items-center justify-between gap-[12px] text-left transition-colors cursor-pointer bg-transparent hover:bg-[#94a3b8]/[0.07] ${
+                        className={`w-full h-full px-[16px] flex items-center justify-between gap-[4px] text-left transition-colors cursor-pointer bg-transparent hover:bg-[#94a3b8]/[0.07] ${
                           isClosed ? 'opacity-[0.38]' : ''
                         }`}
                       >
@@ -501,7 +501,7 @@ export const MarketsPage: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="text-right shrink-0 pl-[4px]">
+                        <div className="text-right shrink-0 pl-0">
                           <div className={`text-[16px] font-semibold leading-[22px] ${priceColor}`}>
                             {formatPrice(item.bid, item.decimals)}
                           </div>
