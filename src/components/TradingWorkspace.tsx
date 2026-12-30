@@ -2615,11 +2615,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
               {/* Paired Group: Quantity/Lots + Amount + Margin */}
               <div className="flex flex-col gap-[8px]">
                 {/* Quantity / Lots Segmented Tabs (Subtle inset track, no inner moat, #343f54 active fill) */}
-                <div className="h-[30px] p-0 rounded-[8px] bg-[#0f172a] border border-[#232e45] grid grid-cols-2 overflow-hidden">
+                <div className="h-[30px] p-0 rounded-[10px] bg-[#0f172a] border border-[#232e45] grid grid-cols-2 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => handleSwitchSizeMode('quantity')}
-                    className={`h-full rounded-[7px] text-[12.5px] leading-[16px] font-medium transition-colors cursor-pointer ${
+                    className={`h-full rounded-[9px] text-[12.5px] leading-[16px] font-medium transition-colors cursor-pointer ${
                       sizeMode === 'quantity'
                         ? 'bg-[#343f54] text-white'
                         : 'bg-transparent text-[#cbd5e1] hover:text-white'
@@ -2630,7 +2630,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSwitchSizeMode('lots')}
-                    className={`h-full rounded-[7px] text-[12.5px] leading-[16px] font-medium transition-colors cursor-pointer ${
+                    className={`h-full rounded-[9px] text-[12.5px] leading-[16px] font-medium transition-colors cursor-pointer ${
                       sizeMode === 'lots'
                         ? 'bg-[#343f54] text-white'
                         : 'bg-transparent text-[#cbd5e1] hover:text-white'

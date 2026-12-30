@@ -212,7 +212,7 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
           onClick={() => setOpen((o) => !o)}
           aria-label="Switch trading account"
           aria-expanded={open}
-          className="h-[38px] rounded-full bg-[#1e263a] hover:bg-[#263048] border border-[#323e56] pl-[8px] pr-[10px] inline-flex items-center gap-[7px] transition-colors cursor-pointer"
+          className="h-[38px] rounded-full bg-[#1e263a] hover:bg-[#263048] border border-[#283249] pl-[8px] pr-[10px] inline-flex items-center gap-[7px] transition-colors cursor-pointer"
         >
           <span
             className={`h-[21px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${

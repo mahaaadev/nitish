@@ -508,9 +508,9 @@ export const MarketsPage: React.FC = () => {
                           </div>
                         </div>
                       </button>
-                      {/* Ionic bottom 1px row divider overlaid inside 65px row box so pitch is exact 65px */}
+                      {/* Ionic bottom 1px row divider aligned with text column (x=60px..right-8px, never cutting under 32x32 icon) */}
                       {idx < filteredInstruments.length - 1 && (
-                        <div className="pointer-events-none absolute bottom-0 left-[16px] right-0 h-[1px] bg-[#253048]/85" />
+                        <div className="pointer-events-none absolute bottom-0 left-[60px] right-[8px] h-[1px] bg-[#253048]/85" />
                       )}
                     </div>
                   );
