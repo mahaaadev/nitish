@@ -22,8 +22,6 @@ select,
 [class*="legend"],
 [class*="tab"] {
   font-family: 'Poppins', sans-serif !important;
-  font-feature-settings: normal !important;
-  font-variant-numeric: normal !important;
 }
 
 :root:not(.theme-light),

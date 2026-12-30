@@ -614,7 +614,7 @@ function ensureHostedTvJsLoaded(): Promise<TvWidgetConstructor | null> {
   return tvJsPromise;
 }
 
-const CL_CACHE_BUST = 'v=20261230v5';
+const CL_CACHE_BUST = 'v=20261230v6';
 
 export type ChartRangePeriodKey = '1H' | '1D' | '1W' | '1M' | '3M' | '1Y' | 'MAX';
 

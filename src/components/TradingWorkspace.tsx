@@ -3061,7 +3061,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 </div>
               </div>
 
-              {/* Place Order CTA (Exact 208x60, #35b897->#41c480 active green, #1c4d49 disabled green) */}
+              {/* Place Order CTA (Exact 208x62, #35b897->#41c480 active green, #1c4d49 disabled green) */}
               <div>
                 <button
                   type="button"
@@ -3077,7 +3077,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         }
                       : undefined
                   }
-                  className={`w-full h-[60px] rounded-[12px] px-[16px] py-[9px] flex items-center justify-between transition-all shadow-sm ${
+                  className={`w-full h-[62px] rounded-[12px] px-[16px] py-[9px] flex items-center justify-between transition-all shadow-sm ${
                     insufficientMargin
                       ? direction === 'buy'
                         ? 'bg-[#1c4d49] text-[#6d9490] cursor-not-allowed'
