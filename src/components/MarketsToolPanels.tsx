@@ -287,7 +287,7 @@ export const AskAiPanel: React.FC<{
                 e.preventDefault();
                 handleAsk(questionInput);
               }}
-              className="w-full h-[50px] rounded-full bg-[#0f172a] border-[1.5px] border-[#3b82f6] pl-[18px] pr-[8px] flex items-center gap-[8px]"
+              className="w-full h-[50px] rounded-full bg-[#0f172a] border-[1.5px] border-[#3b82f6] shadow-[0_0_12px_rgba(59,130,246,0.28)] pl-[18px] pr-[8px] flex items-center gap-[8px]"
             >
               <input
                 type="text"
@@ -309,12 +309,19 @@ export const AskAiPanel: React.FC<{
                     : 'bg-[#232f48] text-[#64758b] cursor-not-allowed'
                 }`}
               >
-                <svg viewBox="0 0 16 16" className="w-[14px] h-[14px] block" fill="none">
+                <svg viewBox="0 0 16 16" className="w-[15px] h-[15px] block" fill="none">
                   <path
-                    d="M2.5 8L13.5 3L9.5 13.5L7.6 9.2L2.5 8Z"
+                    d="M2.4 3.1L13.8 8L2.4 12.9L4.6 8L2.4 3.1Z"
                     stroke="currentColor"
-                    strokeWidth="1.45"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
                     strokeLinejoin="round"
+                  />
+                  <path
+                    d="M4.6 8H9.6"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
                   />
                 </svg>
               </button>
@@ -817,7 +824,7 @@ export const InsightsPanel: React.FC<{
                   key={row.label}
                   type="button"
                   onClick={() => setExpandedHorizon(open ? null : row.label)}
-                  className="w-full rounded-[10px] bg-[#182135] hover:bg-[#1e2942] border border-[#253048] px-[12px] py-[10px] text-left transition-colors cursor-pointer"
+                  className="w-full rounded-[10px] bg-[#182135] hover:bg-[#1e2942] px-[12px] py-[10px] text-left transition-colors cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-[8px]">
                     <span className="text-[12px] text-[#94a3b8]">{row.label}</span>
@@ -1540,7 +1547,7 @@ export const SymbolInfoModal: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[600px] h-[600px] max-h-[86vh] rounded-[16px] bg-[#212a3d] shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-[600px] h-[600px] max-h-[86vh] rounded-[16px] bg-[#2c364d] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Top Modal Header (Exact step_41_shot_1.png: 58px h, icon left, centered title, X right) */}
         <div className="h-[58px] shrink-0 px-[24px] flex items-center justify-between">
@@ -1832,7 +1839,7 @@ export const PriceAlertDrawer: React.FC<{
         role="dialog"
         aria-modal="true"
         aria-label="New price alert"
-        className="fixed top-0 right-0 bottom-0 w-full max-w-[320px] bg-[#212a3d] border-l border-white/[0.07] z-[70] flex flex-col justify-between p-[20px] shadow-2xl"
+        className="fixed top-0 right-0 bottom-0 w-full max-w-[320px] bg-[#2c364d] border-l border-white/[0.07] z-[70] flex flex-col justify-between p-[20px] shadow-2xl"
       >
         <div className="flex flex-col gap-[18px]">
           {/* Symbol Top Header */}
@@ -1880,7 +1887,7 @@ export const PriceAlertDrawer: React.FC<{
                 {formatPrice(instrument.bid, instrument.decimals)}
               </span>
             </button>
-            <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[20px] min-w-[20px] px-[6px] rounded-full bg-[#eaeff6] text-[#0f172a] text-[11.5px] font-bold flex items-center justify-center tabular-nums leading-none shadow-sm">
+            <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[20px] min-w-[20px] px-[6px] rounded-[6px] bg-[#eaeff6] text-[#0f172a] text-[11.5px] font-bold flex items-center justify-center tabular-nums leading-none shadow-sm">
               {instrument.spreadInt}
             </span>
             <button
@@ -2004,11 +2011,11 @@ export const MarketSearchModal: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[840px] h-[523px] max-h-[85vh] rounded-[16px] bg-[#263044] shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-[840px] h-[523px] max-h-[85vh] rounded-[16px] bg-[#2c364d] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Top Search Input Row (Matches live step_28_shot_1.png: 840x523 centered) */}
         <div className="p-[20px] pb-[12px] flex items-center gap-[14px]">
-          <div className="flex-1 h-[48px] rounded-[10px] bg-[#0f1626] border-[1.5px] border-transparent focus-within:border-[#2e90fa] px-[14px] flex items-center gap-[10px]">
+          <div className="flex-1 h-[48px] rounded-[10px] bg-[#101729] border-[1.5px] border-transparent focus-within:border-[#3b82f6] px-[14px] flex items-center gap-[10px]">
             <svg viewBox="0 0 16 16" className="w-[16px] h-[16px] text-[#8e9bb0] shrink-0 block" fill="none">
               <path
                 fillRule="evenodd"
@@ -2138,7 +2145,7 @@ export const MarketSearchModal: React.FC<{
                     </button>
                   </div>
                   {idx < results.length - 1 && (
-                    <div className="mx-[20px] h-[1px] bg-white/[0.08]" />
+                    <div className="h-[1px] bg-white/[0.08]" />
                   )}
                 </div>
               );

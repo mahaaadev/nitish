@@ -13,6 +13,7 @@ import {
   UsFlagCircle,
   XClose24Icon,
   XmCdnInstrumentImg,
+  XmLogoIcon,
   resolveXmCdnSlug,
 } from './Icons';
 import { TradingViewRealChart, type ChartOverlayLine } from './TradingViewRealChart';
@@ -389,7 +390,7 @@ export const MarketInstrumentIcon: React.FC<{
    ========================================================================== */
 
 const StripTradeIcon: React.FC = () => (
-  <svg viewBox="0 0 30 30" className="w-[26px] h-[26px] block" fill="none">
+  <svg viewBox="0 0 30 30" className="w-[22px] h-[22px] block" fill="none">
     <g transform="translate(1.499745 2.000057)">
       <path
         d="M11.7914,21.7799L22.2797,11.2916c1.935662-1.935659,1.960926-5.110164,0-7.07109s-5.1186-1.95263-7.0712-.00001L4.72033,14.7088"
@@ -458,15 +459,15 @@ const StripTradeIcon: React.FC = () => (
 );
 
 const StripAskAiIcon: React.FC<{ active?: boolean }> = ({ active }) => (
-  <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block" fill="none">
+  <svg viewBox="0 0 24 24" fill="none" className="w-[24px] h-[24px] block">
     <path
       className="xm-ai-sparkle-main"
-      d="M11.5 2.6C11.88 5.95 13.95 8.52 17.15 9.88C18.05 10.26 18.85 10.48 19.7 10.78C18.85 11.08 18.05 11.3 17.15 11.68C13.95 13.04 11.88 15.61 11.5 18.96C11.12 15.61 9.05 13.04 5.85 11.68C4.95 11.3 4.15 11.08 3.3 10.78C4.15 10.48 4.95 10.26 5.85 9.88C9.05 8.52 11.12 5.95 11.5 2.6Z"
+      d="M10.2 5.6C10.55 8.65 12.45 10.95 15.35 12.2C16.15 12.55 16.9 12.75 17.65 13.0C16.9 13.25 16.15 13.45 15.35 13.8C12.45 15.05 10.55 17.35 10.2 20.4C9.85 17.35 7.95 15.05 5.05 13.8C4.25 13.45 3.5 13.25 2.75 13.0C3.5 12.75 4.25 12.55 5.05 12.2C7.95 10.95 9.85 8.65 10.2 5.6Z"
       fill={active ? '#ffffff' : 'currentColor'}
     />
     <path
       className="xm-ai-sparkle-mini"
-      d="M18.6 3.2C18.74 4.35 19.42 5.2 20.5 5.65C19.42 6.1 18.74 6.95 18.6 8.1C18.46 6.95 17.78 6.1 16.7 5.65C17.78 5.2 18.46 4.35 18.6 3.2Z"
+      d="M18.4 3.2C18.53 4.25 19.16 5.05 20.15 5.45C19.16 5.85 18.53 6.65 18.4 7.7C18.27 6.65 17.64 5.85 16.65 5.45C17.64 5.05 18.27 4.25 18.4 3.2Z"
       fill={active ? '#ffffff' : 'currentColor'}
     />
   </svg>
@@ -484,7 +485,7 @@ const StripTradeIdeasIcon: React.FC = () => (
 );
 
 const StripInsightsIcon: React.FC = () => (
-  <svg viewBox="0 0 30 30" className="w-[26px] h-[26px] block" fill="none">
+  <svg viewBox="0 0 30 30" className="w-[24px] h-[24px] block" fill="none">
     <g transform="translate(15.004254,15) scale(1,1)">
       <g transform="translate(-37.5,-24)">
         <rect
@@ -495,14 +496,14 @@ const StripInsightsIcon: React.FC = () => (
           transform="translate(29 15.5)"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.8"
+          strokeWidth="1.6"
         />
         <path
           d="M29,28.504505L33.504505,24l3.003003,3.003004l9.009009-9.00901"
           transform="translate(-0.008507 0)"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.8"
+          strokeWidth="1.6"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeDashoffset="91.25"
@@ -514,7 +515,7 @@ const StripInsightsIcon: React.FC = () => (
             transform="translate(-20.927059,-11)"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.8"
+            strokeWidth="1.6"
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeDasharray="8"
@@ -530,7 +531,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
   const mask4 = `${uid}-ue-m4`;
   const mask12 = `${uid}-ue-m12`;
   return (
-    <svg viewBox="0 0 30 30" className="w-[26px] h-[26px] block" fill="none">
+    <svg viewBox="0 0 30 30" className="w-[24px] h-[24px] block" fill="none">
       <g transform="translate(15.000001,23.5) scale(1,1)">
         <g transform="translate(-37.500001,-32.5)">
           <g mask={`url(#${mask4})`}>
@@ -551,7 +552,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
                 fill="#ffffff"
                 strokeWidth="0"
               />
-              <rect width="17" height="17" rx="3" ry="3" transform="translate(29 15.5)" strokeWidth="1.8" />
+              <rect width="17" height="17" rx="3" ry="3" transform="translate(29 15.5)" strokeWidth="1.6" />
             </mask>
             <g transform="translate(37.500001,14.502883) scale(-1,0)">
               <g transform="translate(-14.995746,-2.502883)">
@@ -563,7 +564,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
                   transform="translate(6.495747 3.5)"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.6"
                 />
               </g>
             </g>
@@ -577,7 +578,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
               transform="translate(6.495747 3.5)"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.8"
+              strokeWidth="1.6"
             />
             <g mask={`url(#${mask12})`}>
               <mask
@@ -605,7 +606,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
                     ry="3"
                     transform="translate(-8.5,0.997117)"
                     stroke="#000000"
-                    strokeWidth="1.8"
+                    strokeWidth="1.6"
                   />
                 </g>
               </mask>
@@ -614,7 +615,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
                 transform="translate(14.991493 5.003003)"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.8"
+                strokeWidth="1.6"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -624,7 +625,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
                   transform="translate(14.995746 12)"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -633,7 +634,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
                   transform="translate(10.995746 12)"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -642,7 +643,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
                   transform="translate(18.995746 12)"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -659,14 +660,14 @@ const StripUpcomingEventsIcon: React.FC = () => {
                 transform="translate(6.495747 3.5)"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.8"
+                strokeWidth="1.6"
               />
               <path
                 d="M8.504254,3.996997h-17"
                 transform="translate(14.991493 5.003003)"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.8"
+                strokeWidth="1.6"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -676,7 +677,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
                   transform="translate(14.995746 12)"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -685,7 +686,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
                   transform="translate(10.995746 12)"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -694,7 +695,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
                   transform="translate(18.995746 12)"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -706,7 +707,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
             transform="translate(41.495746 12.5)"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.8"
+            strokeWidth="1.6"
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeDasharray="4,3,4"
@@ -716,7 +717,7 @@ const StripUpcomingEventsIcon: React.FC = () => {
             transform="translate(33.495746 12.5)"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.8"
+            strokeWidth="1.6"
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeDasharray="4,3,4"
@@ -731,7 +732,7 @@ const StripNewsAnalysisIcon: React.FC = () => {
   const uid = useId();
   const maskId = `${uid}-na-m7`;
   return (
-    <svg viewBox="0 0 30 30" className="w-[26px] h-[26px] block" fill="none">
+    <svg viewBox="0 0 30 30" className="w-[24px] h-[24px] block" fill="none">
       <g>
         <g transform="translate(15,15) scale(1,1)">
           <g transform="translate(-15,-14.5)">
@@ -740,7 +741,7 @@ const StripNewsAnalysisIcon: React.FC = () => {
               transform="translate(13 13)"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.8"
+              strokeWidth="1.6"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -750,7 +751,7 @@ const StripNewsAnalysisIcon: React.FC = () => {
               transform="translate(15 14.5)"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.8"
+              strokeWidth="1.6"
             />
           </g>
         </g>
@@ -763,13 +764,13 @@ const StripNewsAnalysisIcon: React.FC = () => {
           <g transform="translate(15,15)">
             <g transform="scale(-1,1)">
               <g transform="translate(-15,-14.5)">
-                <ellipse rx="8" ry="8" transform="translate(15 14.5)" fill="none" strokeWidth="1.8" />
+                <ellipse rx="8" ry="8" transform="translate(15 14.5)" fill="none" strokeWidth="1.6" />
                 <path
                   d="M0,2v3"
                   transform="translate(11 12)"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -778,7 +779,7 @@ const StripNewsAnalysisIcon: React.FC = () => {
                   transform="translate(15 12)"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -787,7 +788,7 @@ const StripNewsAnalysisIcon: React.FC = () => {
                   transform="translate(19 12)"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -808,7 +809,9 @@ const MiniSwitch: React.FC<{
   checked: boolean;
   onChange: (next: boolean) => void;
   ariaLabel: string;
-}> = ({ checked, onChange, ariaLabel }) => (
+  offBgClass?: string;
+  className?: string;
+}> = ({ checked, onChange, ariaLabel, offBgClass = 'bg-[#353e52]', className = '' }) => (
   <button
     type="button"
     role="switch"
@@ -816,8 +819,8 @@ const MiniSwitch: React.FC<{
     aria-label={ariaLabel}
     onClick={() => onChange(!checked)}
     className={`relative w-[36px] h-[20px] rounded-full transition-colors cursor-pointer shrink-0 ${
-      checked ? 'bg-[#46c588]' : 'bg-[#3e485d]'
-    }`}
+      checked ? 'bg-[#46c588]' : offBgClass
+    } ${className}`}
   >
     <span
       className={`absolute top-[4px] left-[4px] w-[12px] h-[12px] rounded-full bg-white shadow-sm transition-transform ${
@@ -1868,12 +1871,12 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             >
               {selectedAccount.accountType}
             </span>
-            <span className="text-[14px] font-semibold leading-[20px] text-white">
+            <span className="text-[14px] font-semibold leading-[20px] text-white tabular-nums">
               {accountMetrics.equity}
             </span>
             {accountMetrics.showPnlInHeader && (
               <span
-                className={`text-[12px] font-semibold leading-[16px] ${
+                className={`text-[12px] font-semibold leading-[16px] tabular-nums ${
                   accountMetrics.pnlPositive ? 'text-[#47cd89]' : 'text-[#f97066]'
                 }`}
               >
@@ -1887,145 +1890,171 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             />
           </button>
 
-          {/* Anchored Account Summary Popover (Exact live step_18_shot_2.png) */}
-          {accountPopoverOpen && (
-            <div
-              role="dialog"
-              aria-label="Account Summary"
-              className="absolute top-[56px] left-[24px] w-[308px] rounded-[16px] bg-[#212b40] border border-white/[0.07] p-[20px] shadow-2xl z-50"
-            >
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  aria-label="Close Account Summary"
-                  onClick={() => setAccountPopoverOpen(false)}
-                  className="w-[24px] h-[24px] rounded-md hover:bg-white/10 text-white flex items-center justify-center cursor-pointer shrink-0"
+          {/* Anchored Account Summary Popover (Exact live step_18_shot_2.png & step_112_shot_1.png: 356px borderless #262f43) */}
+          {accountPopoverOpen &&
+            (() => {
+              const rawPlatform = (selectedAccount.platform || 'MT5').trim();
+              const rawFullLabel = (selectedAccount.fullLabel || '').trim();
+              const platformBadgeLabel = /^mt[45]\s+\S+/i.test(rawPlatform)
+                ? rawPlatform
+                : /^mt[45]\b/i.test(rawFullLabel)
+                  ? rawFullLabel
+                  : rawFullLabel
+                    ? `${rawPlatform} ${rawFullLabel}`
+                    : rawPlatform;
+
+              return (
+                <div
+                  role="dialog"
+                  aria-label="Account Summary"
+                  className="absolute top-[56px] left-[24px] w-[356px] rounded-[16px] bg-[#262f43] p-[24px] shadow-2xl z-50"
                 >
-                  <XClose24Icon className="w-[18px] h-[18px]" />
-                </button>
-              </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      aria-label="Close Account Summary"
+                      onClick={() => setAccountPopoverOpen(false)}
+                      className="w-[24px] h-[24px] rounded-full hover:bg-white/[0.08] text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                    >
+                      <XClose24Icon className="w-[20px] h-[20px]" />
+                    </button>
+                  </div>
 
-              <div className="mt-[4px] flex items-center gap-[6px] flex-wrap">
-                <span
-                  className={`px-[8px] py-[2px] rounded-[6px] text-[11.5px] font-semibold border ${
-                    selectedAccount.accountType === 'Real'
-                      ? 'border-[#17b26a]/70 bg-[#17b26a]/10 text-[#47cd89]'
-                      : 'border-[#f79009]/70 bg-[#f79009]/10 text-[#f79009]'
-                  }`}
-                >
-                  {selectedAccount.accountType}
-                </span>
-                <span className="px-[8px] py-[2px] rounded-[6px] text-[11.5px] font-medium border border-white/[0.18] text-[#cbd5e1]">
-                  {selectedAccount.platform}
-                </span>
-              </div>
-
-              <div className="mt-[10px] text-[16px] font-bold text-white leading-[22px]">
-                {selectedAccount.fullLabel}
-              </div>
-              <button
-                type="button"
-                onClick={handleCopyAccountId}
-                className="mt-[4px] inline-flex items-center gap-[6px] text-[12.5px] text-[#94a3b8] hover:text-white cursor-pointer"
-              >
-                <span>#{selectedAccount.id}</span>
-                <svg viewBox="0 0 16 16" className="w-[13px] h-[13px]" fill="none">
-                  <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
-                  <path d="M10.5 5.5V4C10.5 3.45 10.05 3 9.5 3H4C3.45 3 3 3.45 3 4V9.5C3 10.05 3.45 10.5 4 10.5H5.5" stroke="currentColor" strokeWidth="1.4" />
-                </svg>
-              </button>
-
-              <div className="my-[14px] h-[1px] bg-white/[0.08]" />
-
-              <div className="space-y-[9px] text-[13px]">
-                {[
-                  { label: 'Equity', value: accountMetrics.equity, tone: 'white' as const },
-                  {
-                    label: 'Unrealized P/L',
-                    value: accountMetrics.unrealizedPnl,
-                    tone:
-                      !accountMetrics.showPnlInHeader || accountMetrics.unrealizedPnl === '$0.00'
-                        ? ('white' as const)
-                        : accountMetrics.pnlPositive
-                          ? ('pos' as const)
-                          : ('neg' as const),
-                  },
-                  { label: 'Balance', value: accountMetrics.balance, tone: 'white' as const },
-                  { label: 'Margin', value: accountMetrics.marginPopover, tone: 'white' as const },
-                  { label: 'Free Margin', value: accountMetrics.freeMargin, tone: 'white' as const },
-                  {
-                    label: 'Margin Level',
-                    value: accountMetrics.marginLevel.endsWith('%')
-                      ? `${accountMetrics.marginLevel.slice(0, -1)} %`
-                      : accountMetrics.marginLevel,
-                    tone: 'white' as const,
-                  },
-                  { label: 'Credit', value: accountMetrics.credit, tone: 'white' as const },
-                  { label: 'Leverage', value: selectedAccount.leverage, tone: 'white' as const },
-                ].map((row) => (
-                  <div key={row.label} className="flex items-center justify-between">
-                    <span className="text-[#94a3b8]">{row.label}</span>
+                  <div className="mt-[4px] flex items-center gap-[8px] flex-wrap">
                     <span
-                      className={`font-semibold ${
-                        row.tone === 'pos'
-                          ? 'text-[#47cd89]'
-                          : row.tone === 'neg'
-                            ? 'text-[#f97066]'
-                            : 'text-white'
+                      className={`px-[8px] py-[2px] rounded-[6px] text-[12px] leading-[16px] font-medium border bg-transparent ${
+                        selectedAccount.accountType === 'Real'
+                          ? 'border-[#17b26a] text-[#47cd89]'
+                          : 'border-[#e68a2e] text-[#f79009]'
                       }`}
                     >
-                      {row.value}
+                      {selectedAccount.accountType}
+                    </span>
+                    <span className="px-[8px] py-[2px] rounded-[6px] text-[12px] leading-[16px] font-medium border border-[#94a3b8]/55 bg-transparent text-[#cbd5e1]">
+                      {platformBadgeLabel}
                     </span>
                   </div>
-                ))}
-              </div>
 
-              <div className="mt-[16px] flex flex-col gap-[8px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAccountPopoverOpen(false);
-                    navigate('home');
-                  }}
-                  className="w-full h-[38px] rounded-[8px] bg-white hover:bg-[#f1f5f9] text-[#0f172a] text-[13px] font-semibold flex items-center justify-center gap-[7px] transition-colors cursor-pointer"
-                >
-                  <SlidersIcon className="w-[16px] h-[16px]" />
-                  <span>Manage</span>
-                </button>
+                  <div className="mt-[10px] text-[16px] font-bold text-white leading-[22px]">
+                    {selectedAccount.fullLabel}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyAccountId}
+                    className="mt-[6px] inline-flex items-center gap-[6px] text-[13px] leading-[18px] text-[#94a3b8] hover:text-white cursor-pointer tabular-nums transition-colors"
+                  >
+                    <span>#{selectedAccount.id}</span>
+                    <svg viewBox="0 0 16 16" className="w-[14px] h-[14px]" fill="none">
+                      <rect
+                        x="5.5"
+                        y="5.5"
+                        width="8"
+                        height="8"
+                        rx="1.6"
+                        stroke="currentColor"
+                        strokeWidth="1.35"
+                      />
+                      <path
+                        d="M3.5 10.5H3C2.44772 10.5 2 10.0523 2 9.5V3C2 2.44772 2.44772 2 3 2H9.5C10.0523 2 10.5 2.44772 10.5 3V3.5"
+                        stroke="currentColor"
+                        strokeWidth="1.35"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAccountPopoverOpen(false);
-                    setSelectAccountModalOpen(true);
-                  }}
-                  className="w-full h-[38px] rounded-[8px] border border-white/[0.16] hover:bg-white/[0.06] text-white text-[13px] font-semibold flex items-center justify-center gap-[7px] transition-colors cursor-pointer"
-                >
-                  <svg viewBox="0 0 18 18" className="w-[15px] h-[15px]" fill="none">
-                    <path
-                      d="M4.5 6.5H13.5M13.5 6.5L11 4M13.5 6.5L11 9M13.5 11.5H4.5M4.5 11.5L7 9M4.5 11.5L7 14"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span>Switch Account</span>
-                </button>
+                  <div className="my-[16px] h-[1px] bg-white/[0.08]" />
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAccountPopoverOpen(false);
-                    setRightDrawer('create-account');
-                  }}
-                  className="w-full pt-[4px] text-center text-[13px] font-semibold text-[#2e90fa] hover:text-[#53b1fd] transition-colors cursor-pointer"
-                >
-                  Create New Account
-                </button>
-              </div>
-            </div>
-          )}
+                  <div className="flex flex-col gap-[8px] text-[13.5px] leading-[20px]">
+                    {[
+                      { label: 'Equity', value: accountMetrics.equity, tone: 'white' as const },
+                      {
+                        label: 'Unrealized P/L',
+                        value: accountMetrics.unrealizedPnl,
+                        tone:
+                          !accountMetrics.showPnlInHeader || accountMetrics.unrealizedPnl === '$0.00'
+                            ? ('white' as const)
+                            : accountMetrics.pnlPositive
+                              ? ('pos' as const)
+                              : ('neg' as const),
+                      },
+                      { label: 'Balance', value: accountMetrics.balance, tone: 'white' as const },
+                      { label: 'Margin', value: accountMetrics.marginPopover, tone: 'white' as const },
+                      { label: 'Free Margin', value: accountMetrics.freeMargin, tone: 'white' as const },
+                      {
+                        label: 'Margin Level',
+                        value: accountMetrics.marginLevel.endsWith('%')
+                          ? `${accountMetrics.marginLevel.slice(0, -1)} %`
+                          : accountMetrics.marginLevel,
+                        tone: 'white' as const,
+                      },
+                      { label: 'Credit', value: accountMetrics.credit, tone: 'white' as const },
+                      { label: 'Leverage', value: selectedAccount.leverage, tone: 'white' as const },
+                    ].map((row) => (
+                      <div key={row.label} className="flex items-center justify-between">
+                        <span className="text-[#94a3b8]">{row.label}</span>
+                        <span
+                          className={`font-semibold tabular-nums ${
+                            row.tone === 'pos'
+                              ? 'text-[#47cd89]'
+                              : row.tone === 'neg'
+                                ? 'text-[#f97066]'
+                                : 'text-white'
+                          }`}
+                        >
+                          {row.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-[20px] flex flex-col gap-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountPopoverOpen(false);
+                        navigate('home');
+                      }}
+                      className="w-full h-[42px] rounded-[10px] bg-white hover:bg-[#f1f5f9] text-[#0f172a] text-[14px] font-semibold flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
+                    >
+                      <SlidersIcon className="w-[18px] h-[18px]" />
+                      <span>Manage</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountPopoverOpen(false);
+                        setSelectAccountModalOpen(true);
+                      }}
+                      className="w-full h-[42px] rounded-[10px] border border-[#64758b]/60 hover:bg-white/[0.06] bg-transparent text-white text-[14px] font-semibold flex items-center justify-center gap-[8px] transition-colors cursor-pointer"
+                    >
+                      <svg viewBox="0 0 18 18" className="w-[16px] h-[16px]" fill="none">
+                        <path
+                          d="M3.5 6.5H14.5M14.5 6.5L11.8 3.8M14.5 6.5L11.8 9.2M14.5 11.5H3.5M3.5 11.5L6.2 8.8M3.5 11.5L6.2 14.2"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <span>Switch Account</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountPopoverOpen(false);
+                        setRightDrawer('create-account');
+                      }}
+                      className="mt-[2px] w-full h-[28px] text-center text-[13.5px] font-semibold text-[#2e90fa] hover:text-[#53b1fd] transition-colors cursor-pointer"
+                    >
+                      Create New Account
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
         </div>
 
         {/* Right 3 Header Icons (Exact 24x24 xm-header-buttons with 24px gap & 30x30 verbatim SVGs matching live XM) */}
@@ -2103,12 +2132,12 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           >
             {selectedAccount.accountType}
           </span>
-          <span className="text-[12px] font-semibold text-white">
+          <span className="text-[12px] font-semibold text-white tabular-nums">
             {accountMetrics.equity}
           </span>
           {accountMetrics.showPnlInHeader && (
             <span
-              className={`text-[11px] font-bold ${
+              className={`text-[11px] font-bold tabular-nums ${
                 accountMetrics.pnlPositive ? 'text-[#47cd89]' : 'text-[#f97066]'
               }`}
             >
@@ -2132,17 +2161,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             <div className="flex items-center gap-[14px]">
               {/* Verbatim XM Brand Mark */}
               <div className="flex items-center select-none pr-[2px]">
-                <svg viewBox="0 0 58 20" className="h-[17px] w-auto block" fill="none">
-                  <path d="M1.2 3.2L6.8 10L1.2 16.8H5.1L10.7 10L5.1 3.2H1.2Z" fill="#E51937" />
-                  <path
-                    d="M11.6 3.2L17.4 10L11.4 16.8H16.3L19.9 12.5L23.5 16.8H28.4L22.4 10L28.2 3.2H23.3L19.9 7.3L16.5 3.2H11.6Z"
-                    fill="#FFFFFF"
-                  />
-                  <path
-                    d="M30.4 3.2V16.8H34.5V9.1L38.9 15.6H41.4L45.8 9.1V16.8H49.9V3.2H45.5L40.2 11.1L34.9 3.2H30.4Z"
-                    fill="#FFFFFF"
-                  />
-                </svg>
+                <XmLogoIcon className="w-[48px] h-[28px] block text-white" />
               </div>
 
               <div className="w-[1px] h-[22px] bg-[#253048]" />
@@ -2196,7 +2215,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                             <MarketInstrumentIcon instrument={item} size={20} />
                             <span className="text-[13.5px] truncate">{dSym}</span>
                           </span>
-                          <span className="text-[12.5px] text-[#cbd5e1]">
+                          <span className="text-[12.5px] text-[#cbd5e1] tabular-nums">
                             {formatPrice(item.bid, item.decimals)}
                           </span>
                         </button>
@@ -2323,7 +2342,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   {displaySym}
                 </div>
                 <div className="flex items-center gap-[7px] text-[11px] font-medium leading-[13px] mt-[2px] whitespace-nowrap">
-                  <span className={periodToneClass}>
+                  <span className={`${periodToneClass} tabular-nums`}>
                     {periodAbsStr}
                   </span>
                   <span
@@ -2345,7 +2364,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         />
                       </svg>
                     )}
-                    <span>{periodPctStr}</span>
+                    <span className="tabular-nums">{periodPctStr}</span>
                   </span>
                   <span className="text-[#94a3b8]">
                     {periodLabel}
@@ -2361,11 +2380,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   title="View open positions in Trades"
                   className="ml-[6px] desktop:ml-[8px] h-[33.5px] rounded-full bg-[#1d273a] hover:bg-[#253149] px-[12px] py-[8px] flex items-center gap-[6px] transition-colors cursor-pointer shrink-0"
                 >
-                  <span className="h-[16px] min-w-[16px] px-[4.5px] rounded-[4px] bg-[#717bbc] text-white text-[11px] font-semibold flex items-center justify-center leading-none">
+                  <span className="h-[16px] min-w-[16px] px-[4.5px] rounded-[4px] bg-[#717bbc] text-white text-[11px] font-semibold flex items-center justify-center leading-none tabular-nums">
                     {symbolPositions.length}
                   </span>
                   <span
-                    className={`text-[12px] font-semibold leading-[16px] ${
+                    className={`text-[12px] font-semibold leading-[16px] tabular-nums ${
                       Math.abs(symbolPnlTotal) < 0.005
                         ? 'text-white'
                         : symbolPnlTotal > 0
@@ -2379,7 +2398,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
               )}
             </div>
 
-            {/* Right 4 Verbatim Live XM Instrument Action Icons (gap-xl = 16px, crisp pure white 1.8px stroke) */}
+            {/* Right 4 Verbatim Live XM Instrument Action Icons (gap-xl = 16px, crisp pure white 1.5px stroke) */}
             <div className="flex items-center gap-[16px] text-white shrink-0">
               <button
                 type="button"
@@ -2388,13 +2407,13 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 onClick={() => setSymbolInfoOpen(true)}
                 className="w-[20px] h-[20px] rounded-full flex items-center justify-center text-white hover:opacity-80 transition-opacity cursor-pointer"
               >
-                <svg viewBox="0 0 20 20" className="w-[20px] h-[20px] block" fill="none">
-                  <circle cx="10" cy="10" r="8.25" stroke="currentColor" strokeWidth="1.8" />
-                  <circle cx="10" cy="6.6" r="0.95" fill="currentColor" />
+                <svg viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] block">
+                  <circle cx="10" cy="10" r="8.33" stroke="currentColor" strokeWidth="1.5" />
+                  <circle cx="10" cy="6.5" r="0.85" fill="currentColor" />
                   <path
-                    d="M10 9.6V13.6"
+                    d="M10 9.5V13.8"
                     stroke="currentColor"
-                    strokeWidth="1.8"
+                    strokeWidth="1.5"
                     strokeLinecap="round"
                   />
                 </svg>
@@ -2407,16 +2426,16 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 onClick={() => setPriceAlertOpen(true)}
                 className="w-[20px] h-[20px] rounded-full flex items-center justify-center text-white hover:opacity-80 transition-opacity cursor-pointer"
               >
-                <svg viewBox="0 0 20 20" className="w-[20px] h-[20px] block" fill="none">
+                <svg viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] block">
                   <path
-                    d="M4.6 2.5L2 5.1M15.4 2.5L18 5.1M4.6 16.3L3.1 17.8M15.4 16.3L16.9 17.8"
+                    d="M4.5 2.5L2.1 4.9M15.5 2.5L17.9 4.9M5.2 16.2L3.9 17.5M14.8 16.2L16.1 17.5"
                     stroke="currentColor"
-                    strokeWidth="1.8"
+                    strokeWidth="1.5"
                     strokeLinecap="round"
                   />
-                  <circle cx="10" cy="10.7" r="6.6" stroke="currentColor" strokeWidth="1.8" />
+                  <circle cx="10" cy="10.8" r="6.5" stroke="currentColor" strokeWidth="1.5" />
                   <path
-                    d="M10.625 8.01c0-.283-.28-.513-.625-.513s-.625.23-.625.513v.257c-1.035 0-1.875.688-1.875 1.538 0 .85.84 1.539 1.875 1.539h1.25c.345 0 .625.23.625.512 0 .284-.28.513-.625.513H9.292a.566.566 0 0 1-.48-.238c-.16-.251-.539-.348-.844-.216-.306.132-.424.442-.263.693.299.466.897.787 1.587.787h.083v.256c0 .284.28.513.625.513s.625-.23.625-.513v-.256c1.036 0 1.875-.689 1.875-1.539s-.84-1.538-1.875-1.538h-1.25c-.345 0-.625-.23-.625-.513 0-.283.28-.513.625-.513h1.334c.207 0 .388.096.48.239.16.25.538.347.844.215.305-.131.423-.441.262-.692-.298-.467-.896-.787-1.586-.787h-.084V8.01Z"
+                    d="M10.55 8.2c0-.25-.25-.45-.55-.45s-.55.2-.55.45v.23c-.92 0-1.67.62-1.67 1.38 0 .76.75 1.38 1.67 1.38h1.1c.31 0 .56.21.56.46 0 .25-.25.46-.56.46H9.35a.5.5 0 0 1-.43-.21c-.14-.22-.48-.31-.75-.19-.27.12-.38.39-.23.62.26.41.8.7 1.41.7h.1v.23c0 .25.25.45.55.45s.55-.2.55-.45v-.23c.92 0 1.67-.62 1.67-1.38 0-.76-.75-1.38-1.67-1.38H9.45c-.31 0-.56-.21-.56-.46 0-.25.25-.46.56-.46h1.18c.18 0 .35.09.43.21.14.22.48.31.75.19.27-.12.38-.39.23-.62-.26-.41-.8-.7-1.41-.7h-.08V8.2Z"
                     fill="currentColor"
                   />
                 </svg>
@@ -2439,23 +2458,23 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 }`}
               >
                 {isFav ? (
-                  <svg viewBox="0 0 20 20" className="w-[20px] h-[20px] block" fill="none">
-                    <circle cx="10" cy="10" r="8.25" stroke="currentColor" strokeWidth="1.8" />
+                  <svg viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] block">
+                    <circle cx="10" cy="10" r="8.33" stroke="currentColor" strokeWidth="1.5" />
                     <path
                       d="M6.8 10.2L9 12.4L13.5 7.8"
                       stroke="currentColor"
-                      strokeWidth="1.8"
+                      strokeWidth="1.5"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
                   </svg>
                 ) : (
-                  <svg viewBox="0 0 20 20" className="w-[20px] h-[20px] block" fill="none">
-                    <circle cx="10" cy="10" r="8.25" stroke="currentColor" strokeWidth="1.8" />
+                  <svg viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] block">
+                    <circle cx="10" cy="10" r="8.33" stroke="currentColor" strokeWidth="1.5" />
                     <path
-                      d="M10 6.75V13.25M6.75 10H13.25"
+                      d="M10 6.67V13.33M6.67 10H13.33"
                       stroke="currentColor"
-                      strokeWidth="1.8"
+                      strokeWidth="1.5"
                       strokeLinecap="round"
                     />
                   </svg>
@@ -2474,11 +2493,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 }}
                 className="hidden desktop:flex w-[20px] h-[20px] rounded-full items-center justify-center text-white hover:opacity-80 transition-opacity cursor-pointer"
               >
-                <svg viewBox="0 0 20 20" className="w-[20px] h-[20px] block" fill="none">
+                <svg viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] block">
                   <path
-                    d="M6.8 2.6H4.6C3.49543 2.6 2.6 3.49543 2.6 4.6V6.8M13.2 2.6H15.4C16.5046 2.6 17.4 3.49543 17.4 4.6V6.8M2.6 13.2V15.4C2.6 16.5046 3.49543 17.4 4.6 17.4H6.8M17.4 13.2V15.4C17.4 16.5046 16.5046 17.4 15.4 17.4H13.2"
+                    d="M6.6 2.75H4.25C3.42 2.75 2.75 3.42 2.75 4.25V6.6M13.4 2.75H15.75C16.58 2.75 17.25 3.42 17.25 4.25V6.6M2.75 13.4V15.75C2.75 16.58 3.42 17.25 4.25 17.25H6.6M17.25 13.4V15.75C17.25 16.58 16.58 17.25 15.75 17.25H13.4"
                     stroke="currentColor"
-                    strokeWidth="1.85"
+                    strokeWidth="1.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
@@ -2693,11 +2712,13 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                       }
                     }}
                     ariaLabel="One Click Order"
+                    offBgClass="bg-[#394153]"
+                    className="-mr-[1px]"
                   />
                 </div>
               </div>
 
-              {/* Split SELL / Spread / BUY Selector (Exact 208x52, subtle #29334a border, muted #94a3b8 13px inactive side, exact #35b897->#41c480 green) */}
+              {/* Split SELL / Spread / BUY Selector (Exact 208x52, two 97x42 rounded-[8px] px-[8px] py-[6px] buttons, 10px labels, 12px font-semibold tabular-nums prices) */}
               <div className="relative h-[52px] p-[4px] rounded-[12px] border border-[#29334a] bg-[#0f172a] flex items-center gap-[4px]">
                 <button
                   type="button"
@@ -2706,32 +2727,30 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     direction === 'sell'
                       ? {
                           background:
-                            'linear-gradient(180deg, #d80027 -53.57%, #d24499 275%)',
+                            'linear-gradient(180deg, #c52d41 0%, #c4345a 100%)',
                         }
                       : undefined
                   }
-                  className={`flex-1 h-[42px] px-[10px] py-[5px] rounded-[8px] flex flex-col justify-center items-start transition-colors cursor-pointer ${
+                  className={`flex-1 h-[42px] px-[8px] py-[6px] rounded-[8px] flex flex-col justify-center items-start transition-colors cursor-pointer ${
                     direction === 'sell'
                       ? 'text-white'
                       : 'bg-transparent hover:bg-white/[0.04] text-[#94a3b8]'
                   }`}
                 >
-                  <span className="text-[11px] font-medium leading-[14px] uppercase tracking-[0.01em]">
+                  <span className="text-[10px] font-medium uppercase leading-[14px]">
                     SELL
                   </span>
                   <span
-                    className={
-                      direction === 'sell'
-                        ? 'text-[14px] font-semibold leading-[18px] text-white'
-                        : 'text-[13px] font-medium leading-[18px] text-[#94a3b8]'
-                    }
+                    className={`text-[12px] font-semibold -mt-[2px] leading-[16px] tabular-nums ${
+                      direction === 'sell' ? 'text-white' : 'text-[#94a3b8]'
+                    }`}
                   >
                     {formatPrice(instrument.bid, instrument.decimals)}
                   </span>
                 </button>
 
-                {/* Floating Center Spread Pill (app-spread-badge: h=20, rounded-6px squircle, calibrated #cbd5e1) */}
-                <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 h-[20px] min-w-[30px] px-[6px] rounded-[6px] bg-[#cbd5e1] text-[#0f172a] text-[11.5px] font-bold flex items-center justify-center shadow-sm leading-none">
+                {/* Floating Center Spread Pill (app-spread-badge: h=20, min-w=28, px=5, rounded-6px squircle, #cbd5e1, 11px bold tabular-nums) */}
+                <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 min-w-[28px] px-[5px] h-[20px] rounded-[6px] bg-[#cbd5e1] text-[#0f172a] text-[11px] font-bold tabular-nums flex items-center justify-center shadow-sm leading-none">
                   {formatTicketSpreadBadge(instrument)}
                 </span>
 
@@ -2746,21 +2765,19 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         }
                       : undefined
                   }
-                  className={`flex-1 h-[42px] px-[10px] py-[5px] rounded-[8px] flex flex-col justify-center items-end transition-colors cursor-pointer ${
+                  className={`flex-1 h-[42px] px-[8px] py-[6px] rounded-[8px] flex flex-col justify-center items-end transition-colors cursor-pointer ${
                     direction === 'buy'
                       ? 'text-white'
                       : 'bg-transparent hover:bg-white/[0.04] text-[#94a3b8]'
                   }`}
                 >
-                  <span className="text-[11px] font-medium leading-[14px] uppercase tracking-[0.01em]">
+                  <span className="text-[10px] font-medium uppercase leading-[14px]">
                     BUY
                   </span>
                   <span
-                    className={
-                      direction === 'buy'
-                        ? 'text-[14px] font-semibold leading-[18px] text-white'
-                        : 'text-[13px] font-medium leading-[18px] text-[#94a3b8]'
-                    }
+                    className={`text-[12px] font-semibold -mt-[2px] leading-[16px] tabular-nums ${
+                      direction === 'buy' ? 'text-white' : 'text-[#94a3b8]'
+                    }`}
                   >
                     {formatPrice(instrument.ask, instrument.decimals)}
                   </span>
@@ -2887,13 +2904,13 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                             setTriggerEdited(true);
                             setTriggerPriceInput(e.target.value);
                           }}
-                          className="w-full bg-transparent border-0 outline-none text-[15px] font-medium text-white mt-[2px]"
+                          className="w-full bg-transparent border-0 outline-none text-[15px] font-medium text-white mt-[2px] tabular-nums"
                         />
                       </div>
 
                       <div className="text-[12px] text-[#94a3b8]">
                         Current {direction === 'buy' ? 'Buy' : 'Sell'} Price:{' '}
-                        <span className="text-[#cbd5e1] font-medium">
+                        <span className="text-[#94a3b8] tabular-nums">
                           {formatPrice(activePrice, instrument.decimals)}
                         </span>
                       </div>
@@ -3061,7 +3078,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 </div>
               </div>
 
-              {/* Place Order CTA (Exact 208x62, #35b897->#41c480 active green, #1c4d49 disabled green) */}
+              {/* Place Order CTA (Exact 208x60, #35b897->#41c480 active green, #c52d41->#c4345a active sell, #1c4d49 disabled green) */}
               <div>
                 <button
                   type="button"
@@ -3073,11 +3090,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                           background:
                             direction === 'buy'
                               ? 'linear-gradient(180deg, #35b897 0%, #41c480 100%)'
-                              : 'linear-gradient(180deg, #d80027 -53.57%, #d24499 275%)',
+                              : 'linear-gradient(180deg, #c52d41 0%, #c4345a 100%)',
                         }
                       : undefined
                   }
-                  className={`w-full h-[62px] rounded-[12px] px-[16px] py-[9px] flex items-center justify-between transition-all shadow-sm ${
+                  className={`w-full h-[60px] rounded-[12px] px-[16px] py-[10px] flex items-center justify-between transition-all shadow-sm ${
                     insufficientMargin
                       ? direction === 'buy'
                         ? 'bg-[#1c4d49] text-[#6d9490] cursor-not-allowed'
@@ -3098,7 +3115,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                       Place Order at
                     </span>
                     <span
-                      className={`text-[16px] font-semibold leading-[22px] mt-[1px] ${
+                      className={`text-[16px] font-semibold leading-[22px] tabular-nums ${
                         insufficientMargin
                           ? direction === 'buy'
                             ? 'text-[#739c98]'
@@ -3112,16 +3129,16 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     </span>
                   </div>
                   <svg
-                    viewBox="0 0 20 20"
-                    className={`w-[20px] h-[20px] shrink-0 block ${
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    className={`w-[16px] h-[16px] shrink-0 block ${
                       direction === 'sell' ? 'rotate-90' : ''
                     }`}
-                    fill="none"
                   >
                     <path
-                      d="M4.5 15.5L15.5 4.5M15.5 4.5H7M15.5 4.5V13"
+                      d="M3.5 12.5L12.5 3.5M12.5 3.5H5.75M12.5 3.5V10.25"
                       stroke="currentColor"
-                      strokeWidth="1.75"
+                      strokeWidth="1.6"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -3339,27 +3356,37 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
       <footer className="hidden desktop:flex h-[25px] shrink-0 border-t border-[#253048] bg-[#0f172a] px-[16px] items-center justify-end gap-[10px] text-[11px] font-normal leading-[14px] text-[#94a3b8] select-none whitespace-nowrap overflow-hidden">
         <span>
           Balance:
-          <strong className="ml-[3px] text-white font-medium">{accountMetrics.balance}</strong>
+          <strong className="ml-[3px] text-white font-medium tabular-nums">
+            {accountMetrics.balance}
+          </strong>
         </span>
         <span>
           Equity:
-          <strong className="ml-[3px] text-white font-medium">{accountMetrics.equity}</strong>
+          <strong className="ml-[3px] text-white font-medium tabular-nums">
+            {accountMetrics.equity}
+          </strong>
         </span>
         <span>
           Free Margin:
-          <strong className="ml-[3px] text-white font-medium">{accountMetrics.freeMargin}</strong>
+          <strong className="ml-[3px] text-white font-medium tabular-nums">
+            {accountMetrics.freeMargin}
+          </strong>
         </span>
         <span>
           Margin:
-          <strong className="ml-[3px] text-white font-medium">{accountMetrics.margin}</strong>
+          <strong className="ml-[3px] text-white font-medium tabular-nums">
+            {accountMetrics.margin}
+          </strong>
         </span>
         <span>
           Margin Level:
-          <strong className="ml-[3px] text-white font-medium">{accountMetrics.marginLevel}</strong>
+          <strong className="ml-[3px] text-white font-medium tabular-nums">
+            {accountMetrics.marginLevel}
+          </strong>
         </span>
       </footer>
 
-      {/* === ONE CLICK ORDER CONFIRMATION POPOVER (Matches live step_47_shot_4.png) === */}
+      {/* === ONE CLICK ORDER CONFIRMATION POPOVER (Matches live step_47_shot_4.png: 300px borderless #2f3950, #356fe7 Activate) === */}
       {oneClickConfirmOpen && (
         <div
           role="dialog"
@@ -3370,7 +3397,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="fixed top-[104px] right-[58px] w-[264px] rounded-[16px] bg-[#263044] border border-white/[0.08] p-[20px] shadow-2xl"
+            className="fixed top-[104px] right-[58px] w-[300px] rounded-[12px] bg-[#2f3950] p-[24px] shadow-2xl"
           >
             <h3 className="text-[16px] font-bold text-white m-0 leading-[22px]">
               One Click Order
@@ -3386,7 +3413,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   setOneClickOrder(true);
                   setOneClickConfirmOpen(false);
                 }}
-                className="w-full h-[40px] rounded-[8px] bg-[#3b82f6] hover:bg-[#2563eb] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+                className="w-full h-[40px] rounded-[8px] bg-[#356fe7] hover:bg-[#295fd1] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
               >
                 Activate
               </button>
