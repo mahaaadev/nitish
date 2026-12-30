@@ -1730,13 +1730,6 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
     if (!Number.isFinite(price) || price <= 0) return;
     chartCallbacksRef.current.prefillOrder(price);
   }, []);
-  const nativeHostDynamicCallbacks = useMemo(
-    () => ({
-      onIntervalChange: handleChartIntervalChange,
-      onQuickOrderAtPrice: handleQuickOrderAtPrice,
-    }),
-    [handleChartIntervalChange, handleQuickOrderAtPrice]
-  );
 
   const toggleToolPanel = (panel: Exclude<RightToolPanelId, 'order'>) => {
     if (!ticketCollapsed && rightToolPanel === panel) {
@@ -2496,7 +2489,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 onRemovePriceAlert={removePriceAlert}
                 onSwitchMode={handleSelectChartEngine}
                 onToast={showToast}
-                {...(nativeHostDynamicCallbacks as Record<string, unknown>)}
+                onIntervalChange={handleChartIntervalChange}
+                onQuickOrderAtPrice={handleQuickOrderAtPrice}
               />
             )}
           </div>
