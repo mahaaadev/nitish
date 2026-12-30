@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useAppState } from '../context/AppStateContext';
 import type { TradingAccount } from '../data/dashboardData';
 import type { LeftDrawerId, PageId, RightDrawerId } from '../types/navigation';
 import {
@@ -43,8 +44,12 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
   leftDrawer,
   onSelectTab,
   onOpenSupport,
-  hasOpenPositions = true,
+  hasOpenPositions,
 }) => {
+  const { positions, pendingOrders } = useAppState();
+  const showPortfolioDot =
+    (hasOpenPositions ?? positions.length > 0) || pendingOrders.length > 0;
+
   // Determine active rail icon: left drawer ('more'/'news') or 'traders-club' highlights 'more'
   const effectiveActive: RailTabId =
     leftDrawer === 'more' || leftDrawer === 'news'
@@ -63,7 +68,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
     {
       id: 'portfolio',
       label: 'Portfolio',
-      icon: (a) => <NavPortfolioIcon active={a} hasDot={false} />,
+      icon: (a) => <NavPortfolioIcon active={a} hasDot={showPortfolioDot} />,
     },
     { id: 'copy-trading', label: 'Copy Trading', icon: (a) => <NavCopyTradingIcon active={a} /> },
     { id: 'competitions', label: 'Competitions', icon: (a) => <NavCompetitionsIcon active={a} /> },
@@ -594,8 +599,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activePage,
   leftDrawer,
   onSelectTab,
-  hasOpenPositions = true,
+  hasOpenPositions,
 }) => {
+  const { positions, pendingOrders } = useAppState();
+  const showPortfolioDot =
+    (hasOpenPositions ?? positions.length > 0) || pendingOrders.length > 0;
+
   const currentActive: MobileTabId =
     leftDrawer === 'more' || leftDrawer === 'news'
       ? 'more'
@@ -614,7 +623,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     {
       id: 'portfolio',
       label: 'Portfolio',
-      icon: (a) => <NavPortfolioIcon active={a} hasDot={false} />,
+      icon: (a) => <NavPortfolioIcon active={a} hasDot={showPortfolioDot} />,
     },
     { id: 'more', label: 'More', icon: (a) => <NavMoreIcon active={a} /> },
   ];

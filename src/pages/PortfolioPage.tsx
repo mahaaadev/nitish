@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppState } from '../context/AppStateContext';
 import { applyAccountSpread, useLiveMarketFeed } from '../context/LiveMarketFeedContext';
 import {
@@ -71,7 +71,7 @@ function formatBlotterPnl(val: number): string {
 
 function blotterPnlColorClass(val: number): string {
   if (!Number.isFinite(val) || Math.abs(val) < 0.005) return 'text-white';
-  return val > 0 ? 'text-[#45cb76]' : 'text-[#f97066]';
+  return val > 0 ? 'text-[#47cd89]' : 'text-[#f97066]';
 }
 
 function deriveOrderId(posId: string): string {
@@ -120,17 +120,110 @@ function formatPositionOpenedTimes(posId: string): { localStr: string; serverStr
   };
 }
 
-/* Verbatim 24x24 Sliders / Quantity-Lots Menu Icon from https://my.xm.com/trades/positions */
+/* Verbatim Thin 1.5px-Stroke 24x24 Sliders / Quantity-Lots Menu Icon (hollow circles) from https://my.xm.com/trades/positions */
 const BlotterSliders24Icon: React.FC<{ className?: string }> = ({
   className = 'w-[24px] h-[24px] block',
 }) => (
   <svg viewBox="0 0 24 24" className={className} fill="none">
     <path
-      fillRule="evenodd"
-      clipRule="evenodd"
-      d="M18 6C16.8954 6 16 6.89543 16 8C16 9.10457 16.8954 10 18 10C19.1046 10 20 9.10457 20 8C20 6.89543 19.1046 6 18 6ZM14.126 7C14.5701 5.27477 16.1362 4 18 4C20.2091 4 22 5.79086 22 8C22 10.2091 20.2091 12 18 12C16.1362 12 14.5701 10.7252 14.126 9L3 9C2.44772 9 2 8.55228 2 8C2 7.44772 2.44772 7 3 7L14.126 7ZM6 14C4.89543 14 4 14.8954 4 16C4 17.1046 4.89543 18 6 18C7.10457 18 8 17.1046 8 16C8 14.8954 7.10457 14 6 14ZM2 16C2 13.7909 3.79086 12 6 12C7.86384 12 9.42994 13.2748 9.87398 15L21 15C21.5523 15 22 15.4477 22 16C22 16.5523 21.5523 17 21 17L9.87398 17C9.42994 18.7252 7.86384 20 6 20C3.79086 20 2 18.2091 2 16Z"
-      fill="currentColor"
+      d="M3.5 8.5H14.5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
     />
+    <circle
+      cx="17.25"
+      cy="8.5"
+      r="2.75"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    />
+    <circle
+      cx="6.75"
+      cy="15.5"
+      r="2.75"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    />
+    <path
+      d="M9.5 15.5H20.5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+/* Crisp 24x24 Header Close X Icon matching live XM Trades header */
+const BlotterHeaderClose24Icon: React.FC<{ className?: string }> = ({
+  className = 'w-[24px] h-[24px] block',
+}) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none">
+    <path
+      d="M6 6L18 18M18 6L6 18"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+/* Verbatim Opposing Diagonal Sort Arrows SVG (↙ top-left, ↗ bottom-right) from live XM PnL bar */
+const BlotterSortArrowsIcon: React.FC<{ className?: string }> = ({
+  className = 'w-[18px] h-[18px] block',
+}) => (
+  <svg viewBox="0 0 20 20" className={className} fill="none">
+    <path
+      d="M11.5 3.5L4.5 10.5M4.5 10.5H8.5M4.5 10.5V6.5M8.5 16.5L15.5 9.5M15.5 9.5H11.5M15.5 9.5V13.5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+/* Crisp 14x14 White Close X Icon inside 36x36 #243046 Row Close Circle */
+const BlotterRowClose14Icon: React.FC<{ className?: string }> = ({
+  className = 'w-[14px] h-[14px] block',
+}) => (
+  <svg viewBox="0 0 14 14" className={className} fill="none">
+    <path
+      d="M2.5 2.5L11.5 11.5M11.5 2.5L2.5 11.5"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+/* Crisp Direction Diagonal Arrow (↗ green buy / ↘ red sell) */
+const BlotterDirectionArrow: React.FC<{ isBuy: boolean }> = ({ isBuy }) => (
+  <svg
+    viewBox="0 0 12 12"
+    className={`w-[11px] h-[11px] shrink-0 block ${
+      isBuy ? 'text-[#28b978]' : 'text-[#f04438]'
+    }`}
+    fill="none"
+    aria-hidden="true"
+  >
+    {isBuy ? (
+      <path
+        d="M2.5 9.5L9.5 2.5M9.5 2.5H4.2M9.5 2.5V7.8"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    ) : (
+      <path
+        d="M2.5 2.5L9.5 9.5M9.5 9.5H4.2M9.5 9.5V4.2"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    )}
   </svg>
 );
 
@@ -349,7 +442,7 @@ const ExpandedPositionDetail: React.FC<ExpandedPositionDetailProps> = ({
       <button
         type="button"
         onClick={onCloseTrade}
-        className="w-full h-[40px] rounded-[8px] bg-[#d9385a] hover:bg-[#e64466] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+        className="w-full h-[40px] rounded-[8px] bg-[#e62e5c] hover:bg-[#f03a67] text-white text-[14px] leading-[20px] font-semibold transition-colors cursor-pointer"
       >
         Close Trade: {formatBlotterPnl(pnlNum)}
       </button>
@@ -357,7 +450,7 @@ const ExpandedPositionDetail: React.FC<ExpandedPositionDetailProps> = ({
       <button
         type="button"
         onClick={onShowChart}
-        className="mt-[8px] w-full h-[40px] rounded-[8px] border border-[#3a4660] hover:bg-white/[0.05] bg-transparent text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+        className="mt-[8px] w-full h-[40px] rounded-[8px] border border-[#4c5a75] hover:bg-white/[0.06] bg-transparent text-white text-[14px] leading-[20px] font-semibold transition-colors cursor-pointer"
       >
         Show Chart
       </button>
@@ -434,7 +527,7 @@ const ExpandedPositionDetail: React.FC<ExpandedPositionDetailProps> = ({
               onChange={(e) => setTpInput(e.target.value)}
               placeholder={tpMode === 'price' ? 'Take Profit Level' : 'Take Profit Amount'}
               aria-label="Take Profit Level"
-              className="w-full h-[46px] rounded-[10px] border border-[#3a4660] focus:border-[#2e90fa] bg-transparent px-[12px] text-[13.5px] text-white placeholder-[#8e9bb0] tabular-nums outline-none"
+              className="w-full h-[46px] rounded-[10px] border border-[#4c5a75] focus:border-[#2e90fa] bg-transparent px-[12px] text-[13.5px] text-white placeholder-[#8e9bb0] tabular-nums outline-none"
             />
 
             <div className="flex flex-col gap-[8px]">
@@ -442,10 +535,10 @@ const ExpandedPositionDetail: React.FC<ExpandedPositionDetailProps> = ({
                 type="button"
                 disabled={!canSaveTp}
                 onClick={handleSaveTp}
-                className={`w-full h-[38px] rounded-[8px] text-[13.5px] font-semibold transition-colors ${
+                className={`w-full h-[40px] rounded-[8px] text-[14px] font-semibold transition-colors ${
                   canSaveTp
                     ? 'bg-[#0b7eff] hover:bg-[#258bff] text-white cursor-pointer'
-                    : 'border border-[#334155] bg-transparent text-[#64758b] cursor-not-allowed'
+                    : 'border border-[#3e4a60] bg-transparent text-[#64758b] cursor-not-allowed'
                 }`}
               >
                 Save
@@ -460,7 +553,7 @@ const ExpandedPositionDetail: React.FC<ExpandedPositionDetailProps> = ({
                     setTpInput('');
                   }
                 }}
-                className="w-full h-[38px] rounded-[8px] border border-[#475569] hover:bg-white/[0.05] bg-transparent text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+                className="w-full h-[40px] rounded-[8px] border border-[#4c5a75] hover:bg-white/[0.06] bg-transparent text-white text-[14px] font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -528,7 +621,7 @@ const ExpandedPositionDetail: React.FC<ExpandedPositionDetailProps> = ({
               onChange={(e) => setSlInput(e.target.value)}
               placeholder={slMode === 'price' ? 'Stop Loss Level' : 'Stop Loss Amount'}
               aria-label="Stop Loss Level"
-              className="w-full h-[46px] rounded-[10px] border border-[#3a4660] focus:border-[#2e90fa] bg-transparent px-[12px] text-[13.5px] text-white placeholder-[#8e9bb0] tabular-nums outline-none"
+              className="w-full h-[46px] rounded-[10px] border border-[#4c5a75] focus:border-[#2e90fa] bg-transparent px-[12px] text-[13.5px] text-white placeholder-[#8e9bb0] tabular-nums outline-none"
             />
 
             <div className="flex flex-col gap-[8px]">
@@ -536,10 +629,10 @@ const ExpandedPositionDetail: React.FC<ExpandedPositionDetailProps> = ({
                 type="button"
                 disabled={!canSaveSl}
                 onClick={handleSaveSl}
-                className={`w-full h-[38px] rounded-[8px] text-[13.5px] font-semibold transition-colors ${
+                className={`w-full h-[40px] rounded-[8px] text-[14px] font-semibold transition-colors ${
                   canSaveSl
                     ? 'bg-[#0b7eff] hover:bg-[#258bff] text-white cursor-pointer'
-                    : 'border border-[#334155] bg-transparent text-[#64758b] cursor-not-allowed'
+                    : 'border border-[#3e4a60] bg-transparent text-[#64758b] cursor-not-allowed'
                 }`}
               >
                 Save
@@ -554,7 +647,7 @@ const ExpandedPositionDetail: React.FC<ExpandedPositionDetailProps> = ({
                     setSlInput('');
                   }
                 }}
-                className="w-full h-[38px] rounded-[8px] border border-[#475569] hover:bg-white/[0.05] bg-transparent text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+                className="w-full h-[40px] rounded-[8px] border border-[#4c5a75] hover:bg-white/[0.06] bg-transparent text-white text-[14px] font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -614,12 +707,81 @@ export const PortfolioPage: React.FC = () => {
   const [instrumentFilterOpen, setInstrumentFilterOpen] = useState<boolean>(false);
 
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const tabsScrollRef = useRef<HTMLDivElement | null>(null);
   const tabButtonRefs = useRef<Record<BlotterTab, HTMLButtonElement | null>>({
     open: null,
     pending: null,
     history: null,
     alerts: null,
   });
+  const [tabsThumb, setTabsThumb] = useState<{ widthPct: number; leftPct: number }>({
+    widthPct: 56,
+    leftPct: 0,
+  });
+
+  const syncTabsScrollbar = useCallback(() => {
+    const el = tabsScrollRef.current;
+    if (!el) return;
+    const { scrollLeft, scrollWidth, clientWidth } = el;
+    if (scrollWidth <= clientWidth + 1) {
+      setTabsThumb({ widthPct: 100, leftPct: 0 });
+      return;
+    }
+    const widthPct = Math.max(24, Math.min(100, (clientWidth / scrollWidth) * 100));
+    const maxScroll = scrollWidth - clientWidth;
+    const leftPct = maxScroll > 0 ? (scrollLeft / maxScroll) * (100 - widthPct) : 0;
+    setTabsThumb({ widthPct, leftPct });
+  }, []);
+
+  useEffect(() => {
+    syncTabsScrollbar();
+    const el = tabsScrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => syncTabsScrollbar());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [
+    syncTabsScrollbar,
+    positions.length,
+    pendingOrders.length,
+    priceAlerts.length,
+    blotterCollapsed,
+    activeTab,
+  ]);
+
+  const handleScrollbarTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const scrollEl = tabsScrollRef.current;
+    if (!scrollEl) return;
+    const trackRect = e.currentTarget.getBoundingClientRect();
+    if (trackRect.width <= 0 || scrollEl.scrollWidth <= scrollEl.clientWidth) return;
+    const thumbWidthPx = (tabsThumb.widthPct / 100) * trackRect.width;
+    const thumbLeftPx = (tabsThumb.leftPct / 100) * trackRect.width;
+    const clickX = e.clientX - trackRect.left;
+    const maxThumbLeft = Math.max(1, trackRect.width - thumbWidthPx);
+    const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+
+    const startClientX = e.clientX;
+    let startThumbLeft = thumbLeftPx;
+
+    if (clickX < thumbLeftPx || clickX > thumbLeftPx + thumbWidthPx) {
+      startThumbLeft = Math.max(0, Math.min(maxThumbLeft, clickX - thumbWidthPx / 2));
+      scrollEl.scrollLeft = (startThumbLeft / maxThumbLeft) * maxScroll;
+    }
+
+    const onMove = (ev: PointerEvent) => {
+      const nextLeft = Math.max(
+        0,
+        Math.min(maxThumbLeft, startThumbLeft + (ev.clientX - startClientX))
+      );
+      scrollEl.scrollLeft = (nextLeft / maxThumbLeft) * maxScroll;
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   // Sync sub-route hash (#/trades/positions | orders | history | price-alerts) on load & browser Back/Forward
   useEffect(() => {
@@ -891,8 +1053,8 @@ export const PortfolioPage: React.FC = () => {
         key={pos.id}
         className={
           insideGroup
-            ? 'border-t border-white/[0.06] bg-[#182135]'
-            : `rounded-[14px] bg-[#182135] border transition-colors ${
+            ? 'bg-[#172033]'
+            : `rounded-[12px] bg-[#172033] border transition-colors ${
                 isSelected || isExpanded ? 'border-[#2c3b5a]' : 'border-transparent'
               }`
         }
@@ -908,18 +1070,18 @@ export const PortfolioPage: React.FC = () => {
             }
           }}
           className={`px-[14px] py-[13px] flex items-center justify-between gap-[10px] hover:bg-[#1e2942] transition-colors cursor-pointer ${
-            insideGroup ? '' : 'rounded-[14px]'
+            insideGroup ? '' : 'rounded-[12px]'
           }`}
         >
           <div className="min-w-0">
-            <div className="flex items-center gap-[7px]">
+            <div className="flex items-center gap-[8px]">
               <MarketInstrumentIcon instrument={inst} size={20} />
-              <span className="text-[13.5px] font-medium text-white truncate">{disp}</span>
-            </div>
-            <div className="mt-[4px] flex items-center gap-[5px] text-[12px] text-[#94a3b8] tabular-nums">
-              <span className={isBuy ? 'text-[#28b978]' : 'text-[#f04438]'}>
-                {isBuy ? '↗' : '↘'}
+              <span className="text-[14px] leading-[20px] font-semibold text-white truncate">
+                {disp}
               </span>
+            </div>
+            <div className="mt-[4px] flex items-center gap-[5px] text-[13px] leading-[18px] text-[#94a3b8] tabular-nums">
+              <BlotterDirectionArrow isBuy={isBuy} />
               <span>{volumeStr}</span>
             </div>
           </div>
@@ -941,7 +1103,7 @@ export const PortfolioPage: React.FC = () => {
                 </div>
               )}
               <span
-                className={`text-[13.5px] font-semibold tabular-nums ${blotterPnlColorClass(
+                className={`text-[14px] leading-[20px] font-medium tabular-nums ${blotterPnlColorClass(
                   pnlNum
                 )}`}
               >
@@ -954,16 +1116,9 @@ export const PortfolioPage: React.FC = () => {
               aria-label={`Close ${disp} position`}
               title="Close position"
               onClick={(e) => handleClosePosition(e, pos)}
-              className="w-[32px] h-[32px] rounded-full bg-[#242f47] hover:bg-[#f04438] text-[#e2e8f0] hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-[36px] h-[36px] rounded-full bg-[#243046] hover:bg-[#e62e5c] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
-              <svg viewBox="0 0 16 16" className="w-[12.5px] h-[12.5px]" fill="none">
-                <path
-                  d="M4.2 4.2L11.8 11.8M11.8 4.2L4.2 11.8"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <BlotterRowClose14Icon className="w-[14px] h-[14px] block" />
             </button>
           </div>
         </div>
@@ -991,9 +1146,9 @@ export const PortfolioPage: React.FC = () => {
             mobileView === 'blotter' ? 'flex' : 'hidden desktop:flex'
           } w-full desktop:w-[320px] h-full shrink-0 border-r border-[#253048] bg-[#0f172a] flex-col overflow-hidden select-none relative`}
         >
-          {/* Blotter Header (pt-6px, 56px toolbar, pl-20px pr-20px, gap-16px crisp white right 24x24 icons) */}
-          <div className="pt-[6px] shrink-0">
-            <div className="h-[56px] px-[20px] flex items-center justify-between">
+          {/* Blotter Header (pt-8px, 56px toolbar, px-16px clean alignment with Open Positions pill, gap-16px crisp white right 24x24 icons) */}
+          <div className="pt-[8px] shrink-0">
+            <div className="h-[56px] px-[16px] flex items-center justify-between">
               <h1 className="text-[20px] font-semibold text-white leading-[24px] m-0">
                 Trades
               </h1>
@@ -1018,49 +1173,73 @@ export const PortfolioPage: React.FC = () => {
                   onClick={() => setBlotterCollapsed(true)}
                   className="hidden desktop:flex w-[24px] h-[24px] rounded-full items-center justify-center text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  <XClose24Icon className="w-[24px] h-[24px]" />
+                  <BlotterHeaderClose24Icon className="w-[24px] h-[24px] block" />
                 </button>
               </div>
             </div>
           </div>
 
-          {/* 4 Pill Tabs Bar (px-16px, gap-4px, 32px h, 14px/20px semibold, #6172c8 indigo count badges) */}
-          <div className="px-[16px] pb-[2px] flex items-center gap-[4px] shrink-0 xm-tabs-scrollbar">
-            {(
-              [
-                { id: 'open' as BlotterTab, label: 'Open Positions', count: positions.length },
-                { id: 'pending' as BlotterTab, label: 'Pending Orders', count: pendingOrders.length },
-                { id: 'history' as BlotterTab, label: 'History', count: 0 },
-                { id: 'alerts' as BlotterTab, label: 'Price Alerts', count: priceAlerts.length },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  ref={(el) => {
-                    tabButtonRefs.current[tab.id] = el;
-                  }}
-                  type="button"
-                  onClick={() => handleSelectTab(tab.id)}
-                  className={`h-[32px] px-[16px] rounded-full text-[14px] leading-[20px] font-semibold inline-flex items-center gap-[6px] whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
-                    active
-                      ? 'bg-[#f8f9fd] text-[#0c111d]'
-                      : 'bg-[#94a3b8]/[0.12] hover:bg-[#94a3b8]/[0.18] text-[#94a3b8] hover:text-white'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  {tab.count > 0 && (
-                    <span className="min-w-[20px] h-[18px] px-[6px] rounded-full bg-[#6172c8] text-white text-[11px] font-semibold inline-flex items-center justify-center tabular-nums leading-none">
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          {/* 4 Pill Tabs Bar (px-16px, gap-6px, 32px h, 13.5px/20px semibold, #6172c8 indigo count badges) + Always-Visible 4px Synced Horizontal Scrollbar */}
+          <div className="shrink-0">
+            <div
+              ref={tabsScrollRef}
+              onScroll={syncTabsScrollbar}
+              className="px-[16px] flex items-center gap-[6px] xm-tabs-scrollbar"
+            >
+              {(
+                [
+                  { id: 'open' as BlotterTab, label: 'Open Positions', count: positions.length },
+                  { id: 'pending' as BlotterTab, label: 'Pending Orders', count: pendingOrders.length },
+                  { id: 'history' as BlotterTab, label: 'History', count: 0 },
+                  { id: 'alerts' as BlotterTab, label: 'Price Alerts', count: priceAlerts.length },
+                ] as const
+              ).map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    ref={(el) => {
+                      tabButtonRefs.current[tab.id] = el;
+                    }}
+                    type="button"
+                    onClick={() => handleSelectTab(tab.id)}
+                    className={`h-[32px] px-[15px] rounded-full text-[13.5px] leading-[20px] font-semibold inline-flex items-center gap-[6px] whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                      active
+                        ? 'bg-white text-[#0c111d]'
+                        : 'bg-[#1f283d] hover:bg-[#28334d] text-[#94a3b8] hover:text-white'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {tab.count > 0 && (
+                      <span className="min-w-[20px] h-[18px] px-[6px] rounded-full bg-[#6172c8] text-white text-[11px] font-semibold inline-flex items-center justify-center tabular-nums leading-none">
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Always-Visible 4px Rounded Horizontal Scrollbar Track & Thumb (inset 16px left/right, synced across every OS) */}
+            <div
+              role="scrollbar"
+              aria-label="Trades tabs horizontal scrollbar"
+              aria-orientation="horizontal"
+              aria-valuenow={Math.round(tabsThumb.leftPct)}
+              onPointerDown={handleScrollbarTrackPointerDown}
+              className="mx-[16px] mt-[5px] h-[4px] rounded-full bg-[#232c3f] relative overflow-hidden cursor-pointer select-none"
+            >
+              <div
+                style={{
+                  width: `${tabsThumb.widthPct}%`,
+                  left: `${tabsThumb.leftPct}%`,
+                }}
+                className="absolute top-0 bottom-0 rounded-full bg-[#4b5565] hover:bg-[#5e6a7d] transition-[background-color]"
+              />
+            </div>
           </div>
 
-          {/* Aggregate PnL Header Row (only when Open Positions has trades — matches step_70_shot_1.png & step_70_shot_3.png) */}
+          {/* Aggregate PnL Header Row (only when Open Positions has trades — matches uploaded_media_1 & step_70_shot_3.png) */}
           {activeTab === 'open' && positions.length > 0 && (
             <div className="px-[16px] pt-[12px] pb-[4px] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-[10px]">
@@ -1069,26 +1248,18 @@ export const PortfolioPage: React.FC = () => {
                   aria-label="Sort positions by PnL"
                   title="Sort by PnL"
                   onClick={() => setSortAsc((s) => !s)}
-                  className={`w-[32px] h-[32px] rounded-[8px] border flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`w-[36px] h-[36px] rounded-[8px] border flex items-center justify-center transition-colors cursor-pointer ${
                     sortAsc
                       ? 'border-[#3b82f6] bg-[#1a243b] text-[#60a5fa]'
-                      : 'border-[#263149] bg-[#0f172a] hover:bg-[#182135] text-[#cbd5e1]'
+                      : 'border-[#384459] bg-[#0f172a] hover:bg-[#182135] text-[#e2e8f0]'
                   }`}
                 >
-                  <svg viewBox="0 0 18 18" className="w-[15px] h-[15px]" fill="none">
-                    <path
-                      d="M4.5 10.5L10.5 4.5M10.5 4.5H6.8M10.5 4.5V8.2M13.5 7.5L7.5 13.5M7.5 13.5H11.2M7.5 13.5V9.8"
-                      stroke="currentColor"
-                      strokeWidth="1.4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+                  <BlotterSortArrowsIcon className="w-[18px] h-[18px] block" />
                 </button>
                 <div className="flex flex-col leading-tight">
-                  <span className="text-[11px] text-[#8e9bb0]">PnL</span>
+                  <span className="text-[12px] leading-[16px] text-[#94a3b8]">PnL</span>
                   <span
-                    className={`text-[14.5px] font-bold tabular-nums mt-[1px] ${blotterPnlColorClass(
+                    className={`text-[16px] leading-[20px] font-semibold tabular-nums mt-[1px] ${blotterPnlColorClass(
                       totalOpenPnl
                     )}`}
                   >
@@ -1097,26 +1268,26 @@ export const PortfolioPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Vertical 3-Dots Bulk Close Menu (Exact match to live step_70_shot_3.png) */}
+              {/* Vertical 3-Dots Bulk Close Menu (Exact match to uploaded_media_1 & step_70_shot_3.png) */}
               <div className="relative" ref={menuRef}>
                 <button
                   type="button"
                   aria-label="Position options"
                   aria-expanded={menuOpen}
                   onClick={() => setMenuOpen((o) => !o)}
-                  className="w-[32px] h-[32px] rounded-[8px] border border-[#263149] bg-[#0f172a] hover:bg-[#182135] text-[#cbd5e1] flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-[36px] h-[36px] rounded-[8px] border border-[#384459] bg-[#0f172a] hover:bg-[#182135] text-[#e2e8f0] flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  <svg viewBox="0 0 18 18" className="w-[15px] h-[15px]" fill="currentColor">
-                    <circle cx="9" cy="4.5" r="1.2" />
-                    <circle cx="9" cy="9" r="1.2" />
-                    <circle cx="9" cy="13.5" r="1.2" />
+                  <svg viewBox="0 0 18 18" className="w-[16px] h-[16px] block" fill="currentColor">
+                    <circle cx="9" cy="4.25" r="1.25" />
+                    <circle cx="9" cy="9" r="1.25" />
+                    <circle cx="9" cy="13.75" r="1.25" />
                   </svg>
                 </button>
 
                 {menuOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 top-[38px] w-[264px] rounded-[14px] bg-[#141c2e] border border-[#232e45] shadow-2xl overflow-hidden z-50"
+                    className="absolute right-0 top-[42px] w-[264px] rounded-[14px] bg-[#141c2e] border border-[#232e45] shadow-2xl overflow-hidden z-50"
                   >
                     <button
                       type="button"
@@ -1255,7 +1426,7 @@ export const PortfolioPage: React.FC = () => {
                       return (
                         <div
                           key={group.displaySymbol}
-                          className="rounded-[14px] bg-[#182135] overflow-hidden"
+                          className="rounded-[12px] bg-[#172033] overflow-hidden"
                         >
                           <button
                             type="button"
@@ -1267,9 +1438,9 @@ export const PortfolioPage: React.FC = () => {
                             }
                             className="w-full px-[14px] py-[14px] flex items-center justify-between gap-[10px] hover:bg-[#1e2942] transition-colors cursor-pointer text-left"
                           >
-                            <div className="flex items-center gap-[7px] min-w-0">
+                            <div className="flex items-center gap-[8px] min-w-0">
                               <MarketInstrumentIcon instrument={inst} size={20} />
-                              <span className="text-[13.5px] font-medium text-white truncate max-w-[104px]">
+                              <span className="text-[14px] leading-[20px] font-semibold text-white truncate max-w-[110px]">
                                 {group.displaySymbol}
                               </span>
                               <span className="min-w-[22px] h-[18px] px-[6px] rounded-full bg-[#6172c8] text-white text-[11px] font-semibold inline-flex items-center justify-center tabular-nums leading-none shrink-0">
@@ -1279,7 +1450,7 @@ export const PortfolioPage: React.FC = () => {
 
                             <div className="flex items-center gap-[10px] shrink-0">
                               <span
-                                className={`text-[13.5px] font-semibold tabular-nums ${blotterPnlColorClass(
+                                className={`text-[14px] leading-[20px] font-medium tabular-nums ${blotterPnlColorClass(
                                   group.totalPnl
                                 )}`}
                               >
@@ -1295,24 +1466,31 @@ export const PortfolioPage: React.FC = () => {
 
                           {isGroupExpanded && (
                             <>
-                              <div className="px-[14px] pb-[14px] pt-[2px] flex flex-col">
+                              <div className="px-[14px] pb-[10px] pt-[2px] flex flex-col">
                                 <button
                                   type="button"
                                   onClick={(e) => handleCloseSymbolGroup(e, group)}
-                                  className="w-full h-[40px] rounded-[8px] bg-[#d9385a] hover:bg-[#e64466] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+                                  className="w-full h-[40px] rounded-[8px] bg-[#e62e5c] hover:bg-[#f03a67] text-white text-[14px] leading-[20px] font-semibold transition-colors cursor-pointer"
                                 >
                                   Close All Trades: {formatBlotterPnl(group.totalPnl)}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleShowChart(group.rawSymbol)}
-                                  className="mt-[8px] w-full h-[40px] rounded-[8px] border border-[#3a4660] hover:bg-white/[0.05] bg-transparent text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+                                  className="mt-[8px] w-full h-[40px] rounded-[8px] border border-[#4c5a75] hover:bg-white/[0.06] bg-transparent text-white text-[14px] leading-[20px] font-semibold transition-colors cursor-pointer"
                                 >
                                   Show Chart
                                 </button>
                               </div>
 
-                              {group.items.map((pos) => renderIndividualPositionRow(pos, true))}
+                              {group.items.map((pos, idx) => (
+                                <React.Fragment key={pos.id}>
+                                  {idx > 0 && (
+                                    <div className="mx-[14px] h-[1px] bg-[#263147]" />
+                                  )}
+                                  {renderIndividualPositionRow(pos, true)}
+                                </React.Fragment>
+                              ))}
                             </>
                           )}
                         </div>
@@ -1341,19 +1519,17 @@ export const PortfolioPage: React.FC = () => {
                         <div
                           key={ord.id}
                           onClick={() => handleShowChart(ord.symbol)}
-                          className="rounded-[14px] bg-[#182135] hover:bg-[#1e2942] px-[14px] py-[13px] flex items-center justify-between gap-[10px] cursor-pointer transition-colors"
+                          className="rounded-[12px] bg-[#172033] hover:bg-[#1e2942] px-[14px] py-[13px] flex items-center justify-between gap-[10px] cursor-pointer transition-colors"
                         >
                           <div className="min-w-0">
-                            <div className="flex items-center gap-[7px]">
+                            <div className="flex items-center gap-[8px]">
                               <MarketInstrumentIcon instrument={inst} size={20} />
-                              <span className="text-[13.5px] font-medium text-white truncate">
+                              <span className="text-[14px] leading-[20px] font-semibold text-white truncate">
                                 {disp}
                               </span>
                             </div>
-                            <div className="mt-[4px] flex items-center gap-[5px] text-[12px] text-[#94a3b8] tabular-nums">
-                              <span className={isBuy ? 'text-[#28b978]' : 'text-[#f04438]'}>
-                                {isBuy ? '↗' : '↘'}
-                              </span>
+                            <div className="mt-[4px] flex items-center gap-[5px] text-[13px] leading-[18px] text-[#94a3b8] tabular-nums">
+                              <BlotterDirectionArrow isBuy={isBuy} />
                               <span>
                                 {formatPositionVolume(
                                   ord.quantityFull,
@@ -1365,7 +1541,7 @@ export const PortfolioPage: React.FC = () => {
                           </div>
 
                           <div className="flex items-center gap-[12px] shrink-0">
-                            <span className="text-[13.5px] font-semibold text-white tabular-nums">
+                            <span className="text-[14px] leading-[20px] font-semibold text-white tabular-nums">
                               {ord.triggerPrice}
                             </span>
                             <button
@@ -1376,16 +1552,9 @@ export const PortfolioPage: React.FC = () => {
                                 e.stopPropagation();
                                 setPendingCancelTarget(ord);
                               }}
-                              className="w-[32px] h-[32px] rounded-full bg-[#242f47] hover:bg-[#f04438] text-[#e2e8f0] hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                              className="w-[36px] h-[36px] rounded-full bg-[#243046] hover:bg-[#e62e5c] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
                             >
-                              <svg viewBox="0 0 16 16" className="w-[12.5px] h-[12.5px]" fill="none">
-                                <path
-                                  d="M4.2 4.2L11.8 11.8M11.8 4.2L4.2 11.8"
-                                  stroke="currentColor"
-                                  strokeWidth="1.75"
-                                  strokeLinecap="round"
-                                />
-                              </svg>
+                              <BlotterRowClose14Icon className="w-[14px] h-[14px] block" />
                             </button>
                           </div>
                         </div>
@@ -1409,26 +1578,18 @@ export const PortfolioPage: React.FC = () => {
                         type="button"
                         aria-label="Sort closed trades by PnL"
                         onClick={() => setHistorySortAsc((s) => !s)}
-                        className={`w-[32px] h-[32px] rounded-[8px] border flex items-center justify-center transition-colors cursor-pointer ${
+                        className={`w-[36px] h-[36px] rounded-[8px] border flex items-center justify-center transition-colors cursor-pointer ${
                           historySortAsc
                             ? 'border-[#3b82f6] bg-[#1a243b] text-[#60a5fa]'
-                            : 'border-[#263149] bg-[#0f172a] hover:bg-[#182135] text-[#cbd5e1]'
+                            : 'border-[#384459] bg-[#0f172a] hover:bg-[#182135] text-[#e2e8f0]'
                         }`}
                       >
-                        <svg viewBox="0 0 18 18" className="w-[15px] h-[15px]" fill="none">
-                          <path
-                            d="M4.5 10.5L10.5 4.5M10.5 4.5H6.8M10.5 4.5V8.2M13.5 7.5L7.5 13.5M7.5 13.5H11.2M7.5 13.5V9.8"
-                            stroke="currentColor"
-                            strokeWidth="1.4"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
+                        <BlotterSortArrowsIcon className="w-[18px] h-[18px] block" />
                       </button>
                       <div className="flex flex-col leading-tight">
-                        <span className="text-[11px] text-[#8e9bb0]">PnL</span>
+                        <span className="text-[12px] leading-[16px] text-[#94a3b8]">PnL</span>
                         <span
-                          className={`text-[14.5px] font-bold tabular-nums mt-[1px] ${blotterPnlColorClass(
+                          className={`text-[16px] leading-[20px] font-semibold tabular-nums mt-[1px] ${blotterPnlColorClass(
                             totalHistoryPnl
                           )}`}
                         >
@@ -1440,7 +1601,7 @@ export const PortfolioPage: React.FC = () => {
                     {/* Date-Grouped Closed Rows (e.g. "December 26", "December 20") */}
                     {dateGroupedHistory.map((grp) => (
                       <div key={grp.label} className="mt-[8px]">
-                        <div className="text-[13.5px] font-semibold text-white mb-[8px]">
+                        <div className="text-[14px] leading-[20px] font-semibold text-white mb-[8px]">
                           {grp.label}
                         </div>
                         <div className="space-y-[8px]">
@@ -1458,26 +1619,20 @@ export const PortfolioPage: React.FC = () => {
                                     curr === item.id ? null : item.id
                                   );
                                 }}
-                                className="rounded-[14px] bg-[#182135] hover:bg-[#1e2942] px-[14px] py-[13px] cursor-pointer transition-colors"
+                                className="rounded-[12px] bg-[#172033] hover:bg-[#1e2942] px-[14px] py-[13px] cursor-pointer transition-colors"
                               >
                                 <div className="flex items-center justify-between gap-[10px]">
                                   <div className="min-w-0">
-                                    <div className="flex items-center gap-[7px]">
+                                    <div className="flex items-center gap-[8px]">
                                       <MarketInstrumentIcon instrument={inst} size={20} />
-                                      <span className="text-[13.5px] font-medium text-white truncate">
+                                      <span className="text-[14px] leading-[20px] font-semibold text-white truncate">
                                         {disp}
                                       </span>
                                     </div>
-                                    <div className="mt-[4px] flex items-center gap-[5px] text-[12px] text-[#94a3b8] tabular-nums">
-                                      <span
-                                        className={
-                                          item.direction === 'buy'
-                                            ? 'text-[#28b978]'
-                                            : 'text-[#f04438]'
-                                        }
-                                      >
-                                        {item.direction === 'buy' ? '↗' : '↘'}
-                                      </span>
+                                    <div className="mt-[4px] flex items-center gap-[5px] text-[13px] leading-[18px] text-[#94a3b8] tabular-nums">
+                                      <BlotterDirectionArrow
+                                        isBuy={item.direction === 'buy'}
+                                      />
                                       <span>
                                         {formatPositionVolume(
                                           item.quantity,
@@ -1489,7 +1644,7 @@ export const PortfolioPage: React.FC = () => {
                                   </div>
 
                                   <span
-                                    className={`text-[13.5px] font-semibold tabular-nums shrink-0 ${blotterPnlColorClass(
+                                    className={`text-[14px] leading-[20px] font-medium tabular-nums shrink-0 ${blotterPnlColorClass(
                                       pnlNum
                                     )}`}
                                   >
@@ -1554,12 +1709,12 @@ export const PortfolioPage: React.FC = () => {
                         <div
                           key={al.id}
                           onClick={() => handleShowChart(al.symbol)}
-                          className="rounded-[14px] bg-[#182135] hover:bg-[#1e2942] px-[14px] py-[13px] flex items-center justify-between gap-[10px] cursor-pointer transition-colors"
+                          className="rounded-[12px] bg-[#172033] hover:bg-[#1e2942] px-[14px] py-[13px] flex items-center justify-between gap-[10px] cursor-pointer transition-colors"
                         >
                           <div className="min-w-0">
-                            <div className="flex items-center gap-[7px]">
+                            <div className="flex items-center gap-[8px]">
                               <MarketInstrumentIcon instrument={inst} size={20} />
-                              <span className="text-[13.5px] font-medium text-white truncate">
+                              <span className="text-[14px] leading-[20px] font-semibold text-white truncate">
                                 {disp}
                               </span>
                               <span
@@ -1572,7 +1727,7 @@ export const PortfolioPage: React.FC = () => {
                                 {al.side}
                               </span>
                             </div>
-                            <div className="mt-[4px] text-[12px] text-[#8e9bb0] tabular-nums">
+                            <div className="mt-[4px] text-[13px] leading-[18px] text-[#8e9bb0] tabular-nums">
                               Target:{' '}
                               <span className="text-white font-semibold">{al.targetPrice}</span>
                             </div>
@@ -1587,16 +1742,9 @@ export const PortfolioPage: React.FC = () => {
                               removePriceAlert(al.id);
                               showToast(`Removed price alert on ${disp}`);
                             }}
-                            className="w-[32px] h-[32px] rounded-full bg-[#242f47] hover:bg-[#f04438] text-[#e2e8f0] hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                            className="w-[36px] h-[36px] rounded-full bg-[#243046] hover:bg-[#e62e5c] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
                           >
-                            <svg viewBox="0 0 16 16" className="w-[12.5px] h-[12.5px]" fill="none">
-                              <path
-                                d="M4.2 4.2L11.8 11.8M11.8 4.2L4.2 11.8"
-                                stroke="currentColor"
-                                strokeWidth="1.75"
-                                strokeLinecap="round"
-                              />
-                            </svg>
+                            <BlotterRowClose14Icon className="w-[14px] h-[14px] block" />
                           </button>
                         </div>
                       );
@@ -1877,7 +2025,7 @@ export const PortfolioPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPendingCancelTarget(null)}
-                className="w-full h-[46px] rounded-[10px] border border-[#475569] hover:bg-white/[0.05] bg-transparent text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                className="w-full h-[46px] rounded-[10px] border border-[#4c5a75] hover:bg-white/[0.06] bg-transparent text-white text-[14px] font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>

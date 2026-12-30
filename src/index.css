@@ -105,26 +105,27 @@
   border-radius: 9999px;
 }
 
-/* Horizontal Slim Scrollbar for Blotter Filter Pill Tabs (matches live XM desktop-container-scrollbar) */
+/* Horizontal Tab Strip Container — Native Scrollbar Hidden (paired with always-visible 4px synced custom scrollbar below) */
 .xm-tabs-scrollbar {
-  overflow-x: scroll;
+  overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.35) rgba(148, 163, 184, 0.08);
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 .xm-tabs-scrollbar::-webkit-scrollbar {
-  height: 4px;
+  display: none;
+  width: 0;
+  height: 0;
 }
 
-.xm-tabs-scrollbar::-webkit-scrollbar-track {
-  background: rgba(148, 163, 184, 0.08);
-  border-radius: 9999px;
-}
-
-.xm-tabs-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.35);
-  border-radius: 9999px;
+/* Left Sidebar Trades Briefcase Open-Positions Indicator Dot (exact live XM top-right offset & #6f7acb RGB) */
+aside[aria-label='Primary Sidebar Navigation'] button[aria-label='Portfolio'] > div > span {
+  top: -5px;
+  right: -6px;
+  width: 7px;
+  height: 7px;
+  background-color: #6f7acb;
 }
 
 .no-scrollbar {
