@@ -1,13 +1,13 @@
 /* ==========================================================================
-   XM Dark Theme (#0f172a / #2a354d) Custom CSS for TradingView Charting Library v27
+   XM Dark Theme (#0f172a / #212e44) Custom CSS for TradingView Charting Library v27
    Matches live my.xm.com/markets 1:1 pixel-for-pixel
    ========================================================================== */
 
 :root:not(.theme-light),
 html.theme-dark {
   --tv-color-pane-background: #0f172a !important;
-  /* Signature 4px TradingView platform splitter gutter & bottom-bar border matching live XM #2a354d */
-  --tv-color-platform-background: #2a354d !important;
+  /* Signature 4px TradingView platform splitter gutter & bottom-bar border matching live XM #212e44 (RGB 33, 46, 68) */
+  --tv-color-platform-background: #212e44 !important;
   --tv-color-toolbar-divider-background: #434958 !important;
   --tv-color-toolbar-button-text: #e2e8f0 !important;
   --tv-color-toolbar-button-text-hover: #ffffff !important;
@@ -15,12 +15,12 @@ html.theme-dark {
   --tv-color-toolbar-button-background-expanded: #1c273d !important;
   --tv-color-toolbar-button-background-clicked: #253350 !important;
   --tv-color-toolbar-button-text-clicked: #ffffff !important;
-  --tv-color-toolbar-button-text-active: #3b82f6 !important;
-  --tv-color-toolbar-button-text-active-hover: #60a5fa !important;
+  --tv-color-toolbar-button-text-active: #2962ff !important;
+  --tv-color-toolbar-button-text-active-hover: #5384ff !important;
   --tv-color-toolbar-toggle-button-background-active: #2962ff !important;
   --tv-color-toolbar-toggle-button-background-active-hover: #1e53e5 !important;
   --tv-color-toolbar-save-layout-loader: #2962ff !important;
-  --tv-color-item-active-text: #3b82f6 !important;
+  --tv-color-item-active-text: #2962ff !important;
 
   --tv-color-popup-background: #182135 !important;
   --tv-color-popup-element-text: #e2e8f0 !important;
@@ -28,7 +28,7 @@ html.theme-dark {
   --tv-color-popup-element-background-hover: #232f48 !important;
   --tv-color-popup-element-background-active: #2962ff !important;
   --tv-color-popup-element-text-active: #ffffff !important;
-  --tv-color-popup-element-divider-background: #2a354d !important;
+  --tv-color-popup-element-divider-background: #212e44 !important;
   --tv-color-popup-element-secondary-text: #94a3b8 !important;
   --tv-color-popup-element-hint-text: #64758b !important;
   --tv-color-popup-element-toolbox-text: #94a3b8 !important;
@@ -73,7 +73,7 @@ html.theme-dark .chart-controls-bar [class*="separator-"] {
 html.theme-dark [class*="price-axis-currency-label-wrapper"] [class*="price-axis-currency-label"],
 html.theme-dark [class*="priceScaleModeButtons__button"] {
   background-color: #131c31 !important;
-  border-color: #2a354d !important;
+  border-color: #212e44 !important;
 }
 
 html.theme-dark [class*="priceScaleModeButtons__button"]:hover {

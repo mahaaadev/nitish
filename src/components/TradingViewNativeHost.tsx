@@ -24,7 +24,7 @@ const CL_SAVED_CHARTS_KEY = 'xm_tv_cl_saved_charts_v1';
 
 const XM_TV_CSS_VARS: Record<string, string> = {
   '--tv-color-pane-background': '#0f172a',
-  '--tv-color-platform-background': '#2a354d',
+  '--tv-color-platform-background': '#212e44',
   '--tv-color-toolbar-divider-background': '#434958',
   '--tv-color-toolbar-button-text': '#e2e8f0',
   '--tv-color-toolbar-button-text-hover': '#ffffff',
@@ -486,6 +486,8 @@ interface TvPositionLineApi {
   onClose?: (cb: () => void) => TvPositionLineApi;
   onModify?: (cb: () => void) => TvPositionLineApi;
   onReverse?: (cb: () => void) => TvPositionLineApi;
+  _xmOnTp?: () => void;
+  _xmOnSl?: () => void;
   remove: () => void;
 }
 
@@ -516,8 +518,12 @@ interface TvOrderLineApi {
 
 interface TvActiveChartApi {
   symbol?: () => string;
+  resolution?: () => string;
   setSymbol?: (sym: string, cb?: () => void) => void;
   onSymbolChanged?: () => { subscribe: (ctx: null, cb: () => void) => void };
+  onIntervalChanged?: () => {
+    subscribe: (ctx: null, cb: (interval: string) => void) => void;
+  };
   createPositionLine?: () => TvPositionLineApi;
   createOrderLine?: () => TvOrderLineApi;
 }
@@ -527,6 +533,18 @@ interface TvWidgetInstance {
   onChartReady?: (cb: () => void) => void;
   setCSSCustomProperty?: (name: string, value: string) => void;
   applyOverrides?: (overrides: Record<string, unknown>) => void;
+  setTimeFrame?: (tf: {
+    val: { type: 'period-back'; value: string };
+    res: string;
+  }) => void;
+  subscribe?: (
+    event: string,
+    cb: (params: { price?: number; symbol?: string | null }) => void
+  ) => void;
+  unsubscribe?: (
+    event: string,
+    cb: (params: { price?: number; symbol?: string | null }) => void
+  ) => void;
   activeChart?: () => TvActiveChartApi;
 }
 
@@ -586,9 +604,11 @@ function ensureHostedTvJsLoaded(): Promise<TvWidgetConstructor | null> {
   return tvJsPromise;
 }
 
+const CL_CACHE_BUST = 'v=20261230v2';
+
 const SELF_HOSTED_CANDIDATE_PATHS = [
-  '/charting_library/charting_library.standalone.js',
-  '/charting_library/charting_library.js',
+  `/charting_library/charting_library.standalone.js?${CL_CACHE_BUST}`,
+  `/charting_library/charting_library.js?${CL_CACHE_BUST}`,
 ];
 
 async function probeSelfHostedChartingLibrary(): Promise<string | null> {
@@ -637,6 +657,8 @@ export interface TradingViewNativeHostProps {
   instrument: MarketInstrument;
   showQuickOverlay?: boolean;
   onQuickOrder?: (side: 'buy' | 'sell') => void;
+  onQuickOrderAtPrice?: (price: number) => void;
+  onIntervalChange?: (interval: string) => void;
   positionOverlay?: {
     entryPrice: number;
     label: string;
@@ -676,6 +698,8 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   instrument,
   showQuickOverlay = false,
   onQuickOrder,
+  onQuickOrderAtPrice,
+  onIntervalChange,
   positionOverlay,
   extraPriceLines = [],
   symbolPositions = [],
@@ -702,6 +726,14 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   getInstrumentRef.current = getInstrument;
   const onSelectInstrumentRef = useRef(onSelectInstrument);
   onSelectInstrumentRef.current = onSelectInstrument;
+  const onQuickOrderAtPriceRef = useRef(onQuickOrderAtPrice);
+  onQuickOrderAtPriceRef.current = onQuickOrderAtPrice;
+  const onIntervalChangeRef = useRef(onIntervalChange);
+  onIntervalChangeRef.current = onIntervalChange;
+  const onToastRef = useRef(onToast);
+  onToastRef.current = onToast;
+  const activeInstrumentRef = useRef(instrument);
+  activeInstrumentRef.current = instrument;
   const initialSymbolRef = useRef(instrument.symbol);
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing-sdk' | 'error'>('loading');
@@ -712,6 +744,18 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   const lastHistoryBarRef = useRef<Map<string, TvBar>>(new Map());
   const widgetInstanceRef = useRef<TvWidgetInstance | null>(null);
   const drawnLinesRef = useRef<{ remove: () => void }[]>([]);
+  const posLinesMapRef = useRef<
+    Map<
+      string,
+      {
+        pLine: TvPositionLineApi;
+        tpLine?: TvOrderLineApi;
+        slLine?: TvOrderLineApi;
+      }
+    >
+  >(new Map());
+  const prevLineSyncRevRef = useRef<number>(lineSyncRevision);
+  const prevSymbolForLinesRef = useRef<string>(instrument.symbol);
 
   const tvLiveSymbol = useMemo(() => mapXmInstrumentToTvSymbol(instrument), [instrument]);
 
@@ -942,6 +986,18 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
         tzCleanup();
         tzCleanup = null;
       }
+      posLinesMapRef.current.forEach((entry) => {
+        try {
+          entry.pLine.remove();
+        } catch {}
+        try {
+          entry.tpLine?.remove();
+        } catch {}
+        try {
+          entry.slLine?.remove();
+        } catch {}
+      });
+      posLinesMapRef.current.clear();
       drawnLinesRef.current.forEach((l) => {
         try {
           l.remove();
@@ -986,7 +1042,8 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
         const widget = new SdkWidget({
           autosize: true,
           symbol: initialSymbolRef.current,
-          interval: '15',
+          interval: '1',
+          timeframe: '1H',
           container: containerId,
           container_id: containerId,
           datafeed: buildXmDatafeed(),
@@ -995,7 +1052,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           timezone: 'Europe/Athens',
           theme: 'dark',
           toolbar_bg: '#0f172a',
-          custom_css_url: '/charting_library/xm-theme.css',
+          custom_css_url: `/charting_library/xm-theme.css?${CL_CACHE_BUST}`,
           loading_screen: {
             backgroundColor: '#0f172a',
             foregroundColor: '#2962ff',
@@ -1015,12 +1072,16 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             'show_object_tree',
             'hide_object_tree_and_price_scale_exchange_label',
             'display_market_status',
+            // Hide floating [- + < > reset] navigation overlay on chart hover (matches live my.xm.com)
+            'control_bar',
           ],
           enabled_features: [
             'study_templates',
             'header_compare',
             'side_toolbar_in_fullscreen_mode',
             'header_in_fullscreen_mode',
+            // Native (+) quick-order circle button next to crosshair price badge on right price scale
+            'chart_crosshair_menu',
           ],
           time_frames: [
             { text: '1h', resolution: '1', description: '1 Hour', title: '1H' },
@@ -1113,6 +1174,40 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
               getInstrumentRef.current(clean) ?? findInstrumentBySymbol(clean);
             if (matched && onSelectInstrumentRef.current) {
               onSelectInstrumentRef.current(matched);
+            }
+          });
+
+          // Activate default 1H range highlight in bottom toolbar on initial 1m chart load (matching live my.xm.com)
+          try {
+            widget.setTimeFrame?.({
+              val: { type: 'period-back', value: '1H' },
+              res: '1',
+            });
+          } catch {
+            // ignore
+          }
+
+          // Report initial & live interval changes to parent workspace (• 1 Hour on 1/5, • 1 Day on 15+)
+          const initRes = chart?.resolution?.() || '1';
+          onIntervalChangeRef.current?.(String(initRes));
+          chart?.onIntervalChanged?.()?.subscribe(null, (nextInterval: string) => {
+            if (nextInterval) {
+              onIntervalChangeRef.current?.(String(nextInterval));
+            }
+          });
+
+          // Wire crosshair (+) quick-order circle button on right price scale
+          widget.subscribe?.('onPlusClick', (params) => {
+            const rawPx = params?.price;
+            if (typeof rawPx !== 'number' || !Number.isFinite(rawPx) || rawPx <= 0) return;
+            const curInst = activeInstrumentRef.current;
+            const rounded = Number(rawPx.toFixed(curInst.decimals));
+            if (onQuickOrderAtPriceRef.current) {
+              onQuickOrderAtPriceRef.current(rounded);
+            } else {
+              onToastRef.current?.(
+                `Order price selected: ${formatPrice(rounded, curInst.decimals)}`
+              );
             }
           });
 
@@ -1245,6 +1340,27 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     const chart = widgetInstanceRef.current?.activeChart?.();
     if (!chart) return;
 
+    const forceRecreate =
+      prevLineSyncRevRef.current !== lineSyncRevision ||
+      prevSymbolForLinesRef.current.toLowerCase() !== instrument.symbol.toLowerCase();
+    prevLineSyncRevRef.current = lineSyncRevision;
+    prevSymbolForLinesRef.current = instrument.symbol;
+
+    if (forceRecreate) {
+      posLinesMapRef.current.forEach((entry) => {
+        try {
+          entry.pLine.remove();
+        } catch {}
+        try {
+          entry.tpLine?.remove();
+        } catch {}
+        try {
+          entry.slLine?.remove();
+        } catch {}
+      });
+      posLinesMapRef.current.clear();
+    }
+
     drawnLinesRef.current.forEach((l) => {
       try {
         l.remove();
@@ -1291,10 +1407,13 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
 
     // 1. Live Open Positions matching live my.xm.com 1:1 (step_56_shot_1, step_64_shot_3, step_66_shot_2, step_104_shot_1):
     //    BUY = Royal Blue (#2962ff), SELL = Red (#ef5350) with signed "-1,000", solid 1px full-width line
+    //    Update existing PositionLine / TP / SL primitives IN PLACE across live 130ms ticks so hover [ TP | SL ] and drags never flicker!
+    const activePosIds = new Set<string>();
     if (symbolPositions.length > 0 && chart.createPositionLine) {
       for (const pos of symbolPositions) {
         const entry = pos.entryPrice;
         if (typeof entry !== 'number' || !Number.isFinite(entry) || entry <= 0) continue;
+        activePosIds.add(pos.id);
         try {
           const isBuy = pos.direction === 'buy';
           const sideAccent = isBuy ? '#2962ff' : '#ef5350';
@@ -1304,35 +1423,90 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           const rawPnlVal = parseMoneyValue(pos.pnl);
           const { text: pnlLabel, color: pnlTextColor } = formatXmSignedUsdPill(rawPnlVal);
 
-          const pLine = chart.createPositionLine();
-          pLine.setDirection?.(pos.direction);
-          pLine.setBodyFont?.(TV_PILL_BODY_FONT);
-          pLine.setQuantityFont?.(TV_PILL_QTY_FONT);
-          pLine.setQuantityTextColor?.('#ffffff');
+          let record = posLinesMapRef.current.get(pos.id);
+          if (!record) {
+            const created = chart.createPositionLine();
+            created.setDirection?.(pos.direction);
+            created.setBodyFont?.(TV_PILL_BODY_FONT);
+            created.setQuantityFont?.(TV_PILL_QTY_FONT);
+            created.setQuantityTextColor?.('#ffffff');
+            created
+              .setBodyBackgroundColor('#0f172a')
+              .setBodyBorderColor(sideAccent)
+              .setLineColor(sideAccent);
+            created.setLineStyle?.(0);
+            created.setLineWidth?.(1);
+            created.setExtendLeft?.(true);
+            created.setQuantityBackgroundColor?.(sideAccent);
+            created.setQuantityBorderColor?.(sideAccent);
+            created.setCloseButtonBackgroundColor?.('#0f172a');
+            created.setCloseButtonBorderColor?.(sideAccent);
+            created.setCloseButtonIconColor?.(sideAccent);
+            record = { pLine: created };
+            posLinesMapRef.current.set(pos.id, record);
+          }
+
+          const pLine = record.pLine;
           pLine
             .setPrice(entry)
             .setQuantity(signedQtyBadge)
-            .setText(pnlLabel)
-            .setBodyBackgroundColor('#0f172a')
-            .setBodyBorderColor(sideAccent)
-            .setLineColor(sideAccent);
-          pLine.setLineStyle?.(0); // Solid 1px full-width line matching live step_56_shot_1 & step_66_shot_2
-          pLine.setLineWidth?.(1);
-          pLine.setExtendLeft?.(true);
+            .setText(pnlLabel);
           pLine.setBodyTextColor?.(pnlTextColor);
-          pLine.setQuantityBackgroundColor?.(sideAccent);
-          pLine.setQuantityBorderColor?.(sideAccent);
-          pLine.setCloseButtonBackgroundColor?.('#0f172a');
-          pLine.setCloseButtonBorderColor?.(sideAccent);
-          pLine.setCloseButtonIconColor?.(sideAccent);
 
           if (onEditPositionTpSl) {
             pLine.onModify?.(() => onEditPositionTpSl(pos.id));
           }
+          // Wire [ TP | SL ] hover quick-action buttons on PositionPaneView:
+          // Clicking TP or SL spawns an interactive draggable TP/SL order line on the chart (or opens editor if already set)
+          pLine._xmOnTp = () => {
+            const hasTp = typeof pos.tpPrice === 'number' && pos.tpPrice > 0;
+            if (!hasTp && onSetPositionTpSl) {
+              const liveInst = getInstrumentRef.current(pos.symbol) ?? instrument;
+              const spread = Math.max(
+                Math.pow(10, -instrument.decimals),
+                Math.abs((liveInst.ask || entry) - (liveInst.bid || entry))
+              );
+              const offset = Math.max(spread * 12, entry * 0.0025);
+              const refPx = isBuy
+                ? Math.max(entry, liveInst.ask || entry)
+                : Math.min(entry, liveInst.bid || entry);
+              const nextTp = Number(
+                Math.max(
+                  Math.pow(10, -instrument.decimals),
+                  isBuy ? refPx + offset : refPx - offset
+                ).toFixed(instrument.decimals)
+              );
+              onSetPositionTpSl(pos.id, { tpPrice: nextTp });
+            } else if (onEditPositionTpSl) {
+              onEditPositionTpSl(pos.id);
+            }
+          };
+          pLine._xmOnSl = () => {
+            const hasSl = typeof pos.slPrice === 'number' && pos.slPrice > 0;
+            if (!hasSl && onSetPositionTpSl) {
+              const liveInst = getInstrumentRef.current(pos.symbol) ?? instrument;
+              const spread = Math.max(
+                Math.pow(10, -instrument.decimals),
+                Math.abs((liveInst.ask || entry) - (liveInst.bid || entry))
+              );
+              const offset = Math.max(spread * 12, entry * 0.0025);
+              const refPx = isBuy
+                ? Math.min(entry, liveInst.bid || entry)
+                : Math.max(entry, liveInst.ask || entry);
+              const nextSl = Number(
+                Math.max(
+                  Math.pow(10, -instrument.decimals),
+                  isBuy ? refPx - offset : refPx + offset
+                ).toFixed(instrument.decimals)
+              );
+              onSetPositionTpSl(pos.id, { slPrice: nextSl });
+            } else if (onEditPositionTpSl) {
+              onEditPositionTpSl(pos.id);
+            }
+          };
           if (onClosePosition) {
             pLine.onClose?.(() => onClosePosition(pos.id));
           }
-          drawnLinesRef.current.push({ remove: () => pLine.remove() });
 
           // Draggable TP line matching step_64_shot_2 & step_64_shot_3:
           // Outlined green (#22ab94) dark pill "[ 1,000 | + 1.94 USD | × ]", solid 1px line
@@ -1351,25 +1525,26 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
               lookupInstrument: getInstrumentRef.current,
             });
             const tpPnlFmt = formatXmSignedUsdPill(estTpPnl);
-            const tpLine = chart.createOrderLine();
-            tpLine.setBodyFont?.(TV_PILL_BODY_FONT);
-            tpLine.setQuantityFont?.(TV_PILL_BODY_FONT);
-            tpLine
-              .setPrice(pos.tpPrice)
-              .setText(tpPnlFmt.text)
-              .setLineColor(tpColor)
-              .setLineStyle(0);
-            tpLine.setExtendLeft?.(true);
+            if (!record.tpLine) {
+              const tpLine = chart.createOrderLine();
+              tpLine.setBodyFont?.(TV_PILL_BODY_FONT);
+              tpLine.setQuantityFont?.(TV_PILL_BODY_FONT);
+              tpLine.setLineColor(tpColor).setLineStyle(0);
+              tpLine.setExtendLeft?.(true);
+              tpLine.setQuantityTextColor?.(tpColor);
+              tpLine.setBodyBackgroundColor?.('#0f172a');
+              tpLine.setBodyBorderColor?.(tpColor);
+              tpLine.setBodyTextColor?.(tpColor);
+              tpLine.setQuantityBackgroundColor?.('#0f172a');
+              tpLine.setQuantityBorderColor?.(tpColor);
+              tpLine.setCancelButtonBackgroundColor?.('#0f172a');
+              tpLine.setCancelButtonBorderColor?.(tpColor);
+              tpLine.setCancelButtonIconColor?.(tpColor);
+              record.tpLine = tpLine;
+            }
+            const tpLine = record.tpLine;
+            tpLine.setPrice(pos.tpPrice).setText(tpPnlFmt.text);
             tpLine.setQuantity?.(unsignedQtyBadge);
-            tpLine.setQuantityTextColor?.(tpColor);
-            tpLine.setBodyBackgroundColor?.('#0f172a');
-            tpLine.setBodyBorderColor?.(tpColor);
-            tpLine.setBodyTextColor?.(tpColor);
-            tpLine.setQuantityBackgroundColor?.('#0f172a');
-            tpLine.setQuantityBorderColor?.(tpColor);
-            tpLine.setCancelButtonBackgroundColor?.('#0f172a');
-            tpLine.setCancelButtonBorderColor?.(tpColor);
-            tpLine.setCancelButtonIconColor?.(tpColor);
             if (onSetPositionTpSl) {
               tpLine.onMove?.(() => {
                 const nextTp = Number(tpLine.getPrice().toFixed(instrument.decimals));
@@ -1379,7 +1554,11 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
                 onSetPositionTpSl(pos.id, { tpPrice: null });
               });
             }
-            drawnLinesRef.current.push({ remove: () => tpLine.remove() });
+          } else if (record.tpLine) {
+            try {
+              record.tpLine.remove();
+            } catch {}
+            record.tpLine = undefined;
           }
 
           // Draggable SL line matching step_64_shot_3 & step_66_shot_2:
@@ -1399,25 +1578,26 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
               lookupInstrument: getInstrumentRef.current,
             });
             const slPnlFmt = formatXmSignedUsdPill(estSlPnl);
-            const slLine = chart.createOrderLine();
-            slLine.setBodyFont?.(TV_PILL_BODY_FONT);
-            slLine.setQuantityFont?.(TV_PILL_BODY_FONT);
-            slLine
-              .setPrice(pos.slPrice)
-              .setText(slPnlFmt.text)
-              .setLineColor(slColor)
-              .setLineStyle(0);
-            slLine.setExtendLeft?.(true);
+            if (!record.slLine) {
+              const slLine = chart.createOrderLine();
+              slLine.setBodyFont?.(TV_PILL_BODY_FONT);
+              slLine.setQuantityFont?.(TV_PILL_BODY_FONT);
+              slLine.setLineColor(slColor).setLineStyle(0);
+              slLine.setExtendLeft?.(true);
+              slLine.setQuantityTextColor?.(slColor);
+              slLine.setBodyBackgroundColor?.('#0f172a');
+              slLine.setBodyBorderColor?.(slColor);
+              slLine.setBodyTextColor?.(slColor);
+              slLine.setQuantityBackgroundColor?.('#0f172a');
+              slLine.setQuantityBorderColor?.(slColor);
+              slLine.setCancelButtonBackgroundColor?.('#0f172a');
+              slLine.setCancelButtonBorderColor?.(slColor);
+              slLine.setCancelButtonIconColor?.(slColor);
+              record.slLine = slLine;
+            }
+            const slLine = record.slLine;
+            slLine.setPrice(pos.slPrice).setText(slPnlFmt.text);
             slLine.setQuantity?.(unsignedQtyBadge);
-            slLine.setQuantityTextColor?.(slColor);
-            slLine.setBodyBackgroundColor?.('#0f172a');
-            slLine.setBodyBorderColor?.(slColor);
-            slLine.setBodyTextColor?.(slColor);
-            slLine.setQuantityBackgroundColor?.('#0f172a');
-            slLine.setQuantityBorderColor?.(slColor);
-            slLine.setCancelButtonBackgroundColor?.('#0f172a');
-            slLine.setCancelButtonBorderColor?.(slColor);
-            slLine.setCancelButtonIconColor?.(slColor);
             if (onSetPositionTpSl) {
               slLine.onMove?.(() => {
                 const nextSl = Number(slLine.getPrice().toFixed(instrument.decimals));
@@ -1427,13 +1607,35 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
                 onSetPositionTpSl(pos.id, { slPrice: null });
               });
             }
-            drawnLinesRef.current.push({ remove: () => slLine.remove() });
+          } else if (record.slLine) {
+            try {
+              record.slLine.remove();
+            } catch {}
+            record.slLine = undefined;
           }
         } catch {
           // ignore if unsupported
         }
       }
-    } else if (positionOverlay && chart.createPositionLine) {
+    }
+
+    // Remove closed / other-symbol position lines cleanly
+    Array.from(posLinesMapRef.current.entries()).forEach(([id, entry]) => {
+      if (!activePosIds.has(id)) {
+        try {
+          entry.pLine.remove();
+        } catch {}
+        try {
+          entry.tpLine?.remove();
+        } catch {}
+        try {
+          entry.slLine?.remove();
+        } catch {}
+        posLinesMapRef.current.delete(id);
+      }
+    });
+
+    if (symbolPositions.length === 0 && positionOverlay && chart.createPositionLine) {
       try {
         const color = positionOverlay.isProfit ? '#089981' : '#f23645';
         const line = chart.createPositionLine();
