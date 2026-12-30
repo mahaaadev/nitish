@@ -1,26 +1,26 @@
 /* ==========================================================================
-   XM Dark Theme (#0f172a / #253048) Custom CSS for TradingView Charting Library v27
+   XM Dark Theme (#0f172a / #2a354d) Custom CSS for TradingView Charting Library v27
    Matches live my.xm.com/markets 1:1 pixel-for-pixel
    ========================================================================== */
 
 :root:not(.theme-light),
 html.theme-dark {
   --tv-color-pane-background: #0f172a !important;
-  /* Signature 4px TradingView splitter gutter & bottom-bar border matching XM #253048 */
-  --tv-color-platform-background: #253048 !important;
-  --tv-color-toolbar-divider-background: #222f46 !important;
-  --tv-color-toolbar-button-text: #d1d4dc !important;
+  /* Signature 4px TradingView platform splitter gutter & bottom-bar border matching live XM #2a354d */
+  --tv-color-platform-background: #2a354d !important;
+  --tv-color-toolbar-divider-background: #434958 !important;
+  --tv-color-toolbar-button-text: #e2e8f0 !important;
   --tv-color-toolbar-button-text-hover: #ffffff !important;
   --tv-color-toolbar-button-background-hover: #1c273d !important;
   --tv-color-toolbar-button-background-expanded: #1c273d !important;
   --tv-color-toolbar-button-background-clicked: #253350 !important;
   --tv-color-toolbar-button-text-clicked: #ffffff !important;
-  --tv-color-toolbar-button-text-active: #2962ff !important;
-  --tv-color-toolbar-button-text-active-hover: #5384ff !important;
+  --tv-color-toolbar-button-text-active: #3b82f6 !important;
+  --tv-color-toolbar-button-text-active-hover: #60a5fa !important;
   --tv-color-toolbar-toggle-button-background-active: #2962ff !important;
   --tv-color-toolbar-toggle-button-background-active-hover: #1e53e5 !important;
   --tv-color-toolbar-save-layout-loader: #2962ff !important;
-  --tv-color-item-active-text: #2962ff !important;
+  --tv-color-item-active-text: #3b82f6 !important;
 
   --tv-color-popup-background: #182135 !important;
   --tv-color-popup-element-text: #e2e8f0 !important;
@@ -28,7 +28,7 @@ html.theme-dark {
   --tv-color-popup-element-background-hover: #232f48 !important;
   --tv-color-popup-element-background-active: #2962ff !important;
   --tv-color-popup-element-text-active: #ffffff !important;
-  --tv-color-popup-element-divider-background: #253048 !important;
+  --tv-color-popup-element-divider-background: #2a354d !important;
   --tv-color-popup-element-secondary-text: #94a3b8 !important;
   --tv-color-popup-element-hint-text: #64758b !important;
   --tv-color-popup-element-toolbox-text: #94a3b8 !important;
@@ -41,20 +41,39 @@ html.theme-dark {
   --tv-horizontal-scroll-fade-transparent-color: rgba(15, 23, 42, 0) !important;
 }
 
+/* Keep body and .chart-page on --tv-color-platform-background (#2a354d) so TradingView's native 4px platform splitter gutters stay crisp and visible */
 html.theme-dark body,
-html.theme-dark .chart-page,
-html.theme-dark .chart-container,
+html.theme-dark .chart-page {
+  background-color: var(--tv-color-platform-background) !important;
+}
+
+html.theme-dark .chart-page .chart-container-border,
 html.theme-dark .tv-LoadingScreen,
 html.theme-dark .chart-controls-bar,
 html.theme-dark #footer-chart-panel {
   background-color: #0f172a !important;
 }
 
+/* Single-line centered white Save button matching live my.xm.com (suppress duplicate blue Save sub-label) */
+html.theme-dark [class*="saveString-"] {
+  display: none !important;
+}
+
+html.theme-dark #header-toolbar-save-load [class*="textWrap-"] {
+  justify-content: center !important;
+}
+
+/* Crisp vertical divider between UTC+2 clock and % log auto controls in bottom bar */
+html.theme-dark .chart-controls-bar [class*="separator-"] {
+  background-color: #434958 !important;
+  opacity: 1 !important;
+}
+
 /* Price axis currency pill & A/L scale buttons in bottom-right corner */
 html.theme-dark [class*="price-axis-currency-label-wrapper"] [class*="price-axis-currency-label"],
 html.theme-dark [class*="priceScaleModeButtons__button"] {
   background-color: #131c31 !important;
-  border-color: #253048 !important;
+  border-color: #2a354d !important;
 }
 
 html.theme-dark [class*="priceScaleModeButtons__button"]:hover {
