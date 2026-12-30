@@ -20,6 +20,7 @@ import {
   CHART_ENGINE_STORAGE_KEY,
   TradingViewNativeHost,
   type ChartEngineMode,
+  type ChartRangePeriodKey,
 } from './TradingViewNativeHost';
 import {
   AskAiPanel,
@@ -88,23 +89,29 @@ export function formatAmountWithCommas(raw: string): string {
   return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
 }
 
-export function formatSymbolHeaderPeriodLabel(interval: string): string {
-  const trimmed = interval.trim();
-  const upper = trimmed.toUpperCase();
-  if (
-    trimmed === '1' ||
-    trimmed === '5' ||
-    trimmed === '1m' ||
-    trimmed === '5m' ||
-    /^\d+S$/.test(upper)
-  ) {
-    return '• 1 Hour';
+export function formatSymbolHeaderPeriodLabel(rangeKey?: string | null): string {
+  switch ((rangeKey ?? '').trim().toUpperCase()) {
+    case '1H':
+      return '• 1 Hour';
+    case '1D':
+      return '• 1 Day';
+    case '1W':
+    case '7D':
+      return '• 1 Week';
+    case '1M':
+      return '• 1 Month';
+    case '3M':
+      return '• 3 Months';
+    case '1Y':
+    case '12M':
+      return '• 1 Year';
+    case 'MAX':
+    case '50Y':
+    case '600M':
+      return '• All Time';
+    default:
+      return '• 1 Day';
   }
-  const numericMins = Number(upper);
-  if (Number.isFinite(numericMins) && numericMins > 0 && numericMins <= 5) {
-    return '• 1 Hour';
-  }
-  return '• 1 Day';
 }
 
 /* ==========================================================================
@@ -921,7 +928,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
   const [editPosSlInput, setEditPosSlInput] = useState<string>('');
   const [lineSyncRevision, setLineSyncRevision] = useState<number>(0);
   const [hoveredStripTool, setHoveredStripTool] = useState<string | null>(null);
-  const [activeChartInterval, setActiveChartInterval] = useState<string>('1');
+  const [, setActiveChartInterval] = useState<string>('1');
+  const [activeChartRange, setActiveChartRange] = useState<ChartRangePeriodKey | null>(null);
 
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
   const chartEngineMenuRef = useRef<HTMLDivElement | null>(null);
@@ -1726,6 +1734,9 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
       setActiveChartInterval(String(nextInterval));
     }
   }, []);
+  const handleChartRangeChange = useCallback((nextRange: ChartRangePeriodKey | null) => {
+    setActiveChartRange(nextRange);
+  }, []);
   const handleQuickOrderAtPrice = useCallback((price: number) => {
     if (!Number.isFinite(price) || price <= 0) return;
     chartCallbacksRef.current.prefillOrder(price);
@@ -2186,7 +2197,9 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             const dayAbsStr = isDayZero
               ? formatPrice(0, instrument.decimals)
               : `${dayDiff >= 0 ? '+' : '-'}${formatPrice(Math.abs(dayDiff), instrument.decimals)}`;
-            const dayPctStr = `${Math.abs(instrument.changePercent).toFixed(2)}%`;
+            const dayPctStr = isDayZero
+              ? '0.00%'
+              : `${isDayPos ? '' : '-'}${Math.abs(instrument.changePercent).toFixed(2)}%`;
             const dayToneClass = isDayZero
               ? 'text-[#94a3b8]'
               : isDayPos
@@ -2227,18 +2240,18 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     <span>{dayPctStr}</span>
                   </span>
                   <span className="text-[#94a3b8]">
-                    {formatSymbolHeaderPeriodLabel(activeChartInterval)}
+                    {formatSymbolHeaderPeriodLabel(activeChartRange)}
                   </span>
                 </div>
               </div>
 
-              {/* Open Position Pill (xm-open-positions-pnl-badge: h=33.5, rounded-full, 16x16 #717bbc count badge) */}
+              {/* Open Position Pill (xm-open-positions-pnl-badge: h=33.5, rounded-full, #1d273a fill, 16x16 #717bbc count badge, 16px total gap) */}
               {symbolPositions.length > 0 && (
                 <button
                   type="button"
                   onClick={() => navigate('portfolio')}
                   title="View open positions in Trades"
-                  className="ml-[12px] desktop:ml-[16px] h-[33.5px] rounded-full bg-[#94a3b8]/[0.12] hover:bg-[#94a3b8]/[0.18] px-[12px] py-[8px] flex items-center gap-[6px] transition-colors cursor-pointer shrink-0"
+                  className="ml-[4px] desktop:ml-[6px] h-[33.5px] rounded-full bg-[#1d273a] hover:bg-[#253149] px-[12px] py-[8px] flex items-center gap-[6px] transition-colors cursor-pointer shrink-0"
                 >
                   <span className="h-[16px] min-w-[16px] px-[4.5px] rounded-[4px] bg-[#717bbc] text-white text-[11px] font-semibold flex items-center justify-center tabular-nums leading-none">
                     {symbolPositions.length}
@@ -2490,6 +2503,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 onSwitchMode={handleSelectChartEngine}
                 onToast={showToast}
                 onIntervalChange={handleChartIntervalChange}
+                onRangeChange={handleChartRangeChange}
                 onQuickOrderAtPrice={handleQuickOrderAtPrice}
               />
             )}

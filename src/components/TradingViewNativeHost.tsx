@@ -520,9 +520,19 @@ interface TvActiveChartApi {
   symbol?: () => string;
   resolution?: () => string;
   setSymbol?: (sym: string, cb?: () => void) => void;
+  setResolution?: (res: string, cb?: () => void) => void;
   onSymbolChanged?: () => { subscribe: (ctx: null, cb: () => void) => void };
   onIntervalChanged?: () => {
-    subscribe: (ctx: null, cb: (interval: string) => void) => void;
+    subscribe: (
+      ctx: null,
+      cb: (interval: string, timeframeObj?: { timeframe?: unknown }) => void
+    ) => void;
+  };
+  onSeriesTimeframe?: () => {
+    subscribe: (
+      ctx: null,
+      cb: (from: number, to: number, timeframe: unknown) => void
+    ) => void;
   };
   createPositionLine?: () => TvPositionLineApi;
   createOrderLine?: () => TvOrderLineApi;
@@ -604,7 +614,74 @@ function ensureHostedTvJsLoaded(): Promise<TvWidgetConstructor | null> {
   return tvJsPromise;
 }
 
-const CL_CACHE_BUST = 'v=20261230v3';
+const CL_CACHE_BUST = 'v=20261230v4';
+
+export type ChartRangePeriodKey = '1H' | '1D' | '1W' | '1M' | '3M' | '1Y' | 'MAX';
+
+function normalizeTvTimeframeToRangeKey(raw: unknown): ChartRangePeriodKey | null {
+  const str =
+    typeof raw === 'string'
+      ? raw
+      : raw && typeof raw === 'object' && 'value' in raw
+        ? String((raw as { value?: unknown }).value ?? '')
+        : '';
+  const u = str.trim().toUpperCase();
+  switch (u) {
+    case '1H':
+    case '1 HOUR':
+      return '1H';
+    case '1D':
+    case '1 DAY':
+      return '1D';
+    case '1W':
+    case '7D':
+    case '1 WEEK':
+      return '1W';
+    case '1M':
+    case '1 MONTH':
+      return '1M';
+    case '3M':
+    case '3 MONTHS':
+      return '3M';
+    case '1Y':
+    case '12M':
+    case '1 YEAR':
+      return '1Y';
+    case 'MAX':
+    case '50Y':
+    case '600M':
+    case 'ALL':
+    case 'ALL TIME':
+      return 'MAX';
+    default:
+      return null;
+  }
+}
+
+function purgeStaleTradingViewIntervalStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (!k || k.startsWith('xm_')) continue;
+      if (
+        k.startsWith('tradingview.') ||
+        k.startsWith('tvlocalstorage.') ||
+        k.includes('chartproperties') ||
+        k.includes('lastUsedTimeBasedResolution') ||
+        k.includes('lastUsedRangeResolution')
+      ) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      window.localStorage.removeItem(k);
+    }
+  } catch {
+    // ignore storage access restrictions
+  }
+}
 
 const SELF_HOSTED_CANDIDATE_PATHS = [
   `/charting_library/charting_library.standalone.js?${CL_CACHE_BUST}`,
@@ -659,6 +736,7 @@ export interface TradingViewNativeHostProps {
   onQuickOrder?: (side: 'buy' | 'sell') => void;
   onQuickOrderAtPrice?: (price: number) => void;
   onIntervalChange?: (interval: string) => void;
+  onRangeChange?: (range: ChartRangePeriodKey | null) => void;
   positionOverlay?: {
     entryPrice: number;
     label: string;
@@ -700,6 +778,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   onQuickOrder,
   onQuickOrderAtPrice,
   onIntervalChange,
+  onRangeChange,
   positionOverlay,
   extraPriceLines = [],
   symbolPositions = [],
@@ -730,6 +809,8 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   onQuickOrderAtPriceRef.current = onQuickOrderAtPrice;
   const onIntervalChangeRef = useRef(onIntervalChange);
   onIntervalChangeRef.current = onIntervalChange;
+  const onRangeChangeRef = useRef(onRangeChange);
+  onRangeChangeRef.current = onRangeChange;
   const onToastRef = useRef(onToast);
   onToastRef.current = onToast;
   const activeInstrumentRef = useRef(instrument);
@@ -1038,12 +1119,12 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
       }
 
       cleanupWidget();
+      purgeStaleTradingViewIntervalStorage();
       try {
         const widget = new SdkWidget({
           autosize: true,
           symbol: initialSymbolRef.current,
           interval: '1',
-          timeframe: '1H',
           container: containerId,
           container_id: containerId,
           datafeed: buildXmDatafeed(),
@@ -1177,22 +1258,29 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             }
           });
 
-          // Activate default 1H range highlight in bottom toolbar on initial 1m chart load (matching live my.xm.com)
-          try {
-            widget.setTimeFrame?.({
-              val: { type: 'period-back', value: '1H' },
-              res: '1',
-            });
-          } catch {
-            // ignore
+          // Default boot keeps TradingView's natural ~130-bar (2h) 1m view with unhighlighted 1H button and • 1 Day in Symbol Header
+          const curRes = String(chart?.resolution?.() || '1');
+          if (curRes !== '1' && chart?.setResolution) {
+            chart.setResolution('1');
           }
+          onIntervalChangeRef.current?.('1');
+          onRangeChangeRef.current?.(null);
 
-          // Report initial & live interval changes to parent workspace (• 1 Hour on 1/5, • 1 Day on 15+)
-          const initRes = chart?.resolution?.() || '1';
-          onIntervalChangeRef.current?.(String(initRes));
-          chart?.onIntervalChanged?.()?.subscribe(null, (nextInterval: string) => {
-            if (nextInterval) {
-              onIntervalChangeRef.current?.(String(nextInterval));
+          chart?.onIntervalChanged?.()?.subscribe(
+            null,
+            (nextInterval: string, timeframeObj?: { timeframe?: unknown }) => {
+              if (nextInterval) {
+                onIntervalChangeRef.current?.(String(nextInterval));
+              }
+              const mappedRange = normalizeTvTimeframeToRangeKey(timeframeObj?.timeframe);
+              onRangeChangeRef.current?.(mappedRange);
+            }
+          );
+
+          chart?.onSeriesTimeframe?.()?.subscribe(null, (_sym, _res, tf) => {
+            const mappedRange = normalizeTvTimeframeToRangeKey(tf);
+            if (mappedRange) {
+              onRangeChangeRef.current?.(mappedRange);
             }
           });
 
@@ -1211,7 +1299,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             }
           });
 
-          // Strip parentheses around UTC+2 in bottom clock ("18:17:17 (UTC+2)" -> "18:17:17 UTC+2") matching live my.xm.com
+          // Strip parentheses around UTC+2 in bottom clock ("18:17:17 (UTC+2)" -> "18:17:17 UTC+2") & sync bottom 1H..MAX clicks
           try {
             const hostEl = document.getElementById(containerId);
             const iframeDoc = hostEl?.querySelector('iframe')?.contentDocument;
@@ -1238,9 +1326,41 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
                 characterData: true,
               });
               const tzTimer = window.setInterval(stripTzParens, 500);
+
+              const onIframeClickCapture = (ev: MouseEvent) => {
+                const target = ev.target as Element | null;
+                if (!target?.closest) return;
+                const rangeBtn = target.closest(
+                  '[data-name^="date-range-tab-"], [data-name="date-ranges-tabs"] button'
+                );
+                if (rangeBtn) {
+                  const attrVal = rangeBtn
+                    .getAttribute('data-name')
+                    ?.replace(/^date-range-tab-/i, '');
+                  const mapped =
+                    normalizeTvTimeframeToRangeKey(attrVal) ??
+                    normalizeTvTimeframeToRangeKey(rangeBtn.textContent ?? '');
+                  if (mapped) {
+                    onRangeChangeRef.current?.(mapped);
+                  }
+                  return;
+                }
+                const topIntervalBtn = target.closest(
+                  '#header-toolbar-intervals button, [data-name="menu-inner"] [data-value]'
+                );
+                if (topIntervalBtn && !target.closest('[data-name="date-ranges-menu"]')) {
+                  const dv = topIntervalBtn.getAttribute('data-value');
+                  if (dv && SUPPORTED_RESOLUTIONS.includes(dv)) {
+                    onRangeChangeRef.current?.(null);
+                  }
+                }
+              };
+              iframeDoc.addEventListener('click', onIframeClickCapture, true);
+
               tzCleanup = () => {
                 tzObs.disconnect();
                 window.clearInterval(tzTimer);
+                iframeDoc.removeEventListener('click', onIframeClickCapture, true);
               };
             }
           } catch {
@@ -1402,11 +1522,13 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
       });
       return pnlNum > 0
         ? { text: `+ ${numStr} USD`, color: '#22ab94' }
-        : { text: `- ${numStr} USD`, color: '#ef5350' };
+        : { text: `- ${numStr} USD`, color: '#f23645' };
     };
 
+    const XM_TRADING_LINE_LENGTH_PCT = 7.5;
+
     // 1. Live Open Positions matching live my.xm.com 1:1 (step_56_shot_1, step_64_shot_3, step_66_shot_2, step_104_shot_1):
-    //    BUY = Royal Blue (#2962ff), SELL = Red (#ef5350) with signed "-1,000", solid 1px full-width line
+    //    BUY = Royal Blue (#2962ff), SELL = Crimson Red (#f23645) with signed "-1,000", solid 1px full-width line
     //    Update existing PositionLine / TP / SL primitives IN PLACE across live 130ms ticks so hover [ TP | SL ] and drags never flicker!
     const activePosIds = new Set<string>();
     if (symbolPositions.length > 0 && chart.createPositionLine) {
@@ -1416,7 +1538,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
         activePosIds.add(pos.id);
         try {
           const isBuy = pos.direction === 'buy';
-          const sideAccent = isBuy ? '#2962ff' : '#ef5350';
+          const sideAccent = isBuy ? '#2962ff' : '#f23645';
           const posUnits = resolvePosAbsUnits(pos);
           const unsignedQtyBadge = formatAbsUnitsBadge(posUnits);
           const signedQtyBadge = formatXmPositionUnits(pos);
@@ -1436,6 +1558,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
               .setLineColor(sideAccent);
             created.setLineStyle?.(0);
             created.setLineWidth?.(1);
+            created.setLineLength?.(XM_TRADING_LINE_LENGTH_PCT, 'percentage');
             created.setExtendLeft?.(true);
             created.setQuantityBackgroundColor?.(sideAccent);
             created.setQuantityBorderColor?.(sideAccent);
@@ -1530,6 +1653,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
               tpLine.setBodyFont?.(TV_PILL_BODY_FONT);
               tpLine.setQuantityFont?.(TV_PILL_BODY_FONT);
               tpLine.setLineColor(tpColor).setLineStyle(0);
+              tpLine.setLineLength?.(XM_TRADING_LINE_LENGTH_PCT, 'percentage');
               tpLine.setExtendLeft?.(true);
               tpLine.setQuantityTextColor?.(tpColor);
               tpLine.setBodyBackgroundColor?.('#0f172a');
@@ -1583,6 +1707,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
               slLine.setBodyFont?.(TV_PILL_BODY_FONT);
               slLine.setQuantityFont?.(TV_PILL_BODY_FONT);
               slLine.setLineColor(slColor).setLineStyle(0);
+              slLine.setLineLength?.(XM_TRADING_LINE_LENGTH_PCT, 'percentage');
               slLine.setExtendLeft?.(true);
               slLine.setQuantityTextColor?.(slColor);
               slLine.setBodyBackgroundColor?.('#0f172a');
@@ -1659,7 +1784,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
         if (!Number.isFinite(px) || px <= 0) continue;
         try {
           const isBuyOrd = ord.direction === 'buy';
-          const c = isBuyOrd ? '#2962ff' : '#ef5350';
+          const c = isBuyOrd ? '#2962ff' : '#f23645';
           const textTone = isBuyOrd ? '#60a5fa' : '#f87171';
           const ordUnits = resolvePositionUnits(
             ord.quantityFull,
@@ -1679,6 +1804,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             .setText(shortType)
             .setLineColor(c)
             .setLineStyle(0);
+          oLine.setLineLength?.(XM_TRADING_LINE_LENGTH_PCT, 'percentage');
           oLine.setExtendLeft?.(true);
           oLine.setQuantity?.(signedOrdQty);
           oLine.setQuantityTextColor?.(textTone);
