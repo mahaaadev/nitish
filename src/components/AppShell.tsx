@@ -99,7 +99,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
               title={tab.label}
               onClick={() => onSelectTab(tab.id)}
               className={`group relative w-[40px] h-[40px] rounded-full flex items-center justify-center transition-colors focus:outline-none cursor-pointer hover:bg-white/[0.04] ${
-                isActive ? 'text-[#45cb76]' : 'text-[#8e9bb0] hover:text-white'
+                isActive ? 'text-[#45cb76]' : 'text-[#94a3b8] hover:text-white'
               }`}
             >
               {tab.icon(isActive)}
@@ -118,7 +118,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
           aria-label="Support"
           title="LiveChat Support"
           onClick={onOpenSupport}
-          className="group relative w-[40px] h-[40px] rounded-full bg-[#20283a] hover:bg-[#2a344c] flex items-center justify-center transition-colors focus:outline-none cursor-pointer"
+          className="group relative w-[40px] h-[40px] rounded-full bg-[#1e263a] hover:bg-[#2a344c] flex items-center justify-center transition-colors focus:outline-none cursor-pointer"
         >
           <NavSupportIcon />
           <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-[56px] whitespace-nowrap rounded-[8px] bg-white px-[10px] py-[6px] text-[12px] font-semibold text-[#0f172a] shadow-xl z-50">
@@ -212,11 +212,11 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
           onClick={() => setOpen((o) => !o)}
           aria-label="Switch trading account"
           aria-expanded={open}
-          className="h-[38px] rounded-[24px] bg-[#94a3b8]/[0.12] hover:bg-[#94a3b8]/[0.18] p-[8px] pr-[10px] inline-flex items-center gap-[8px] transition-colors cursor-pointer"
+          className="h-[38px] rounded-full bg-[#1e263a] hover:bg-[#263048] border border-[#323e56] pl-[8px] pr-[10px] inline-flex items-center gap-[7px] transition-colors cursor-pointer"
         >
           <span
-            className={`h-[20px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${
-              isDemo ? 'bg-[#3b2819] text-[#f79009]' : 'bg-[#123828] text-[#47cd89]'
+            className={`h-[21px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${
+              isDemo ? 'bg-[#3b2819] text-[#f79009]' : 'bg-[#103727] text-[#47cd89]'
             }`}
           >
             {selectedAccount.accountType}
@@ -234,7 +234,7 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
             </span>
           )}
           <ChevronDown16Icon
-            className={`w-[16px] h-[16px] text-[#94a3b8] transition-transform ${
+            className={`w-[15px] h-[15px] text-[#e2e8f0] transition-transform ${
               open ? 'rotate-180' : ''
             }`}
           />
@@ -498,7 +498,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         mobileOnly ? 'flex desktop:hidden' : 'flex'
       } w-full h-[56px] desktop:h-[65px] shrink-0 bg-[#0f172a] ${
         showDesktopBottomBorder ? 'desktop:border-b desktop:border-[#253048]' : ''
-      } items-center justify-between px-[16px] desktop:px-[24px] relative z-20`}
+      } items-center justify-between px-[16px] desktop:pl-[24px] desktop:pr-[12px] relative z-20`}
     >
       {/* Mobile Title (hidden on desktop >= 1025px; omitted on Home matching my.xm.com/member) */}
       {activePage !== 'home' ? (

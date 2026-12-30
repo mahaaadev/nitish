@@ -385,13 +385,13 @@ const ExpandedPositionDetail: React.FC<ExpandedPositionDetailProps> = ({
             aria-label="Toggle Take Profit"
             aria-checked={tpEnabled}
             onClick={() => handleToggleTp(!tpEnabled)}
-            className={`w-[40px] h-[22px] rounded-full p-[2px] transition-colors cursor-pointer ${
-              tpEnabled ? 'bg-[#45cb76]' : 'bg-[#3b475e]'
+            className={`relative w-[36px] h-[20px] rounded-full transition-colors cursor-pointer shrink-0 ${
+              tpEnabled ? 'bg-[#46c588]' : 'bg-[#3e485d]'
             }`}
           >
             <span
-              className={`block w-[18px] h-[18px] rounded-full bg-white transition-transform ${
-                tpEnabled ? 'translate-x-[18px]' : 'translate-x-0'
+              className={`absolute top-[4px] left-[4px] w-[12px] h-[12px] rounded-full bg-white shadow-sm transition-transform ${
+                tpEnabled ? 'translate-x-[16px]' : 'translate-x-0'
               }`}
             />
           </button>
@@ -479,13 +479,13 @@ const ExpandedPositionDetail: React.FC<ExpandedPositionDetailProps> = ({
             aria-label="Toggle Stop Loss"
             aria-checked={slEnabled}
             onClick={() => handleToggleSl(!slEnabled)}
-            className={`w-[40px] h-[22px] rounded-full p-[2px] transition-colors cursor-pointer ${
-              slEnabled ? 'bg-[#45cb76]' : 'bg-[#3b475e]'
+            className={`relative w-[36px] h-[20px] rounded-full transition-colors cursor-pointer shrink-0 ${
+              slEnabled ? 'bg-[#46c588]' : 'bg-[#3e485d]'
             }`}
           >
             <span
-              className={`block w-[18px] h-[18px] rounded-full bg-white transition-transform ${
-                slEnabled ? 'translate-x-[18px]' : 'translate-x-0'
+              className={`absolute top-[4px] left-[4px] w-[12px] h-[12px] rounded-full bg-white shadow-sm transition-transform ${
+                slEnabled ? 'translate-x-[16px]' : 'translate-x-0'
               }`}
             />
           </button>
@@ -991,9 +991,9 @@ export const PortfolioPage: React.FC = () => {
             mobileView === 'blotter' ? 'flex' : 'hidden desktop:flex'
           } w-full desktop:w-[320px] h-full shrink-0 border-r border-[#253048] bg-[#0f172a] flex-col overflow-hidden select-none relative`}
         >
-          {/* Blotter Header (pt-8px, 56px toolbar, px-24px, gap-16px right 24x24 icons) */}
-          <div className="pt-[8px] shrink-0">
-            <div className="h-[56px] px-[24px] flex items-center justify-between">
+          {/* Blotter Header (pt-6px, 56px toolbar, pl-20px pr-20px, gap-16px crisp white right 24x24 icons) */}
+          <div className="pt-[6px] shrink-0">
+            <div className="h-[56px] px-[20px] flex items-center justify-between">
               <h1 className="text-[20px] font-semibold text-white leading-[24px] m-0">
                 Trades
               </h1>
@@ -1008,9 +1008,7 @@ export const PortfolioPage: React.FC = () => {
                     setInstrumentFilterOpen(false);
                     setMenuOpen(false);
                   }}
-                  className={`w-[24px] h-[24px] rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                    volumeMenuOpen ? 'text-white' : 'text-[#94a3b8] hover:text-white'
-                  }`}
+                  className="w-[24px] h-[24px] rounded-full flex items-center justify-center text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
                 >
                   <BlotterSliders24Icon className="w-[24px] h-[24px] block" />
                 </button>

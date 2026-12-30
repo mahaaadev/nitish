@@ -165,8 +165,8 @@ export const MarketsPage: React.FC = () => {
             mobileView === 'list' ? 'flex' : 'hidden desktop:flex'
           } w-full desktop:w-[320px] h-full shrink-0 border-r border-[#253048] bg-[#0f172a] flex-col overflow-hidden select-none`}
         >
-          {/* Top 76px Header (Category at x=97,y=24; Search at x=312,y=24; Close at x=352,y=24 — 0px shift with Trades Blotter) */}
-          <div className="h-[76px] pt-[8px] pb-[12px] pl-[16px] pr-[24px] shrink-0 flex items-center justify-between gap-[8px] relative z-40">
+          {/* Top 74px Header (Aligned vertically with Left Rail XM logo at y=20..48; Search & Close pure crisp white) */}
+          <div className="h-[74px] pb-[6px] pl-[16px] pr-[20px] shrink-0 flex items-center justify-between gap-[8px] relative z-40">
             {/* Category Dropdown: 🔥 Popular v */}
             <div className="relative" ref={categoryRef}>
               <button
@@ -176,14 +176,14 @@ export const MarketsPage: React.FC = () => {
                   setCategoryOpen((o) => !o);
                   setCreatingWatchlist(false);
                 }}
-                className="h-[24px] flex items-center gap-[10px] pr-[4px] rounded-[8px] hover:bg-white/[0.04] outline-none focus:outline-none transition-colors cursor-pointer"
+                className="h-[28px] flex items-center gap-[10px] pr-[4px] rounded-[8px] hover:bg-white/[0.04] outline-none focus:outline-none transition-colors cursor-pointer"
               >
                 <WatchlistCategoryIcon category={category} size={20} />
                 <span className="text-[16px] font-semibold leading-[24px] text-white truncate max-w-[156px]">
                   {category}
                 </span>
                 <ChevronDown16Icon
-                  className={`w-[16px] h-[16px] text-[#94a3b8] transition-transform ${
+                  className={`w-[16px] h-[16px] text-[#e2e8f0] transition-transform ${
                     categoryOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -288,8 +288,8 @@ export const MarketsPage: React.FC = () => {
               )}
             </div>
 
-            {/* Right Search + Close Icons (24x24 each, 16px gap) */}
-            <div className="flex items-center gap-[16px] text-[#e2e8f0]">
+            {/* Right Search + Close Icons (24x24 each, 16px gap, crisp pure #ffffff) */}
+            <div className="flex items-center gap-[16px] text-white">
               <button
                 type="button"
                 aria-label="Search watchlist"
@@ -297,11 +297,11 @@ export const MarketsPage: React.FC = () => {
                   setSearchInitialCat('All');
                   setSearchOpen(true);
                 }}
-                className="w-[24px] h-[24px] rounded-full hover:bg-white/[0.06] flex items-center justify-center hover:text-white transition-colors cursor-pointer"
+                className="w-[24px] h-[24px] rounded-full hover:bg-white/[0.08] flex items-center justify-center text-white transition-colors cursor-pointer"
               >
-                <svg viewBox="0 0 24 24" className="w-[24px] h-[24px] block" fill="none">
+                <svg viewBox="0 0 24 24" className="w-[22px] h-[22px] block" fill="none">
                   <path
-                    d="M21 21L17.5001 17.5M20 11.5C20 16.1944 16.1944 20 11.5 20C6.80558 20 3 16.1944 3 11.5C3 6.80558 6.80558 3 11.5 3C16.1944 3 20 6.80558 20 11.5Z"
+                    d="M20.5 20.5L17.1 17.1M19.5 11.25C19.5 15.8063 15.8063 19.5 11.25 19.5C6.69365 19.5 3 15.8063 3 11.25C3 6.69365 6.69365 3 11.25 3C15.8063 3 19.5 6.69365 19.5 11.25Z"
                     stroke="currentColor"
                     strokeWidth="2"
                     strokeLinecap="round"
@@ -313,7 +313,7 @@ export const MarketsPage: React.FC = () => {
                 type="button"
                 aria-label="Collapse watchlist"
                 onClick={() => setWatchlistCollapsed(true)}
-                className="hidden desktop:flex w-[24px] h-[24px] rounded-full hover:bg-white/[0.06] items-center justify-center hover:text-white transition-colors cursor-pointer"
+                className="hidden desktop:flex w-[24px] h-[24px] rounded-full hover:bg-white/[0.08] items-center justify-center text-white transition-colors cursor-pointer"
               >
                 <XClose24Icon className="w-[24px] h-[24px]" />
               </button>
@@ -463,12 +463,17 @@ export const MarketsPage: React.FC = () => {
                   const isPos = item.changePercent > 0;
                   const isClosed = Boolean(item.marketClosed);
                   const displaySym = formatDisplaySymbol(item.symbol, selectedAccount);
+                  const subtitleText = isClosed
+                    ? 'Market Closed'
+                    : item.name === 'Brent Cash'
+                      ? 'BRENT Cash'
+                      : item.name;
 
                   const priceColor = 'text-white';
                   const pctColor = isZeroPct
                     ? 'text-[#94a3b8]'
                     : isPos
-                      ? 'text-[#17b26a]'
+                      ? 'text-[#28b882]'
                       : 'text-[#f04438]';
                   const pctText = isZeroPct ? '0.00%' : item.changeLabel;
 
@@ -476,37 +481,36 @@ export const MarketsPage: React.FC = () => {
                     <div key={item.id} className="relative h-[65px]">
                       <button
                         type="button"
+                        aria-current={isSelected ? 'true' : undefined}
                         onClick={() => handleSelectInstrument(item.symbol)}
-                        className={`w-full h-full px-[16px] flex items-center justify-between gap-[4px] text-left transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#94a3b8]/[0.12]'
-                            : 'hover:bg-[#94a3b8]/[0.08]'
-                        } ${isClosed ? 'opacity-[0.38]' : ''}`}
+                        className={`w-full h-full pl-[16px] pr-[22px] flex items-center justify-between gap-[10px] text-left transition-colors cursor-pointer bg-transparent hover:bg-[#94a3b8]/[0.07] ${
+                          isClosed ? 'opacity-[0.38]' : ''
+                        }`}
                       >
                         <div className="flex items-center gap-[12px] min-w-0 flex-1">
                           <MarketInstrumentIcon instrument={item} size={32} />
                           <div className="min-w-0 flex-1">
-                            <div className="text-[14px] font-semibold text-white leading-[20px] truncate">
+                            <div className="text-[16px] font-semibold text-white leading-[22px] truncate">
                               {displaySym}
                             </div>
-                            <div className="text-[12px] font-normal text-[#94a3b8] leading-[16px] truncate">
-                              {isClosed ? 'Market Closed' : (item.shortSubtitle ?? item.name)}
+                            <div className="text-[13.5px] font-normal text-[#94a3b8] leading-[18px] mt-[1px] truncate">
+                              {subtitleText}
                             </div>
                           </div>
                         </div>
 
                         <div className="text-right tabular-nums shrink-0 pl-[4px]">
-                          <div className={`text-[14px] font-semibold leading-[20px] ${priceColor}`}>
+                          <div className={`text-[16px] font-semibold leading-[22px] ${priceColor}`}>
                             {formatPrice(item.bid, item.decimals)}
                           </div>
-                          <div className={`text-[12px] font-normal leading-[16px] ${pctColor}`}>
+                          <div className={`text-[13.5px] font-normal leading-[18px] mt-[1px] ${pctColor}`}>
                             {pctText}
                           </div>
                         </div>
                       </button>
-                      {/* Ionic bottom 1px row divider overlaid inside 65px row box so pitch is exact 65px (y=76, 141, 206...) */}
+                      {/* Ionic bottom 1px row divider overlaid inside 65px row box so pitch is exact 65px */}
                       {idx < filteredInstruments.length - 1 && (
-                        <div className="pointer-events-none absolute bottom-0 left-[16px] right-0 h-[1px] bg-[#253048]/80" />
+                        <div className="pointer-events-none absolute bottom-0 left-[16px] right-0 h-[1px] bg-[#253048]/85" />
                       )}
                     </div>
                   );

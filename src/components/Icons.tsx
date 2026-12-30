@@ -635,7 +635,7 @@ export const NavSupportIcon: React.FC = () => {
     <svg
       viewBox="0 0 30 30"
       xmlns="http://www.w3.org/2000/svg"
-      className="w-[30px] h-[30px] block text-[#cbd5e1]"
+      className="w-[30px] h-[30px] block text-[#94a3b8] group-hover:text-white transition-colors"
     >
       <g mask={`url(#${maskId})`}>
         <path d="M99.5,41v-30h30v30h-30Z" transform="translate(-99.5 -11)" fill="currentColor" />
@@ -735,7 +735,7 @@ export const HeaderWalletIcon: React.FC<{ className?: string }> = ({
             transform="translate(-9,-8)"
             stroke="currentColor"
             strokeWidth="2"
-            fill="var(--canvas-bg, #101729)"
+            fill="var(--canvas-bg, #0f172a)"
           />
         </g>
         <g transform="translate(43.524857,32.01)">
@@ -747,7 +747,7 @@ export const HeaderWalletIcon: React.FC<{ className?: string }> = ({
             transform="translate(-3.5,-2.5)"
             stroke="currentColor"
             strokeWidth="2"
-            fill="var(--canvas-bg, #101729)"
+            fill="var(--canvas-bg, #0f172a)"
           />
         </g>
       </g>
