@@ -89,7 +89,29 @@ export function formatAmountWithCommas(raw: string): string {
   return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
 }
 
-export function formatSymbolHeaderPeriodLabel(rangeKey?: string | null): string {
+export function formatTicketSpreadBadge(instrument: MarketInstrument): string {
+  const isMetal =
+    instrument.category === 'Commodities' &&
+    (/\.i#$/i.test(instrument.symbol) ||
+      /^(gold|silver|xau|xag|gau|xpt|xpd)/i.test(instrument.id));
+  if (isMetal && instrument.decimals === 2) {
+    const diff = Math.max(0, instrument.ask - instrument.bid);
+    if (diff > 0) {
+      return diff.toFixed(2);
+    }
+    const parsed = Number(instrument.spreadInt);
+    if (Number.isFinite(parsed)) {
+      return parsed.toFixed(2);
+    }
+  }
+  return instrument.spreadInt;
+}
+
+export function formatSymbolHeaderPeriodLabel(
+  rangeKey?: string | null,
+  activeInterval?: string | null,
+  routeHash?: string
+): string {
   switch ((rangeKey ?? '').trim().toUpperCase()) {
     case '1H':
       return '• 1 Hour';
@@ -109,8 +131,20 @@ export function formatSymbolHeaderPeriodLabel(rangeKey?: string | null): string 
     case '50Y':
     case '600M':
       return '• All Time';
-    default:
+    default: {
+      const hash =
+        typeof routeHash === 'string'
+          ? routeHash
+          : typeof window !== 'undefined'
+            ? window.location.hash
+            : '';
+      const isTradesRoute = /^#\/?trades(\/|\?|$)/i.test(hash);
+      const interval = activeInterval ?? '1';
+      if (!isTradesRoute && (interval === '1' || interval === '5')) {
+        return '• 1 Hour';
+      }
       return '• 1 Day';
+    }
   }
 }
 
@@ -928,15 +962,44 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
   const [editPosSlInput, setEditPosSlInput] = useState<string>('');
   const [lineSyncRevision, setLineSyncRevision] = useState<number>(0);
   const [hoveredStripTool, setHoveredStripTool] = useState<string | null>(null);
-  const [, setActiveChartInterval] = useState<string>('1');
+  const [activeChartInterval, setActiveChartInterval] = useState<string>('1');
   const [activeChartRange, setActiveChartRange] = useState<ChartRangePeriodKey | null>(null);
+  const [oneHourBasePrices, setOneHourBasePrices] = useState<Record<string, number>>({});
+  const [routeHash, setRouteHash] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.hash : ''
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncHash = () => setRouteHash(window.location.hash);
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
 
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
   const chartEngineMenuRef = useRef<HTMLDivElement | null>(null);
   const fullscreenSymMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Order ticket state
-  const [oneClickOrder, setOneClickOrder] = useState<boolean>(false);
+  // Order ticket state (One Click Order defaults ON like live Real XM unless explicitly saved false)
+  const [oneClickOrder, setOneClickOrderState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const saved = window.localStorage.getItem('xm_one_click_order_v1');
+      if (saved === 'false') return false;
+      if (saved === 'true') return true;
+    } catch {
+      // ignore storage restrictions
+    }
+    return true;
+  });
+  const setOneClickOrder = useCallback((next: boolean) => {
+    setOneClickOrderState(next);
+    try {
+      window.localStorage.setItem('xm_one_click_order_v1', next ? 'true' : 'false');
+    } catch {
+      // ignore storage restrictions
+    }
+  }, []);
   const [direction, setDirection] = useState<'buy' | 'sell'>('buy');
   const [sizeMode, setSizeMode] = useState<'quantity' | 'lots'>('quantity');
   const [amountInput, setAmountInput] = useState<string>(() =>
@@ -1737,6 +1800,12 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
   const handleChartRangeChange = useCallback((nextRange: ChartRangePeriodKey | null) => {
     setActiveChartRange(nextRange);
   }, []);
+  const handleOneHourBasePrice = useCallback((symbolId: string, basePrice: number) => {
+    if (!symbolId || !Number.isFinite(basePrice) || basePrice <= 0) return;
+    setOneHourBasePrices((prev) =>
+      prev[symbolId] === basePrice ? prev : { ...prev, [symbolId]: basePrice }
+    );
+  }, []);
   const handleQuickOrderAtPrice = useCallback((price: number) => {
     if (!Number.isFinite(price) || price <= 0) return;
     chartCallbacksRef.current.prefillOrder(price);
@@ -1760,8 +1829,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
   return (
     <div className="flex-1 min-w-0 h-full flex flex-col bg-[#0f172a] overflow-hidden relative">
-      {/* === DESKTOP TOP 65px TRADING HEADER (Exact live XM: 65px h, pl-24 pr-12 so Profile centers at W-24px directly over 48px Right Tool Rail) === */}
-      <header className="hidden desktop:flex h-[65px] shrink-0 border-b border-[#253048] pl-[24px] pr-[12px] items-center justify-between bg-[#0f172a] relative z-30">
+      {/* === DESKTOP TOP 65px TRADING HEADER (Exact live XM: 65px h, px-24 so Bell/Wallet/Profile center at cx = 1374.0, 1422.75, 1470.0) === */}
+      <header className="hidden desktop:flex h-[65px] shrink-0 border-b border-[#253048] px-[24px] items-center justify-between bg-[#0f172a] relative z-30">
         <div className="flex items-center gap-[10px]" ref={accountPopoverRef}>
           {leftPanelCollapsed && onExpandLeftPanel && (
             <button
@@ -1783,28 +1852,28 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             </button>
           )}
 
-          {/* Account Pill -> Full capsule with crisp 1px slate border, dark fill, compact Real/Demo badge, and crisp chevron */}
+          {/* Account Pill -> Borderless #1e263a capsule, h-[20px] #f79009 Demo badge, and crisp chevron */}
           <button
             type="button"
             aria-expanded={accountPopoverOpen}
             onClick={() => setAccountPopoverOpen((o) => !o)}
-            className="h-[38px] rounded-full bg-[#1e263a] hover:bg-[#263048] border border-[#283249] pl-[8px] pr-[10px] flex items-center gap-[7px] transition-colors cursor-pointer"
+            className="h-[38px] rounded-full bg-[#1e263a] hover:bg-[#263048] pl-[8px] pr-[10px] flex items-center gap-[7px] transition-colors cursor-pointer"
           >
             <span
-              className={`h-[21px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${
+              className={`h-[20px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${
                 selectedAccount.accountType === 'Demo'
-                  ? 'bg-[#4e1d09] text-[#fdb022]'
+                  ? 'bg-[#4e1d09] text-[#f79009]'
                   : 'bg-[#103727] text-[#47cd89]'
               }`}
             >
               {selectedAccount.accountType}
             </span>
-            <span className="text-[14px] font-semibold leading-[20px] text-white tabular-nums">
+            <span className="text-[14px] font-semibold leading-[20px] text-white">
               {accountMetrics.equity}
             </span>
             {accountMetrics.showPnlInHeader && (
               <span
-                className={`text-[12px] font-semibold leading-[16px] tabular-nums ${
+                className={`text-[12px] font-semibold leading-[16px] ${
                   accountMetrics.pnlPositive ? 'text-[#47cd89]' : 'text-[#f97066]'
                 }`}
               >
@@ -1857,7 +1926,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={handleCopyAccountId}
-                className="mt-[4px] inline-flex items-center gap-[6px] text-[12.5px] text-[#94a3b8] hover:text-white tabular-nums cursor-pointer"
+                className="mt-[4px] inline-flex items-center gap-[6px] text-[12.5px] text-[#94a3b8] hover:text-white cursor-pointer"
               >
                 <span>#{selectedAccount.id}</span>
                 <svg viewBox="0 0 16 16" className="w-[13px] h-[13px]" fill="none">
@@ -1868,7 +1937,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
               <div className="my-[14px] h-[1px] bg-white/[0.08]" />
 
-              <div className="space-y-[9px] text-[13px] tabular-nums">
+              <div className="space-y-[9px] text-[13px]">
                 {[
                   { label: 'Equity', value: accountMetrics.equity, tone: 'white' as const },
                   {
@@ -2028,18 +2097,18 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           <span
             className={`px-[6px] py-[1px] rounded-[6px] text-[10px] font-semibold ${
               selectedAccount.accountType === 'Demo'
-                ? 'bg-[#4e1d09] text-[#fdb022]'
+                ? 'bg-[#4e1d09] text-[#f79009]'
                 : 'bg-[#103727] text-[#47cd89]'
             }`}
           >
             {selectedAccount.accountType}
           </span>
-          <span className="text-[12px] font-semibold text-white tabular-nums">
+          <span className="text-[12px] font-semibold text-white">
             {accountMetrics.equity}
           </span>
           {accountMetrics.showPnlInHeader && (
             <span
-              className={`text-[11px] font-bold tabular-nums ${
+              className={`text-[11px] font-bold ${
                 accountMetrics.pnlPositive ? 'text-[#47cd89]' : 'text-[#f97066]'
               }`}
             >
@@ -2127,7 +2196,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                             <MarketInstrumentIcon instrument={item} size={20} />
                             <span className="text-[13.5px] truncate">{dSym}</span>
                           </span>
-                          <span className="text-[12.5px] tabular-nums text-[#cbd5e1]">
+                          <span className="text-[12.5px] text-[#cbd5e1]">
                             {formatPrice(item.bid, item.decimals)}
                           </span>
                         </button>
@@ -2185,47 +2254,86 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         <div className="flex-1 min-h-0 flex flex-col desktop:flex-row overflow-y-auto desktop:overflow-hidden">
         {/* CENTER CHART COLUMN */}
         <div className="flex-1 min-w-0 min-h-[420px] desktop:min-h-0 flex flex-col overflow-hidden">
-          {/* 1. Instrument Strip (Exact live XM: 57px h, 24px px, 32px icon, 1 Day change, 4 crisp bright white right action icons) */}
+          {/* 1. Instrument Strip (Exact live XM: 57px h, #0b1729 bg, 24px px, 32px icon + 8px gap, 1 Hour / 1 Day change, 4 crisp bright white right action icons) */}
           {!chartFullscreen && (() => {
-            const isDayZero = Math.abs(instrument.changePercent) < 0.005;
-            const isDayPos = instrument.changePercent > 0;
-            const prevDayClose =
-              instrument.changePercent !== -100
-                ? instrument.bid / (1 + instrument.changePercent / 100)
-                : instrument.bid;
-            const dayDiff = instrument.bid - prevDayClose;
-            const dayAbsStr = isDayZero
+            const periodLabel = formatSymbolHeaderPeriodLabel(
+              activeChartRange,
+              activeChartInterval,
+              routeHash
+            );
+            const isOneHourPeriod = periodLabel === '• 1 Hour';
+            const candleHourBase = oneHourBasePrices[instrument.id];
+
+            let periodDiff: number;
+            let periodPct: number;
+
+            if (isOneHourPeriod) {
+              if (typeof candleHourBase === 'number' && candleHourBase > 0) {
+                periodDiff = instrument.bid - candleHourBase;
+                periodPct = (periodDiff / candleHourBase) * 100;
+              } else {
+                const parsedHourPct = parseFloat(
+                  String(instrument.hourChangePct ?? '').replace(/[^0-9.-]/g, '')
+                );
+                const parsedHourAbs = parseFloat(
+                  String(instrument.hourChangeAbs ?? '').replace(/,/g, '')
+                );
+                if (Number.isFinite(parsedHourPct) && Number.isFinite(parsedHourAbs)) {
+                  const sign = instrument.hourPositive ? 1 : -1;
+                  periodDiff = sign * Math.abs(parsedHourAbs);
+                  periodPct = sign * Math.abs(parsedHourPct);
+                } else {
+                  const prevClose =
+                    instrument.changePercent !== -100
+                      ? instrument.bid / (1 + instrument.changePercent / 100)
+                      : instrument.bid;
+                  periodDiff = instrument.bid - prevClose;
+                  periodPct = instrument.changePercent;
+                }
+              }
+            } else {
+              const prevDayClose =
+                instrument.changePercent !== -100
+                  ? instrument.bid / (1 + instrument.changePercent / 100)
+                  : instrument.bid;
+              periodDiff = instrument.bid - prevDayClose;
+              periodPct = instrument.changePercent;
+            }
+
+            const isPeriodZero = Math.abs(periodPct) < 0.005;
+            const isPeriodPos = periodPct > 0;
+            const periodAbsStr = isPeriodZero
               ? formatPrice(0, instrument.decimals)
-              : `${dayDiff >= 0 ? '+' : '-'}${formatPrice(Math.abs(dayDiff), instrument.decimals)}`;
-            const dayPctStr = isDayZero
+              : `${periodDiff >= 0 ? '+' : '-'}${formatPrice(Math.abs(periodDiff), instrument.decimals)}`;
+            const periodPctStr = isPeriodZero
               ? '0.00%'
-              : `${isDayPos ? '' : '-'}${Math.abs(instrument.changePercent).toFixed(2)}%`;
-            const dayToneClass = isDayZero
+              : `${isPeriodPos ? '' : '-'}${Math.abs(periodPct).toFixed(2)}%`;
+            const periodToneClass = isPeriodZero
               ? 'text-[#94a3b8]'
-              : isDayPos
+              : isPeriodPos
                 ? 'text-[#28b882]'
                 : 'text-[#f04438]';
 
             return (
-          <div className="h-[57px] shrink-0 border-b border-[#253048] px-[16px] desktop:px-[24px] flex items-center justify-between gap-[10px] bg-[#0f172a]">
-            <div className="flex items-center gap-[10px] min-w-0">
+          <div className="h-[57px] shrink-0 border-b border-[#253048] px-[16px] desktop:px-[24px] flex items-center justify-between gap-[10px] bg-[#0b1729]">
+            <div className="flex items-center gap-[8px] min-w-0">
               <MarketInstrumentIcon instrument={instrument} size={32} />
-              <div className="min-w-0">
-                <div className="text-[16px] font-semibold text-white leading-[22px] truncate">
+              <div className="min-w-0 pt-[3px]">
+                <div className="text-[16px] font-semibold text-white leading-[20px] truncate">
                   {displaySym}
                 </div>
-                <div className="flex items-center gap-[7px] text-[11.5px] font-medium tabular-nums leading-[14px] mt-[1px] whitespace-nowrap">
-                  <span className={dayToneClass}>
-                    {dayAbsStr}
+                <div className="flex items-center gap-[7px] text-[11px] font-medium leading-[13px] mt-[2px] whitespace-nowrap">
+                  <span className={periodToneClass}>
+                    {periodAbsStr}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-[4px] ${dayToneClass}`}
+                    className={`inline-flex items-center gap-[4px] ${periodToneClass}`}
                   >
-                    {!isDayZero && (
+                    {!isPeriodZero && (
                       <svg
                         viewBox="0 0 9 9"
                         className={`w-[8.5px] h-[8.5px] shrink-0 block ${
-                          isDayPos ? '' : 'rotate-90'
+                          isPeriodPos ? '' : 'rotate-90'
                         }`}
                         fill="none"
                       >
@@ -2237,10 +2345,10 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         />
                       </svg>
                     )}
-                    <span>{dayPctStr}</span>
+                    <span>{periodPctStr}</span>
                   </span>
                   <span className="text-[#94a3b8]">
-                    {formatSymbolHeaderPeriodLabel(activeChartRange)}
+                    {periodLabel}
                   </span>
                 </div>
               </div>
@@ -2251,13 +2359,13 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   type="button"
                   onClick={() => navigate('portfolio')}
                   title="View open positions in Trades"
-                  className="ml-[4px] desktop:ml-[6px] h-[33.5px] rounded-full bg-[#1d273a] hover:bg-[#253149] px-[12px] py-[8px] flex items-center gap-[6px] transition-colors cursor-pointer shrink-0"
+                  className="ml-[6px] desktop:ml-[8px] h-[33.5px] rounded-full bg-[#1d273a] hover:bg-[#253149] px-[12px] py-[8px] flex items-center gap-[6px] transition-colors cursor-pointer shrink-0"
                 >
-                  <span className="h-[16px] min-w-[16px] px-[4.5px] rounded-[4px] bg-[#717bbc] text-white text-[11px] font-semibold flex items-center justify-center tabular-nums leading-none">
+                  <span className="h-[16px] min-w-[16px] px-[4.5px] rounded-[4px] bg-[#717bbc] text-white text-[11px] font-semibold flex items-center justify-center leading-none">
                     {symbolPositions.length}
                   </span>
                   <span
-                    className={`text-[12px] font-semibold tabular-nums leading-[16px] ${
+                    className={`text-[12px] font-semibold leading-[16px] ${
                       Math.abs(symbolPnlTotal) < 0.005
                         ? 'text-white'
                         : symbolPnlTotal > 0
@@ -2354,7 +2462,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 )}
               </button>
 
-              <div className="hidden desktop:block w-[1px] h-[18px] bg-[#334155]" />
+              <div className="hidden desktop:block w-[1px] h-[16px] bg-[#253048]" />
 
               <button
                 type="button"
@@ -2504,6 +2612,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 onToast={showToast}
                 onIntervalChange={handleChartIntervalChange}
                 onRangeChange={handleChartRangeChange}
+                onOneHourBasePrice={handleOneHourBasePrice}
                 onQuickOrderAtPrice={handleQuickOrderAtPrice}
               />
             )}
@@ -2553,7 +2662,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   <span className="w-[6px] h-[6px] rounded-full bg-[#f04438] shrink-0" />
                   <span>Opens in:</span>
                 </div>
-                <div className="mt-[4px] text-[14px] font-semibold text-white tabular-nums">
+                <div className="mt-[4px] text-[14px] font-semibold text-white">
                   {instrument.opensIn ?? '7h 14m'}
                 </div>
               </div>
@@ -2566,7 +2675,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           (chartFullscreen && fullscreenTicketOpen)) &&
           !instrument.marketClosed && (
           <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#253048] bg-[#0f172a] flex flex-col desktop:h-full overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pl-[24px] pr-[23px] py-[16px] flex flex-col gap-[14px]">
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pl-[24px] pr-[23px] py-[16px] flex flex-col gap-[16px]">
               {/* One Click Order Row */}
               <div className="relative">
                 <div className="h-[20px] flex items-center justify-between">
@@ -2588,8 +2697,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 </div>
               </div>
 
-              {/* Split SELL / Spread / BUY Selector (Exact 208x54, subtle #29334a border, muted inactive side, exact #36b996->#40c480 green) */}
-              <div className="relative h-[54px] p-[4px] rounded-[12px] border border-[#29334a] bg-[#0f172a] flex items-center gap-[4px]">
+              {/* Split SELL / Spread / BUY Selector (Exact 208x52, subtle #29334a border, muted #94a3b8 13px inactive side, exact #35b897->#41c480 green) */}
+              <div className="relative h-[52px] p-[4px] rounded-[12px] border border-[#29334a] bg-[#0f172a] flex items-center gap-[4px]">
                 <button
                   type="button"
                   onClick={() => handleSideClick('sell')}
@@ -2601,7 +2710,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         }
                       : undefined
                   }
-                  className={`flex-1 h-[44px] px-[10px] py-[5px] rounded-[8px] flex flex-col justify-center items-start transition-colors cursor-pointer ${
+                  className={`flex-1 h-[42px] px-[10px] py-[5px] rounded-[8px] flex flex-col justify-center items-start transition-colors cursor-pointer ${
                     direction === 'sell'
                       ? 'text-white'
                       : 'bg-transparent hover:bg-white/[0.04] text-[#94a3b8]'
@@ -2611,17 +2720,19 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     SELL
                   </span>
                   <span
-                    className={`text-[14px] font-semibold leading-[18px] tabular-nums ${
-                      direction === 'sell' ? 'text-white' : 'text-[#e2e8f0]'
-                    }`}
+                    className={
+                      direction === 'sell'
+                        ? 'text-[14px] font-semibold leading-[18px] text-white'
+                        : 'text-[13px] font-medium leading-[18px] text-[#94a3b8]'
+                    }
                   >
                     {formatPrice(instrument.bid, instrument.decimals)}
                   </span>
                 </button>
 
-                {/* Floating Center Spread Pill (app-spread-badge: h=20, rounded-6px squircle) */}
-                <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 h-[20px] min-w-[30px] px-[6px] rounded-[6px] bg-[#dbe3ee] text-[#0f172a] text-[11.5px] font-bold flex items-center justify-center shadow-sm tabular-nums leading-none">
-                  {instrument.spreadInt}
+                {/* Floating Center Spread Pill (app-spread-badge: h=20, rounded-6px squircle, calibrated #cbd5e1) */}
+                <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 h-[20px] min-w-[30px] px-[6px] rounded-[6px] bg-[#cbd5e1] text-[#0f172a] text-[11.5px] font-bold flex items-center justify-center shadow-sm leading-none">
+                  {formatTicketSpreadBadge(instrument)}
                 </span>
 
                 <button
@@ -2635,7 +2746,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         }
                       : undefined
                   }
-                  className={`flex-1 h-[44px] px-[10px] py-[5px] rounded-[8px] flex flex-col justify-center items-end transition-colors cursor-pointer ${
+                  className={`flex-1 h-[42px] px-[10px] py-[5px] rounded-[8px] flex flex-col justify-center items-end transition-colors cursor-pointer ${
                     direction === 'buy'
                       ? 'text-white'
                       : 'bg-transparent hover:bg-white/[0.04] text-[#94a3b8]'
@@ -2645,9 +2756,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     BUY
                   </span>
                   <span
-                    className={`text-[14px] font-semibold leading-[18px] tabular-nums ${
-                      direction === 'buy' ? 'text-white' : 'text-[#e2e8f0]'
-                    }`}
+                    className={
+                      direction === 'buy'
+                        ? 'text-[14px] font-semibold leading-[18px] text-white'
+                        : 'text-[13px] font-medium leading-[18px] text-[#94a3b8]'
+                    }
                   >
                     {formatPrice(instrument.ask, instrument.decimals)}
                   </span>
@@ -2656,14 +2769,14 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
               {/* Paired Group: Quantity/Lots + Amount + Margin */}
               <div className="flex flex-col gap-[8px]">
-                {/* Quantity / Lots Segmented Tabs (Subtle inset track, no inner moat, #343f54 active fill) */}
+                {/* Quantity / Lots Segmented Tabs (Subtle inset track, no inner moat, #2d374e active fill) */}
                 <div className="h-[30px] p-0 rounded-[10px] bg-[#0f172a] border border-[#232e45] grid grid-cols-2 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => handleSwitchSizeMode('quantity')}
                     className={`h-full rounded-[9px] text-[12.5px] leading-[16px] font-medium transition-colors cursor-pointer ${
                       sizeMode === 'quantity'
-                        ? 'bg-[#343f54] text-white'
+                        ? 'bg-[#2d374e] text-white'
                         : 'bg-transparent text-[#cbd5e1] hover:text-white'
                     }`}
                   >
@@ -2674,7 +2787,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     onClick={() => handleSwitchSizeMode('lots')}
                     className={`h-full rounded-[9px] text-[12.5px] leading-[16px] font-medium transition-colors cursor-pointer ${
                       sizeMode === 'lots'
-                        ? 'bg-[#343f54] text-white'
+                        ? 'bg-[#2d374e] text-white'
                         : 'bg-transparent text-[#cbd5e1] hover:text-white'
                     }`}
                   >
@@ -2682,14 +2795,14 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   </button>
                 </div>
 
-                {/* Unified Amount Input Box (Filled #182135/#192236 card surface + subtle #334155 border) */}
-                <label className="h-[58px] rounded-[12px] border border-[#334155] focus-within:border-[#2e90fa] bg-[#192236] px-[16px] flex flex-col justify-center cursor-text transition-colors">
+                {/* Unified Amount Input Box (Exact 56px h, #192236 card surface + #3b475e border) */}
+                <label className="h-[56px] rounded-[12px] border border-[#3b475e] focus-within:border-[#2e90fa] bg-[#192236] px-[16px] flex flex-col justify-center cursor-text transition-colors">
                   <span className="text-[11.5px] text-[#94a3b8] leading-[15px]">Amount</span>
                   <div className="flex items-baseline mt-[2px] min-w-0">
                     <span className="inline-grid items-baseline shrink-0">
                       <span
                         aria-hidden="true"
-                        className="col-start-1 row-start-1 invisible whitespace-pre text-[16px] font-medium leading-[22px] tabular-nums"
+                        className="col-start-1 row-start-1 invisible whitespace-pre text-[16px] font-medium leading-[22px]"
                       >
                         {formatAmountWithCommas(amountInput) || '0'}
                       </span>
@@ -2700,7 +2813,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         aria-label="Order Amount"
                         value={formatAmountWithCommas(amountInput)}
                         onChange={(e) => setAmountInput(e.target.value.replace(/,/g, ''))}
-                        className="col-start-1 row-start-1 w-0 min-w-full bg-transparent border-0 outline-none text-[16px] font-medium leading-[22px] text-white tabular-nums p-0"
+                        className="col-start-1 row-start-1 w-0 min-w-full bg-transparent border-0 outline-none text-[16px] font-medium leading-[22px] text-white p-0"
                       />
                     </span>
                     <span className="ml-[5px] text-[16px] font-medium leading-[22px] text-white select-none truncate">
@@ -2716,11 +2829,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   </div>
                 ) : (
                   <div className="flex flex-col gap-[8px] pt-[2px]">
-                    <div className="text-[12px] font-medium leading-[16px] text-[#94a3b8] tabular-nums">
+                    <div className="text-[12px] font-medium leading-[16px] text-[#94a3b8]">
                       Required Margin {formatUsd(computedMargin)}
                     </div>
                     <div className="flex items-center gap-[10px]">
-                      <div className="relative flex-1 h-[6px] rounded-full bg-[#475569]/75 overflow-hidden">
+                      <div className="relative flex-1 h-[8px] rounded-full bg-[#475569] overflow-hidden">
                         <div
                           className="h-full rounded-full bg-[#1570ef] transition-all duration-150"
                           style={{ width: `${sliderValue}%` }}
@@ -2736,7 +2849,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                         />
                       </div>
-                      <span className="text-[14px] font-medium leading-[20px] text-white tabular-nums shrink-0">
+                      <span className="text-[14px] font-medium leading-[20px] text-white shrink-0">
                         {computedMargin <= 0 || accountMetrics.equityNum <= 0
                           ? '0%'
                           : marginPercent < 10
@@ -2774,11 +2887,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                             setTriggerEdited(true);
                             setTriggerPriceInput(e.target.value);
                           }}
-                          className="w-full bg-transparent border-0 outline-none text-[15px] font-medium text-white tabular-nums mt-[2px]"
+                          className="w-full bg-transparent border-0 outline-none text-[15px] font-medium text-white mt-[2px]"
                         />
                       </div>
 
-                      <div className="text-[12px] text-[#94a3b8] tabular-nums">
+                      <div className="text-[12px] text-[#94a3b8]">
                         Current {direction === 'buy' ? 'Buy' : 'Sell'} Price:{' '}
                         <span className="text-[#cbd5e1] font-medium">
                           {formatPrice(activePrice, instrument.decimals)}
@@ -2813,7 +2926,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                             aria-label="Cancellation Date"
                             value={cancelDate}
                             onChange={(e) => setCancelDate(e.target.value)}
-                            className="w-full bg-transparent border-0 outline-none text-[14px] font-medium text-white tabular-nums mt-[1px]"
+                            className="w-full bg-transparent border-0 outline-none text-[14px] font-medium text-white mt-[1px]"
                           />
                         </div>
                         <div className="h-[52px] rounded-[12px] border border-[#334155] focus-within:border-[#2e90fa] bg-[#192236] px-[14px] flex flex-col justify-center">
@@ -2823,7 +2936,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                             aria-label="Cancellation Time"
                             value={cancelTime}
                             onChange={(e) => setCancelTime(e.target.value)}
-                            className="w-full bg-transparent border-0 outline-none text-[14px] font-medium text-white tabular-nums mt-[1px]"
+                            className="w-full bg-transparent border-0 outline-none text-[14px] font-medium text-white mt-[1px]"
                           />
                         </div>
                       </div>
@@ -2884,10 +2997,10 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                               tpSlMode === 'price' ? 'Take Profit Level' : 'Take Profit Amount ($)'
                             }
                             aria-label="Take Profit Level"
-                            className="w-full h-[54px] rounded-[12px] bg-[#192236] border border-[#334155] focus:border-[#17b26a] px-[14px] text-[13.5px] text-white placeholder-[#94a3b8] tabular-nums outline-none"
+                            className="w-full h-[54px] rounded-[12px] bg-[#192236] border border-[#334155] focus:border-[#17b26a] px-[14px] text-[13.5px] text-white placeholder-[#94a3b8] outline-none"
                           />
                           {resolvedTpSlPrices.tpPrice && orderContractUnits > 0 && (
-                            <div className="mt-[4px] px-[2px] flex items-center justify-between text-[11px] tabular-nums text-[#94a3b8]">
+                            <div className="mt-[4px] px-[2px] flex items-center justify-between text-[11px] text-[#94a3b8]">
                               <span>Est. Profit</span>
                               <span className="text-[#47cd89] font-semibold">
                                 {formatSignedUsd(
@@ -2918,10 +3031,10 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                               tpSlMode === 'price' ? 'Stop Loss Level' : 'Stop Loss Amount ($)'
                             }
                             aria-label="Stop Loss Level"
-                            className="w-full h-[54px] rounded-[12px] bg-[#192236] border border-[#334155] focus:border-[#f04438] px-[14px] text-[13.5px] text-white placeholder-[#94a3b8] tabular-nums outline-none"
+                            className="w-full h-[54px] rounded-[12px] bg-[#192236] border border-[#334155] focus:border-[#f04438] px-[14px] text-[13.5px] text-white placeholder-[#94a3b8] outline-none"
                           />
                           {resolvedTpSlPrices.slPrice && orderContractUnits > 0 && (
-                            <div className="mt-[4px] px-[2px] flex items-center justify-between text-[11px] tabular-nums text-[#94a3b8]">
+                            <div className="mt-[4px] px-[2px] flex items-center justify-between text-[11px] text-[#94a3b8]">
                               <span>Est. Loss</span>
                               <span className="text-[#f97066] font-semibold">
                                 {formatSignedUsd(
@@ -2949,7 +3062,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
               </div>
 
               {/* Place Order CTA (Exact 208x60, #35b897->#41c480 active green, #1c4d49 disabled green) */}
-              <div className="mt-[1px]">
+              <div>
                 <button
                   type="button"
                   disabled={insufficientMargin}
@@ -2985,7 +3098,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                       Place Order at
                     </span>
                     <span
-                      className={`text-[16px] font-semibold leading-[22px] mt-[1px] tabular-nums ${
+                      className={`text-[16px] font-semibold leading-[22px] mt-[1px] ${
                         insufficientMargin
                           ? direction === 'buy'
                             ? 'text-[#739c98]'
@@ -3000,15 +3113,15 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                   </div>
                   <svg
                     viewBox="0 0 20 20"
-                    className={`w-[18px] h-[18px] shrink-0 block ${
+                    className={`w-[20px] h-[20px] shrink-0 block ${
                       direction === 'sell' ? 'rotate-90' : ''
                     }`}
                     fill="none"
                   >
                     <path
-                      d="M6 14L14 6M14 6H7.5M14 6V12.5"
+                      d="M4.5 15.5L15.5 4.5M15.5 4.5H7M15.5 4.5V13"
                       stroke="currentColor"
-                      strokeWidth="1.65"
+                      strokeWidth="1.75"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -3097,9 +3210,9 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           </aside>
         )}
 
-        {/* === FAR-RIGHT 48px TOOL STRIP (48px border-box including 1px left border, matching live XM x=1460..1508) === */}
+        {/* === FAR-RIGHT 48px TOOL STRIP (48px border-box including 1px left border, matching live XM x=1458..1506) === */}
         {!chartFullscreen && (
-        <div className="hidden desktop:flex w-[48px] shrink-0 border-l border-[#253048] bg-[#0f172a] flex-col items-center text-[#b0bdd0] relative z-30">
+        <div className="hidden desktop:flex w-[48px] shrink-0 border-l border-[#253048] bg-[#0f172a] flex-col items-center text-[#94a3b8] relative z-30">
           {[
             {
               id: 'order',
@@ -3172,7 +3285,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                         }
                       : undefined
                   }
-                  className={`w-[34px] h-[34px] flex items-center justify-center transition-all ${
+                  className={`w-[32px] h-[32px] flex items-center justify-center transition-all ${
                     tool.isAi && tool.isActive
                       ? 'rounded-[8px] text-white shadow-lg'
                       : tool.isActive
@@ -3222,8 +3335,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         />
       )}
 
-      {/* === BOTTOM 25px ACCOUNT STATUS BAR (Exact app-account-financial-info-bar.small-desktop: h=25, 11px font, 10px gap, px-20) === */}
-      <footer className="hidden desktop:flex h-[25px] shrink-0 border-t border-[#253048] bg-[#0f172a] px-[20px] items-center justify-end gap-[10px] text-[11px] font-normal leading-[14px] text-[#94a3b8] tabular-nums select-none whitespace-nowrap overflow-hidden">
+      {/* === BOTTOM 25px ACCOUNT STATUS BAR (Exact app-account-financial-info-bar.small-desktop: h=25, 11px font, 10px gap, px-16) === */}
+      <footer className="hidden desktop:flex h-[25px] shrink-0 border-t border-[#253048] bg-[#0f172a] px-[16px] items-center justify-end gap-[10px] text-[11px] font-normal leading-[14px] text-[#94a3b8] select-none whitespace-nowrap overflow-hidden">
         <span>
           Balance:
           <strong className="ml-[3px] text-white font-medium">{accountMetrics.balance}</strong>
@@ -3303,7 +3416,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             className="fixed bottom-[34px] right-[114px] w-[312px] rounded-[16px] bg-[#263044] border border-white/[0.08] p-[20px] shadow-2xl"
           >
             <h3 className="text-[18px] font-bold text-white m-0 leading-[24px]">Confirm Order</h3>
-            <p className="mt-[10px] text-[13.5px] leading-[20px] text-white font-medium m-0 tabular-nums">
+            <p className="mt-[10px] text-[13.5px] leading-[20px] text-white font-medium m-0">
               {limitOrderEnabled
                 ? `Place ${confirmOrderDraft.dir === 'buy' ? 'Buy' : 'Sell'} Order`
                 : confirmOrderDraft.dir === 'buy'
@@ -3395,7 +3508,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                       setConfirmClosePosId(null);
                       executeClosePositionWithToast(pid);
                     }}
-                    className="w-full h-[44px] rounded-[10px] bg-[#3b82f6] hover:bg-[#2563eb] text-white text-[14px] font-semibold transition-colors cursor-pointer tabular-nums"
+                    className="w-full h-[44px] rounded-[10px] bg-[#3b82f6] hover:bg-[#2563eb] text-white text-[14px] font-semibold transition-colors cursor-pointer"
                   >
                     {closeCtaLabel}
                   </button>
@@ -3523,7 +3636,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     <h3 className="text-[16px] font-bold text-white m-0">
                       {posSymDisp} · {targetPos.direction.toUpperCase()}
                     </h3>
-                    <div className="text-[12px] text-[#94a3b8] mt-[2px] tabular-nums">
+                    <div className="text-[12px] text-[#94a3b8] mt-[2px]">
                       Entry {formatPrice(targetPos.entryPrice ?? posInst.bid, posInst.decimals)} ·{' '}
                       {targetPos.quantityFull}
                     </div>
@@ -3563,7 +3676,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                       value={editPosTpInput}
                       onChange={(e) => setEditPosTpInput(e.target.value)}
                       placeholder="Take Profit Price"
-                      className="w-full h-[46px] rounded-[10px] bg-[#141d30] border border-[#94a3b8]/[0.3] focus:border-[#22ab94] px-[12px] text-[14px] text-white tabular-nums outline-none"
+                      className="w-full h-[46px] rounded-[10px] bg-[#141d30] border border-[#94a3b8]/[0.3] focus:border-[#22ab94] px-[12px] text-[14px] text-white outline-none"
                     />
                   )}
                 </div>
@@ -3593,7 +3706,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                       value={editPosSlInput}
                       onChange={(e) => setEditPosSlInput(e.target.value)}
                       placeholder="Stop Loss Price"
-                      className="w-full h-[46px] rounded-[10px] bg-[#141d30] border border-[#94a3b8]/[0.3] focus:border-[#e89b25] px-[12px] text-[14px] text-white tabular-nums outline-none"
+                      className="w-full h-[46px] rounded-[10px] bg-[#141d30] border border-[#94a3b8]/[0.3] focus:border-[#e89b25] px-[12px] text-[14px] text-white outline-none"
                     />
                   )}
                 </div>
@@ -3770,11 +3883,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                       <div className="text-[14px] font-semibold leading-[20px] text-white">
                         {acc.fullLabel}
                       </div>
-                      <div className="text-[19px] font-bold leading-[26px] text-white tabular-nums mt-[4px]">
+                      <div className="text-[19px] font-bold leading-[26px] text-white mt-[4px]">
                         {acc.equityInt}
                         {acc.equityDec}
                       </div>
-                      <div className="text-[12px] leading-[16px] text-[#94a3b8] mt-[6px] tabular-nums">
+                      <div className="text-[12px] leading-[16px] text-[#94a3b8] mt-[6px]">
                         #{acc.id}, {acc.accountSubtitle}
                       </div>
                     </div>

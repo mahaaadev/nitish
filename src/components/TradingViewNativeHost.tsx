@@ -24,9 +24,9 @@ const CL_SAVED_CHARTS_KEY = 'xm_tv_cl_saved_charts_v1';
 
 const XM_TV_CSS_VARS: Record<string, string> = {
   '--tv-color-pane-background': '#0f172a',
-  '--tv-color-platform-background': '#212e44',
+  '--tv-color-platform-background': '#283750',
   '--tv-color-toolbar-divider-background': '#434958',
-  '--tv-color-toolbar-button-text': '#e2e8f0',
+  '--tv-color-toolbar-button-text': '#d1d4dc',
   '--tv-color-toolbar-button-text-hover': '#ffffff',
   '--tv-color-toolbar-button-background-hover': '#1c273d',
   '--tv-color-toolbar-button-background-expanded': '#1c273d',
@@ -614,7 +614,7 @@ function ensureHostedTvJsLoaded(): Promise<TvWidgetConstructor | null> {
   return tvJsPromise;
 }
 
-const CL_CACHE_BUST = 'v=20261230v4';
+const CL_CACHE_BUST = 'v=20261230v5';
 
 export type ChartRangePeriodKey = '1H' | '1D' | '1W' | '1M' | '3M' | '1Y' | 'MAX';
 
@@ -737,6 +737,7 @@ export interface TradingViewNativeHostProps {
   onQuickOrderAtPrice?: (price: number) => void;
   onIntervalChange?: (interval: string) => void;
   onRangeChange?: (range: ChartRangePeriodKey | null) => void;
+  onOneHourBasePrice?: (symbolId: string, basePrice: number) => void;
   positionOverlay?: {
     entryPrice: number;
     label: string;
@@ -779,6 +780,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   onQuickOrderAtPrice,
   onIntervalChange,
   onRangeChange,
+  onOneHourBasePrice,
   positionOverlay,
   extraPriceLines = [],
   symbolPositions = [],
@@ -811,6 +813,8 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
   onIntervalChangeRef.current = onIntervalChange;
   const onRangeChangeRef = useRef(onRangeChange);
   onRangeChangeRef.current = onRangeChange;
+  const onOneHourBasePriceRef = useRef(onOneHourBasePrice);
+  onOneHourBasePriceRef.current = onOneHourBasePrice;
   const onToastRef = useRef(onToast);
   onToastRef.current = onToast;
   const activeInstrumentRef = useRef(instrument);
@@ -1009,6 +1013,19 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           if (allBars.length > 0) {
             const latest = allBars[allBars.length - 1];
             lastHistoryBarRef.current.set(`${inst.id}:${resolution}`, { ...latest });
+            if ((resolution === '1' || resolution === '5') && allBars.length >= 2) {
+              const targetTs = latest.time - 3_600_000;
+              let refBar = allBars[0];
+              for (let i = allBars.length - 1; i >= 0; i--) {
+                if (allBars[i].time <= targetTs) {
+                  refBar = allBars[i];
+                  break;
+                }
+              }
+              if (refBar && Number.isFinite(refBar.open) && refBar.open > 0) {
+                onOneHourBasePriceRef.current?.(inst.id, refBar.open);
+              }
+            }
           }
 
           const fromMs = periodParams.from * 1000;
@@ -1133,6 +1150,7 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
           timezone: 'Europe/Athens',
           theme: 'dark',
           toolbar_bg: '#0f172a',
+          custom_font_family: "'Poppins', sans-serif",
           custom_css_url: `/charting_library/xm-theme.css?${CL_CACHE_BUST}`,
           loading_screen: {
             backgroundColor: '#0f172a',
@@ -1388,7 +1406,13 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     const chart = widgetInstanceRef.current?.activeChart?.();
     if (!chart?.setSymbol) return;
     const currentSym = (chart.symbol?.() ?? '').replace(/^XM:/i, '');
-    if (currentSym.toLowerCase() !== instrument.symbol.toLowerCase()) {
+    const matchedCurrent =
+      (currentSym ? getInstrumentRef.current(currentSym) : undefined) ??
+      (currentSym ? findInstrumentBySymbol(currentSym) : undefined);
+    if (
+      currentSym.toLowerCase() !== instrument.symbol.toLowerCase() &&
+      matchedCurrent?.id !== instrument.id
+    ) {
       chart.setSymbol(instrument.symbol);
     }
   }, [mode, chartReady, instrument.symbol]);
@@ -1490,10 +1514,8 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
     });
     drawnLinesRef.current = [];
 
-    const TV_PILL_BODY_FONT =
-      '12px -apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif';
-    const TV_PILL_QTY_FONT =
-      'bold 12px -apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif';
+    const TV_PILL_BODY_FONT = "12px 'Poppins', sans-serif";
+    const TV_PILL_QTY_FONT = "600 12px 'Poppins', sans-serif";
 
     const formatAbsUnitsBadge = (rawUnits: number): string => {
       const safe = Number.isFinite(rawUnits) && rawUnits > 0 ? rawUnits : 1;
@@ -1919,22 +1941,27 @@ export const TradingViewNativeHost: React.FC<TradingViewNativeHostProps> = ({
             onClick={() => onQuickOrder('sell')}
             className="min-w-[74px] h-[34px] px-[10px] rounded-[5px] bg-[#f23645] hover:bg-[#e12d3c] text-white flex flex-col items-center justify-center transition-colors cursor-pointer shadow-md"
           >
-            <span className="text-[12px] font-semibold tabular-nums leading-[14px]">
+            <span className="text-[12px] font-semibold leading-[14px]">
               {formatPrice(instrument.bid, instrument.decimals)}
             </span>
             <span className="text-[9.5px] font-medium uppercase tracking-[0.03em] text-white/95 leading-[11px]">
               SELL
             </span>
           </button>
-          <span className="min-w-[20px] text-center text-[11px] font-medium text-[#cbd5e1] tabular-nums">
-            {instrument.spreadInt}
+          <span className="min-w-[20px] text-center text-[11px] font-medium text-[#cbd5e1]">
+            {instrument.category === 'Commodities' &&
+            instrument.decimals === 2 &&
+            (/\.i#$/i.test(instrument.symbol) ||
+              /^(gold|silver|xau|xag|gau|xpt|xpd)/i.test(instrument.id))
+              ? Math.max(0, instrument.ask - instrument.bid).toFixed(2)
+              : instrument.spreadInt}
           </span>
           <button
             type="button"
             onClick={() => onQuickOrder('buy')}
             className="min-w-[74px] h-[34px] px-[10px] rounded-[5px] bg-[#10b981] hover:bg-[#0ea572] text-white flex flex-col items-center justify-center transition-colors cursor-pointer shadow-md"
           >
-            <span className="text-[12px] font-semibold tabular-nums leading-[14px]">
+            <span className="text-[12px] font-semibold leading-[14px]">
               {formatPrice(instrument.ask, instrument.decimals)}
             </span>
             <span className="text-[9.5px] font-medium uppercase tracking-[0.03em] text-white/95 leading-[11px]">

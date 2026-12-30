@@ -1,15 +1,38 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
 /* ==========================================================================
-   XM Dark Theme (#0f172a / #212e44) Custom CSS for TradingView Charting Library v27
+   XM Dark Theme (#0f172a / #283750) Custom CSS for TradingView Charting Library v27
    Matches live my.xm.com/markets 1:1 pixel-for-pixel
    ========================================================================== */
+
+html,
+body,
+button,
+input,
+textarea,
+select,
+[class*="button"],
+[class*="content"],
+[class*="typography"],
+[class*="text"],
+[class*="label"],
+[class*="title"],
+[class*="value"],
+[class*="item"],
+[class*="legend"],
+[class*="tab"] {
+  font-family: 'Poppins', sans-serif !important;
+  font-feature-settings: normal !important;
+  font-variant-numeric: normal !important;
+}
 
 :root:not(.theme-light),
 html.theme-dark {
   --tv-color-pane-background: #0f172a !important;
-  /* Signature 4px TradingView platform splitter gutter & bottom-bar border matching live XM #212e44 (RGB 33, 46, 68) */
-  --tv-color-platform-background: #212e44 !important;
+  /* Calibrated sRGB #283750 -> BT.709 video #212e44 (RGB 33, 46, 68) matching live XM 4px splitters 1:1 */
+  --tv-color-platform-background: #283750 !important;
   --tv-color-toolbar-divider-background: #434958 !important;
-  --tv-color-toolbar-button-text: #e2e8f0 !important;
+  --tv-color-toolbar-button-text: #d1d4dc !important;
   --tv-color-toolbar-button-text-hover: #ffffff !important;
   --tv-color-toolbar-button-background-hover: #1c273d !important;
   --tv-color-toolbar-button-background-expanded: #1c273d !important;
@@ -28,7 +51,7 @@ html.theme-dark {
   --tv-color-popup-element-background-hover: #232f48 !important;
   --tv-color-popup-element-background-active: #2962ff !important;
   --tv-color-popup-element-text-active: #ffffff !important;
-  --tv-color-popup-element-divider-background: #212e44 !important;
+  --tv-color-popup-element-divider-background: #283750 !important;
   --tv-color-popup-element-secondary-text: #94a3b8 !important;
   --tv-color-popup-element-hint-text: #64758b !important;
   --tv-color-popup-element-toolbox-text: #94a3b8 !important;
@@ -41,7 +64,7 @@ html.theme-dark {
   --tv-horizontal-scroll-fade-transparent-color: rgba(15, 23, 42, 0) !important;
 }
 
-/* Keep body and .chart-page on --tv-color-platform-background (#2a354d) so TradingView's native 4px platform splitter gutters stay crisp and visible */
+/* Keep body and .chart-page on --tv-color-platform-background (#283750) so TradingView's native 4px platform splitter gutters stay crisp and visible */
 html.theme-dark body,
 html.theme-dark .chart-page {
   background-color: var(--tv-color-platform-background) !important;
@@ -73,7 +96,7 @@ html.theme-dark .chart-controls-bar [class*="separator-"] {
 html.theme-dark [class*="price-axis-currency-label-wrapper"] [class*="price-axis-currency-label"],
 html.theme-dark [class*="priceScaleModeButtons__button"] {
   background-color: #131c31 !important;
-  border-color: #212e44 !important;
+  border-color: #283750 !important;
 }
 
 html.theme-dark [class*="priceScaleModeButtons__button"]:hover {
