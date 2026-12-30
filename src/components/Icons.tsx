@@ -347,7 +347,7 @@ export const NavPortfolioIcon: React.FC<{ active?: boolean; hasDot?: boolean }> 
         </g>
       </svg>
       {hasDot && (
-        <span className="absolute top-0 -right-[2px] w-[8px] h-[8px] rounded-full bg-[#717bbc]" />
+        <span className="xm-nav-portfolio-dot absolute rounded-full bg-[#6f7acb]" />
       )}
     </div>
   );
@@ -647,7 +647,7 @@ export const NavSupportIcon: React.FC = () => {
           height="400%"
           width="400%"
         >
-          <g transform="translate(15,15) scale(1,1)">
+          <g transform="translate(15,16) scale(1,1)">
             <g transform="translate(-10,-10.501525)">
               <rect width="5" height="4.00305" rx="2" ry="2" transform="translate(7.49744 16)" />
               <path

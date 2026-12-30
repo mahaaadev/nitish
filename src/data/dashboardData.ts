@@ -118,6 +118,8 @@ export interface NewsStory {
   aiSummary: string[];
 }
 
+export const DEFAULT_DEMO_ACCOUNT_ID = '346737925';
+
 export const ACCOUNTS: TradingAccount[] = [
   {
     id: '450535804',
@@ -163,12 +165,12 @@ export const ACCOUNTS: TradingAccount[] = [
     roleBadge: 'Strategy Manager',
   },
   {
-    id: '346700538',
-    shortLabel: 'Standard',
-    fullLabel: 'Standard',
+    id: '346737925',
+    shortLabel: 'Ultra Low ...',
+    fullLabel: 'Ultra Low Standard',
     accountType: 'Demo',
-    platform: 'MT5 Standard',
-    accountSubtitle: 'Standard, MT5',
+    platform: 'MT5 Ultra Low Standard',
+    accountSubtitle: 'Ultra Low Standard, MT5',
     currency: 'USD',
     equityInt: '$10,000',
     equityDec: '.00',
@@ -184,12 +186,12 @@ export const ACCOUNTS: TradingAccount[] = [
     leverage: '1000:1',
   },
   {
-    id: '346737925',
-    shortLabel: 'Ultra Low ...',
-    fullLabel: 'Ultra Low Standard',
+    id: '346700538',
+    shortLabel: 'Standard',
+    fullLabel: 'Standard',
     accountType: 'Demo',
-    platform: 'MT5 Ultra Low Standard',
-    accountSubtitle: 'Ultra Low Standard, MT5',
+    platform: 'MT5 Standard',
+    accountSubtitle: 'Standard, MT5',
     currency: 'USD',
     equityInt: '$10,000',
     equityDec: '.00',

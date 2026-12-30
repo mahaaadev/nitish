@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import {
   ACCOUNTS,
+  DEFAULT_DEMO_ACCOUNT_ID,
   PORTFOLIO_POSITIONS,
   type PortfolioPosition,
   type TradingAccount,
@@ -100,7 +101,7 @@ const INITIAL_TRANSACTIONS: TransactionItem[] = [
 // Clean initial favorites (neutral '+' icons on load matching live XM video)
 const INITIAL_FAVORITES: string[] = [];
 
-// Initial pinned inbox notification matching live my.xm.com/member ("Pinned: Offers & Announcements / Welcome to your inbox!")
+// Initial pinned inbox notification matching live my.xm.com/member ("Pinned: Offers & Announcements / Welcome to your inbox!" — read by default so Bell shows no red dot on clean boot)
 const INITIAL_NOTIFICATIONS: AppNotification[] = [
   {
     id: 'notif-pinned-welcome',
@@ -108,7 +109,7 @@ const INITIAL_NOTIFICATIONS: AppNotification[] = [
     title: 'Welcome to your inbox!',
     body: 'Stay updated with important account notifications, trading updates, and exclusive offers.',
     time: 'Pinned',
-    read: false,
+    read: true,
     pinned: true,
   },
 ];
@@ -216,13 +217,46 @@ function normalizeSnapshot(
 ): PersistedWorkspaceComparable {
   const accounts =
     Array.isArray(raw?.accounts) && raw.accounts.length > 0 ? raw.accounts : ACCOUNTS;
-  const candidateAccId =
+  const defaultDemoAccount =
+    accounts.find((a) => a.id === DEFAULT_DEMO_ACCOUNT_ID) ??
+    accounts.find(
+      (a) => a.accountType === 'Demo' && /ultra\s*low/i.test(a.platform)
+    ) ??
+    accounts.find((a) => a.accountType === 'Demo') ??
+    accounts[0];
+
+  const allPositions = Array.isArray(raw?.allPositions) ? raw.allPositions : PORTFOLIO_POSITIONS;
+  const allPendingOrders = Array.isArray(raw?.allPendingOrders) ? raw.allPendingOrders : [];
+
+  let candidateAccId =
     typeof raw?.selectedAccountId === 'string' && raw.selectedAccountId
       ? raw.selectedAccountId
-      : accounts[0].id;
+      : defaultDemoAccount.id;
+
+  // Migrate legacy v2 untouched Standard Demo ('346700538') default selection to Ultra Low Standard Demo ('346737925')
+  if (
+    (typeof raw?.version !== 'number' || raw.version < 3) &&
+    candidateAccId === '346700538' &&
+    accounts.some((a) => a.id === DEFAULT_DEMO_ACCOUNT_ID) &&
+    !allPositions.some((p) => p.accountId === '346700538') &&
+    !allPendingOrders.some((o) => o.accountId === '346700538')
+  ) {
+    const stdDemo = accounts.find((a) => a.id === '346700538');
+    if (!stdDemo || stdDemo.balance === '$10,000.00') {
+      candidateAccId = DEFAULT_DEMO_ACCOUNT_ID;
+    }
+  }
+
   const selectedAccountId = accounts.some((a) => a.id === candidateAccId)
     ? candidateAccId
-    : accounts[0].id;
+    : defaultDemoAccount.id;
+
+  const rawNotifications = Array.isArray(raw?.notifications)
+    ? raw.notifications
+    : INITIAL_NOTIFICATIONS;
+  const notifications = rawNotifications.map((n) =>
+    n.id === 'notif-pinned-welcome' && !n.read ? { ...n, read: true } : n
+  );
 
   return {
     selectedSymbol:
@@ -238,17 +272,15 @@ function normalizeSnapshot(
         ? raw.accountCounter
         : 1,
     accounts,
-    allPositions: Array.isArray(raw?.allPositions) ? raw.allPositions : PORTFOLIO_POSITIONS,
-    allPendingOrders: Array.isArray(raw?.allPendingOrders) ? raw.allPendingOrders : [],
+    allPositions,
+    allPendingOrders,
     closedPositions: Array.isArray(raw?.closedPositions)
       ? raw.closedPositions
       : INITIAL_CLOSED_POSITIONS,
     priceAlerts: Array.isArray(raw?.priceAlerts) ? raw.priceAlerts : [],
     favorites: Array.isArray(raw?.favorites) ? raw.favorites : INITIAL_FAVORITES,
     transactions: Array.isArray(raw?.transactions) ? raw.transactions : INITIAL_TRANSACTIONS,
-    notifications: Array.isArray(raw?.notifications)
-      ? raw.notifications
-      : INITIAL_NOTIFICATIONS,
+    notifications,
     copiedStrategies: Array.isArray(raw?.copiedStrategies)
       ? raw.copiedStrategies
       : INITIAL_COPIED_STRATEGIES,
@@ -448,7 +480,7 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({
       const updatedAt = typeof ts === 'number' && ts > 0 ? ts : Date.now();
       localUpdatedAtRef.current = updatedAt;
       const fullState: PersistedWorkspaceState = {
-        version: 2,
+        version: 3,
         updatedAt,
         ...payload,
       };

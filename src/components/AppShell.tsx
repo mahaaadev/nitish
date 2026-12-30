@@ -85,7 +85,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
         type="button"
         onClick={() => onSelectTab('home')}
         aria-label="XM Home"
-        className="mt-[20px] mb-[36px] w-[48px] h-[28px] flex items-center justify-center text-white hover:opacity-90 transition-opacity focus:outline-none cursor-pointer shrink-0"
+        className="mt-[20px] mb-[37px] w-[48px] h-[28px] flex items-center justify-center text-white hover:opacity-90 transition-opacity focus:outline-none cursor-pointer shrink-0"
       >
         <XmLogoIcon className="w-[48px] h-[28px] block" />
       </button>
@@ -123,7 +123,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
           aria-label="Support"
           title="LiveChat Support"
           onClick={onOpenSupport}
-          className="group relative w-[40px] h-[40px] rounded-full bg-[#1e263a] hover:bg-[#2a344c] flex items-center justify-center transition-colors focus:outline-none cursor-pointer"
+          className="group relative w-[40px] h-[40px] rounded-full bg-[#94a3b8]/[0.12] hover:bg-[#94a3b8]/[0.2] flex items-center justify-center transition-colors focus:outline-none cursor-pointer"
         >
           <NavSupportIcon />
           <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-[56px] whitespace-nowrap rounded-[8px] bg-white px-[10px] py-[6px] text-[12px] font-semibold text-[#0f172a] shadow-xl z-50">
@@ -217,21 +217,21 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
           onClick={() => setOpen((o) => !o)}
           aria-label="Switch trading account"
           aria-expanded={open}
-          className="h-[38px] rounded-full bg-[#1e263a] hover:bg-[#263048] border border-[#283249] pl-[8px] pr-[10px] inline-flex items-center gap-[7px] transition-colors cursor-pointer"
+          className="h-[38px] rounded-full bg-[#1e263a] hover:bg-[#263048] pl-[8px] pr-[10px] inline-flex items-center gap-[7px] transition-colors cursor-pointer"
         >
           <span
-            className={`h-[21px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${
-              isDemo ? 'bg-[#4e1d09] text-[#fdb022]' : 'bg-[#103727] text-[#47cd89]'
+            className={`h-[20px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${
+              isDemo ? 'bg-[#4e1d09] text-[#f79009]' : 'bg-[#103727] text-[#47cd89]'
             }`}
           >
             {selectedAccount.accountType}
           </span>
-          <span className="text-[14px] font-semibold leading-[20px] text-white tabular-nums">
+          <span className="text-[14px] font-semibold leading-[20px] text-white">
             {masked ? '••••••' : `${selectedAccount.equityInt}${selectedAccount.equityDec}`}
           </span>
           {selectedAccount.pnlState !== 'zero' && (
             <span
-              className={`text-[12px] font-semibold leading-[16px] tabular-nums ${
+              className={`text-[12px] font-semibold leading-[16px] ${
                 selectedAccount.pnlPositive ? 'text-[#47cd89]' : 'text-[#f97066]'
               }`}
             >
@@ -288,7 +288,7 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
                 navigator.clipboard?.writeText(selectedAccount.id).catch(() => {});
                 onCopyAccountId?.(selectedAccount.id);
               }}
-              className="mt-[6px] inline-flex items-center gap-[6px] text-[13px] leading-[18px] text-[#8e9bb0] hover:text-white tabular-nums transition-colors cursor-pointer"
+              className="mt-[6px] inline-flex items-center gap-[6px] text-[13px] leading-[18px] text-[#8e9bb0] hover:text-white transition-colors cursor-pointer"
             >
               <span>#{selectedAccount.id}</span>
               <svg viewBox="0 0 16 16" className="w-[14px] h-[14px]" fill="none">
@@ -319,7 +319,7 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
                   className="flex items-center justify-between text-[13.5px] leading-[20px]"
                 >
                   <span className="text-[#8e9bb0] font-normal">{row.label}</span>
-                  <span className={`font-semibold tabular-nums ${row.valueClass ?? 'text-white'}`}>
+                  <span className={`font-semibold ${row.valueClass ?? 'text-white'}`}>
                     {masked ? '••••••' : row.value}
                   </span>
                 </div>
@@ -411,10 +411,10 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
                       <div className="text-[14px] font-medium leading-[20px] text-white">
                         {acc.fullLabel}
                       </div>
-                      <div className="text-[18px] font-bold leading-[24px] text-white tabular-nums mt-[4px]">
+                      <div className="text-[18px] font-bold leading-[24px] text-white mt-[4px]">
                         {masked ? '••••••' : `${acc.equityInt}${acc.equityDec}`}
                       </div>
-                      <div className="text-[12px] leading-[16px] text-[#8e9bb0] mt-[6px] tabular-nums">
+                      <div className="text-[12px] leading-[16px] text-[#8e9bb0] mt-[6px]">
                         #{acc.id}, {acc.accountSubtitle}
                       </div>
                     </div>

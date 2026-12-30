@@ -44,7 +44,7 @@ const WatchlistCategoryIcon: React.FC<{ category: string; size?: number }> = ({
   if (emoji) {
     return (
       <span
-        style={{ width: size, height: size, fontSize: Math.round(size * 0.92) }}
+        style={{ width: size, height: size, fontSize: size }}
         className="shrink-0 inline-flex items-center justify-center leading-none select-none"
         aria-hidden="true"
       >
@@ -167,8 +167,8 @@ export const MarketsPage: React.FC = () => {
         >
           {/* Full-Height Ionic Watchlist Scroll Container (sticky header + rows so 4px scrollbar spans full height at 2x x=788..795) */}
           <div className="flex-1 min-h-0 flex flex-col xm-watchlist-scroll">
-          {/* Top 74px Header (Aligned vertically with Left Rail XM logo at y=20..48; Search & Close pure crisp white) */}
-          <div className="sticky top-0 bg-[#0f172a] h-[74px] pb-[6px] px-[16px] shrink-0 flex items-center justify-between gap-[8px] z-40">
+          {/* Top 76px Header (Popular centers at y=35px / wy=70; Row 0 starts at y=76px / wy=152) */}
+          <div className="sticky top-0 bg-[#0f172a] h-[76px] pb-[4px] px-[16px] shrink-0 flex items-center justify-between gap-[8px] z-40">
             {/* Category Dropdown: 🔥 Popular v */}
             <div className="relative" ref={categoryRef}>
               <button
@@ -301,9 +301,9 @@ export const MarketsPage: React.FC = () => {
                 }}
                 className="w-[24px] h-[24px] rounded-full hover:bg-white/[0.08] flex items-center justify-center text-white transition-colors cursor-pointer"
               >
-                <svg viewBox="0 0 24 24" className="w-[22px] h-[22px] block" fill="none">
+                <svg viewBox="0 0 24 24" className="w-[23px] h-[23px] block" fill="none">
                   <path
-                    d="M20.5 20.5L17.1 17.1M19.5 11.25C19.5 15.8063 15.8063 19.5 11.25 19.5C6.69365 19.5 3 15.8063 3 11.25C3 6.69365 6.69365 3 11.25 3C15.8063 3 19.5 6.69365 19.5 11.25Z"
+                    d="M21.2 21.2L17.2 17.2M19.75 11C19.75 15.8325 15.8325 19.75 11 19.75C6.16751 19.75 2.25 15.8325 2.25 11C2.25 6.16751 6.16751 2.25 11 2.25C15.8325 2.25 19.75 6.16751 19.75 11Z"
                     stroke="currentColor"
                     strokeWidth="2"
                     strokeLinecap="round"
@@ -324,7 +324,7 @@ export const MarketsPage: React.FC = () => {
 
           {/* Stocks CFDs Countries / Sectors Sub-Filter Bar (Matches live step_21_shot_1.png) */}
           {category === 'Stocks CFDs' && (
-            <div className="sticky top-[74px] bg-[#0f172a] px-[16px] pb-[10px] shrink-0 z-30" ref={stockFilterRef}>
+            <div className="sticky top-[76px] bg-[#0f172a] px-[16px] pb-[10px] shrink-0 z-30" ref={stockFilterRef}>
               <div className="h-[38px] rounded-[10px] bg-[#94a3b8]/[0.12] px-[14px] flex items-center gap-[18px] text-[13px] text-[#e2e8f0]">
                 <div className="relative">
                   <button
@@ -485,7 +485,7 @@ export const MarketsPage: React.FC = () => {
                         type="button"
                         aria-current={isSelected ? 'true' : undefined}
                         onClick={() => handleSelectInstrument(item.symbol)}
-                        className={`w-full h-full px-[16px] flex items-center justify-between gap-[10px] text-left transition-colors cursor-pointer bg-transparent hover:bg-[#94a3b8]/[0.07] ${
+                        className={`w-full h-full px-[16px] flex items-center justify-between gap-[12px] text-left transition-colors cursor-pointer bg-transparent hover:bg-[#94a3b8]/[0.07] ${
                           isClosed ? 'opacity-[0.38]' : ''
                         }`}
                       >
@@ -495,17 +495,17 @@ export const MarketsPage: React.FC = () => {
                             <div className="text-[16px] font-semibold text-white leading-[22px] truncate">
                               {displaySym}
                             </div>
-                            <div className="text-[13.5px] font-normal text-[#94a3b8] leading-[18px] mt-[1px] truncate">
+                            <div className="text-[14px] font-normal text-[#94a3b8] leading-[18px] mt-[1px] desktop:max-w-[165px] truncate">
                               {subtitleText}
                             </div>
                           </div>
                         </div>
 
-                        <div className="text-right tabular-nums shrink-0 pl-[4px]">
+                        <div className="text-right shrink-0 pl-[4px]">
                           <div className={`text-[16px] font-semibold leading-[22px] ${priceColor}`}>
                             {formatPrice(item.bid, item.decimals)}
                           </div>
-                          <div className={`text-[13.5px] font-normal leading-[18px] mt-[1px] ${pctColor}`}>
+                          <div className={`text-[14px] font-normal leading-[18px] mt-[1px] ${pctColor}`}>
                             {pctText}
                           </div>
                         </div>

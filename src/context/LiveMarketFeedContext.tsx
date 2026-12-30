@@ -83,7 +83,7 @@ interface SpreadSpec {
 
 // Exact live my.xm.com variable & fixed spread ranges (in quote price units)
 const SPREAD_SPECS: Record<string, SpreadSpec> = {
-  'gold-i': { standard: [0.46, 0.56], ultraLow: [0.17, 0.25], step: 0.01 },
+  'gold-i': { standard: [0.46, 0.56], ultraLow: [0.18, 0.25], step: 0.01 },
   'silver-i': { standard: [0.035, 0.055], ultraLow: [0.018, 0.032], step: 0.002 },
   eurusd: { standard: [0.00016, 0.00021], ultraLow: [0.00008, 0.00012], step: 0.00001 },
   gbpusd: { standard: [0.00019, 0.00026], ultraLow: [0.0001, 0.00015], step: 0.00001 },
@@ -123,7 +123,7 @@ export function formatSpreadBadge(
   bid: number,
   ask: number,
   decimals: number,
-  _id?: string,
+  id?: string,
   category?: MarketInstrument['category']
 ): string {
   const diff = Math.max(0, ask - bid);
@@ -135,6 +135,12 @@ export function formatSpreadBadge(
       return String(Number((diff * 100).toFixed(1)));
     }
   }
+  if (
+    decimals === 2 &&
+    (category === 'Commodities' || id === 'gold-i' || id === 'gold24-7' || id === 'xaueur')
+  ) {
+    return diff.toFixed(2);
+  }
   const rounded = Number(diff.toFixed(Math.min(decimals, 3)));
   return String(rounded);
 }
@@ -144,24 +150,30 @@ export function applyAccountSpread(
   instrument: MarketInstrument,
   account?: { accountType?: 'Real' | 'Demo'; platform?: string }
 ): MarketInstrument {
-  // When streaming genuine XM MT5 server quotes, preserve XM's exact Bid, Ask, & Spread verbatim
-  if (instrument.liveSource === 'xm-mt5') {
-    const spreadInt = formatSpreadBadge(
-      instrument.bid,
-      instrument.ask,
-      instrument.decimals,
-      instrument.id,
-      instrument.category
-    );
-    return {
-      ...instrument,
-      spreadInt,
-      spreadLabel: `${spreadInt} ${instrument.category === 'Forex' ? 'pips' : 'pts'}`,
-    };
-  }
-
   const isUltraLow = Boolean(account?.platform && /ultra\s*low/i.test(account.platform));
   const spec = SPREAD_SPECS[instrument.id];
+
+  // When streaming genuine XM MT5 server quotes, preserve XM's exact Bid, Ask, & Spread verbatim
+  // unless an Ultra Low account is selected while the bridge feed is streaming a Standard-tier symbol spread
+  if (instrument.liveSource === 'xm-mt5') {
+    const rawDiff = Math.max(0, instrument.ask - instrument.bid);
+    const needsUltraLowScale =
+      isUltraLow && Boolean(spec) && rawDiff > (spec?.ultraLow[1] ?? 0) + (spec?.step ?? 0) * 2;
+    if (!needsUltraLowScale) {
+      const spreadInt = formatSpreadBadge(
+        instrument.bid,
+        instrument.ask,
+        instrument.decimals,
+        instrument.id,
+        instrument.category
+      );
+      return {
+        ...instrument,
+        spreadInt,
+        spreadLabel: `${spreadInt} ${instrument.category === 'Forex' ? 'pips' : 'pts'}`,
+      };
+    }
+  }
   if (!spec) {
     return {
       ...instrument,

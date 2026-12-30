@@ -52,7 +52,7 @@
   }
 }
 
-/* Watchlist Slim 4px Rounded Dark-Slate Scrollbar (matches vid_18_0_real_xm.png #283043 track & rounded thumb) */
+/* Watchlist Slim 4px Rounded Dark-Slate Scrollbar (matches Real XM #2e384f track & #4e5b73 thumb) */
 .xm-watchlist-scroll {
   overflow-y: scroll;
   overflow-x: hidden;
@@ -61,7 +61,7 @@
 @supports not selector(::-webkit-scrollbar) {
   .xm-watchlist-scroll {
     scrollbar-width: thin;
-    scrollbar-color: #454f5e #283043;
+    scrollbar-color: #4e5b73 #2e384f;
   }
 }
 
@@ -70,12 +70,12 @@
 }
 
 .xm-watchlist-scroll::-webkit-scrollbar-track {
-  background-color: #283043;
+  background-color: #2e384f;
   border-radius: 9999px;
 }
 
 .xm-watchlist-scroll::-webkit-scrollbar-thumb {
-  background-color: #454f5e;
+  background-color: #4e5b73;
   border-radius: 9999px;
 }
 
@@ -119,12 +119,13 @@
   height: 0;
 }
 
-/* Left Sidebar Trades Briefcase Open-Positions Indicator Dot (exact live XM top-right offset & #6f7acb RGB) */
+/* Left Sidebar Trades Briefcase Open-Positions Indicator Dot (exact live XM 8x8 top-right offset & #6f7acb RGB) */
+.xm-nav-portfolio-dot,
 aside[aria-label='Primary Sidebar Navigation'] button[aria-label='Portfolio'] > div > span {
-  top: -5px;
-  right: -6px;
-  width: 7px;
-  height: 7px;
+  top: -7px;
+  right: -5px;
+  width: 8px;
+  height: 8px;
   background-color: #6f7acb;
 }
 
@@ -181,9 +182,10 @@ aside[aria-label='Primary Sidebar Navigation'] button[aria-label='Portfolio'] > 
   filter: blur(3px);
 }
 
-/* Tabular Numbers for financial values */
+/* Proportional Poppins numerals matching Real XM (--ion-font-family: 'Poppins', sans-serif) */
 .tabular-nums {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: normal !important;
+  font-feature-settings: normal !important;
 }
 
 /* Line clamp 3 for news titles */
@@ -223,8 +225,20 @@ aside[aria-label='Primary Sidebar Navigation'] button[aria-label='Portfolio'] > 
   will-change: transform, opacity;
 }
 
-/* Continuous Rive-like Ask AI Sparkle Breathing & Counter-Phased Shimmer */
+/* 1-Shot Rive-like Ask AI Sparkle Intro on Mount (replays on button:hover, rests static at scale(1) opacity 1) */
 @keyframes xm-ai-star-main {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.88) rotate(4deg);
+    opacity: 0.84;
+  }
+}
+
+@keyframes xm-ai-star-main-hover {
   0%,
   100% {
     transform: scale(1) rotate(0deg);
@@ -239,10 +253,30 @@ aside[aria-label='Primary Sidebar Navigation'] button[aria-label='Portfolio'] > 
 @keyframes xm-ai-star-mini {
   0%,
   100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  35% {
     transform: scale(0.82) rotate(0deg);
     opacity: 0.72;
   }
-  50% {
+  70% {
+    transform: scale(1.16) rotate(-8deg);
+    opacity: 1;
+  }
+}
+
+@keyframes xm-ai-star-mini-hover {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  35% {
+    transform: scale(0.82) rotate(0deg);
+    opacity: 0.72;
+  }
+  70% {
     transform: scale(1.16) rotate(-8deg);
     opacity: 1;
   }
@@ -251,15 +285,21 @@ aside[aria-label='Primary Sidebar Navigation'] button[aria-label='Portfolio'] > 
 .xm-ai-sparkle-main {
   transform-box: fill-box;
   transform-origin: center;
-  animation: xm-ai-star-main 2.6s ease-in-out infinite;
-  will-change: transform, opacity;
+  animation: xm-ai-star-main 2.4s ease-in-out 1 forwards;
 }
 
 .xm-ai-sparkle-mini {
   transform-box: fill-box;
   transform-origin: center;
-  animation: xm-ai-star-mini 2.6s ease-in-out infinite;
-  will-change: transform, opacity;
+  animation: xm-ai-star-mini 2.4s ease-in-out 1 forwards;
+}
+
+button:hover .xm-ai-sparkle-main {
+  animation: xm-ai-star-main-hover 2.4s ease-in-out 1 forwards;
+}
+
+button:hover .xm-ai-sparkle-mini {
+  animation: xm-ai-star-mini-hover 2.4s ease-in-out 1 forwards;
 }
 
 .xm-right-tool-drawer svg[viewBox='0 0 64 64'] {
