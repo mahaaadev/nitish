@@ -2597,8 +2597,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     SELL
                   </span>
                   <span
-                    className={`text-[13px] leading-[18px] tabular-nums ${
-                      direction === 'sell' ? 'font-semibold text-white' : 'font-normal text-[#94a3b8]'
+                    className={`text-[14px] font-semibold leading-[18px] tabular-nums ${
+                      direction === 'sell' ? 'text-white' : 'text-[#e2e8f0]'
                     }`}
                   >
                     {formatPrice(instrument.bid, instrument.decimals)}
@@ -2631,8 +2631,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     BUY
                   </span>
                   <span
-                    className={`text-[13px] leading-[18px] tabular-nums ${
-                      direction === 'buy' ? 'font-semibold text-white' : 'font-normal text-[#94a3b8]'
+                    className={`text-[14px] font-semibold leading-[18px] tabular-nums ${
+                      direction === 'buy' ? 'text-white' : 'text-[#e2e8f0]'
                     }`}
                   >
                     {formatPrice(instrument.ask, instrument.decimals)}

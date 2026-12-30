@@ -63,7 +63,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
     {
       id: 'portfolio',
       label: 'Portfolio',
-      icon: (a) => <NavPortfolioIcon active={a} hasDot={hasOpenPositions} />,
+      icon: (a) => <NavPortfolioIcon active={a} hasDot={false} />,
     },
     { id: 'copy-trading', label: 'Copy Trading', icon: (a) => <NavCopyTradingIcon active={a} /> },
     { id: 'competitions', label: 'Competitions', icon: (a) => <NavCompetitionsIcon active={a} /> },
@@ -614,7 +614,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     {
       id: 'portfolio',
       label: 'Portfolio',
-      icon: (a) => <NavPortfolioIcon active={a} hasDot={hasOpenPositions} />,
+      icon: (a) => <NavPortfolioIcon active={a} hasDot={false} />,
     },
     { id: 'more', label: 'More', icon: (a) => <NavMoreIcon active={a} /> },
   ];
