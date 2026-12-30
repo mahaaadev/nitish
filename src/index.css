@@ -1,5 +1,45 @@
 @import './styles/tokens.css';
 
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('/fonts/Poppins-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url('/fonts/Poppins-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('/fonts/Poppins-SemiBold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('/fonts/Poppins-Bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 800;
+  font-display: block;
+  src: url('/fonts/Poppins-ExtraBold.woff2') format('woff2');
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -180,12 +220,6 @@ aside[aria-label='Primary Sidebar Navigation'] button[aria-label='Portfolio'] > 
   border-radius: 5px;
   background-color: rgba(148, 163, 184, 0.32);
   filter: blur(3px);
-}
-
-/* Proportional Poppins numerals matching Real XM (--ion-font-family: 'Poppins', sans-serif) */
-.tabular-nums {
-  font-variant-numeric: normal !important;
-  font-feature-settings: normal !important;
 }
 
 /* Line clamp 3 for news titles */

@@ -116,8 +116,8 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
         })}
       </nav>
 
-      {/* Bottom Support Button — 40x40 at bottom 32px */}
-      <div className="mt-auto mb-[32px]">
+      {/* Bottom Support Button — 40x40 at bottom 30.5px */}
+      <div className="mt-auto mb-[30.5px]">
         <button
           type="button"
           aria-label="Support"
@@ -179,6 +179,15 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
   }, []);
 
   const isDemo = selectedAccount.accountType === 'Demo';
+  const platformTrim = selectedAccount.platform.trim();
+  const labelTrim = selectedAccount.fullLabel.trim();
+  const platformBadgeLabel = !platformTrim
+    ? labelTrim
+    : platformTrim.toLowerCase().includes(labelTrim.toLowerCase()) || /\s/.test(platformTrim)
+      ? platformTrim
+      : labelTrim.toLowerCase().startsWith(platformTrim.toLowerCase())
+        ? labelTrim
+        : `${platformTrim} ${labelTrim}`;
   const formattedMarginLevel =
     selectedAccount.marginLevel &&
     selectedAccount.marginLevel.endsWith('%') &&
@@ -226,12 +235,12 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
           >
             {selectedAccount.accountType}
           </span>
-          <span className="text-[14px] font-semibold leading-[20px] text-white">
+          <span className="text-[14px] font-semibold leading-[20px] text-white tabular-nums">
             {masked ? '••••••' : `${selectedAccount.equityInt}${selectedAccount.equityDec}`}
           </span>
           {selectedAccount.pnlState !== 'zero' && (
             <span
-              className={`text-[12px] font-semibold leading-[16px] ${
+              className={`text-[12px] font-semibold leading-[16px] tabular-nums ${
                 selectedAccount.pnlPositive ? 'text-[#47cd89]' : 'text-[#f97066]'
               }`}
             >
@@ -245,12 +254,12 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
           />
         </button>
 
-        {/* Exact Live XM Account Summary Popover (matches step_18_shot_2.png) */}
+        {/* Exact Live XM Account Summary Popover (matches step_18_shot_2.png & step_112_shot_1.png) */}
         {open && (
           <div
             role="dialog"
             aria-label="Account Summary"
-            className="absolute left-0 top-[46px] w-[356px] rounded-[20px] bg-[#20293d] p-[24px] shadow-2xl z-50"
+            className="absolute left-0 top-[46px] w-[356px] rounded-[16px] bg-[#262f43] p-[24px] shadow-2xl z-50"
           >
             <div className="flex justify-end">
               <button
@@ -273,8 +282,8 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
               >
                 {selectedAccount.accountType}
               </span>
-              <span className="px-[8px] py-[2px] rounded-[6px] text-[12px] leading-[16px] font-medium border border-[#94a3b8]/60 text-[#cbd5e1]">
-                {selectedAccount.platform}
+              <span className="px-[8px] py-[2px] rounded-[6px] text-[12px] leading-[16px] font-medium border border-[#94a3b8]/60 bg-transparent text-[#cbd5e1]">
+                {platformBadgeLabel}
               </span>
             </div>
 
@@ -290,7 +299,7 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
               }}
               className="mt-[6px] inline-flex items-center gap-[6px] text-[13px] leading-[18px] text-[#8e9bb0] hover:text-white transition-colors cursor-pointer"
             >
-              <span>#{selectedAccount.id}</span>
+              <span className="tabular-nums">#{selectedAccount.id}</span>
               <svg viewBox="0 0 16 16" className="w-[14px] h-[14px]" fill="none">
                 <rect
                   x="5.5"
@@ -319,7 +328,7 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
                   className="flex items-center justify-between text-[13.5px] leading-[20px]"
                 >
                   <span className="text-[#8e9bb0] font-normal">{row.label}</span>
-                  <span className={`font-semibold ${row.valueClass ?? 'text-white'}`}>
+                  <span className={`font-semibold tabular-nums ${row.valueClass ?? 'text-white'}`}>
                     {masked ? '••••••' : row.value}
                   </span>
                 </div>
@@ -411,10 +420,10 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
                       <div className="text-[14px] font-medium leading-[20px] text-white">
                         {acc.fullLabel}
                       </div>
-                      <div className="text-[18px] font-bold leading-[24px] text-white mt-[4px]">
+                      <div className="text-[18px] font-bold leading-[24px] text-white mt-[4px] tabular-nums">
                         {masked ? '••••••' : `${acc.equityInt}${acc.equityDec}`}
                       </div>
-                      <div className="text-[12px] leading-[16px] text-[#8e9bb0] mt-[6px]">
+                      <div className="text-[12px] leading-[16px] text-[#8e9bb0] mt-[6px] tabular-nums">
                         #{acc.id}, {acc.accountSubtitle}
                       </div>
                     </div>

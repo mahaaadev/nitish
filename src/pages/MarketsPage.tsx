@@ -195,7 +195,7 @@ export const MarketsPage: React.FC = () => {
                 <div
                   role="menu"
                   aria-label="Watchlist Categories"
-                  className="absolute left-0 top-[44px] w-[294px] rounded-[16px] bg-[#242d41] shadow-2xl overflow-hidden z-50"
+                  className="absolute left-[-8px] top-[44px] w-[303px] rounded-[16px] bg-[#252e42] shadow-2xl overflow-hidden z-50"
                 >
                   <div className="max-h-[680px] overflow-y-auto xm-scroll-container">
                     {[...WATCHLIST_CATEGORIES, ...customWatchlists].map((cat, idx) => {
@@ -211,7 +211,7 @@ export const MarketsPage: React.FC = () => {
                             }}
                             className={`w-full h-[46px] px-[16px] text-left text-[14.5px] leading-[22px] flex items-center gap-[12px] transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-[#313d56] text-white font-semibold'
+                                ? 'bg-[#323b4f] text-white font-semibold'
                                 : 'text-[#e2e8f0] hover:bg-white/[0.05] font-normal'
                             }`}
                           >
@@ -219,7 +219,7 @@ export const MarketsPage: React.FC = () => {
                             <span className="truncate">{cat}</span>
                           </button>
                           {idx < WATCHLIST_CATEGORIES.length + customWatchlists.length - 1 && (
-                            <div className="ml-[48px] h-[1px] bg-white/[0.07]" />
+                            <div className="h-[1px] bg-white/[0.07]" />
                           )}
                         </div>
                       );
@@ -259,7 +259,7 @@ export const MarketsPage: React.FC = () => {
                       </button>
                     )}
 
-                    <div className="ml-[48px] h-[1px] bg-white/[0.07]" />
+                    <div className="h-[1px] bg-white/[0.07]" />
 
                     {/* Manage Watchlists Action (Matches step_36_shot_2.png) */}
                     <button
@@ -301,13 +301,13 @@ export const MarketsPage: React.FC = () => {
                 }}
                 className="w-[24px] h-[24px] rounded-full hover:bg-white/[0.08] flex items-center justify-center text-white transition-colors cursor-pointer"
               >
-                <svg viewBox="0 0 24 24" className="w-[23px] h-[23px] block" fill="none">
+                <svg viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] block">
+                  <circle cx="9.25" cy="9.25" r="6.75" stroke="currentColor" strokeWidth="1.75" />
                   <path
-                    d="M21.2 21.2L17.2 17.2M19.75 11C19.75 15.8325 15.8325 19.75 11 19.75C6.16751 19.75 2.25 15.8325 2.25 11C2.25 6.16751 6.16751 2.25 11 2.25C15.8325 2.25 19.75 6.16751 19.75 11Z"
+                    d="M14.2 14.2L17.5 17.5"
                     stroke="currentColor"
-                    strokeWidth="2"
+                    strokeWidth="1.75"
                     strokeLinecap="round"
-                    strokeLinejoin="round"
                   />
                 </svg>
               </button>
@@ -502,10 +502,10 @@ export const MarketsPage: React.FC = () => {
                         </div>
 
                         <div className="text-right shrink-0 pl-0">
-                          <div className={`text-[16px] font-semibold leading-[22px] ${priceColor}`}>
+                          <div className={`text-[16px] font-semibold leading-[22px] tabular-nums ${priceColor}`}>
                             {formatPrice(item.bid, item.decimals)}
                           </div>
-                          <div className={`text-[14px] font-normal leading-[18px] mt-[1px] ${pctColor}`}>
+                          <div className={`text-[14px] font-normal leading-[18px] mt-[1px] tabular-nums ${pctColor}`}>
                             {pctText}
                           </div>
                         </div>
