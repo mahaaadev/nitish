@@ -157,16 +157,18 @@ export const MarketsPage: React.FC = () => {
 
   return (
     <div className="w-full h-full flex overflow-hidden bg-[#0f172a]">
-      {/* === LEFT 320px WATCHLIST SIDEBAR (Exact live XM: 320px width, 76px header, 65px rows, 14px/12px font) === */}
+      {/* === LEFT 320px WATCHLIST SIDEBAR (Exact live XM: 320px width, 4px inset slim #283043 scrollbar, 74px sticky header, 65px rows, 16px/13.5px font) === */}
       {!watchlistCollapsed && (
         <aside
           aria-label="Markets Watchlist"
           className={`${
             mobileView === 'list' ? 'flex' : 'hidden desktop:flex'
-          } w-full desktop:w-[320px] h-full shrink-0 border-r border-[#253048] bg-[#0f172a] flex-col overflow-hidden select-none`}
+          } w-full desktop:w-[320px] desktop:pr-[4px] h-full shrink-0 border-r border-[#253048] bg-[#0f172a] flex-col overflow-hidden select-none`}
         >
+          {/* Full-Height Ionic Watchlist Scroll Container (sticky header + rows so 4px scrollbar spans full height at 2x x=788..795) */}
+          <div className="flex-1 min-h-0 flex flex-col xm-watchlist-scroll">
           {/* Top 74px Header (Aligned vertically with Left Rail XM logo at y=20..48; Search & Close pure crisp white) */}
-          <div className="h-[74px] pb-[6px] pl-[16px] pr-[20px] shrink-0 flex items-center justify-between gap-[8px] relative z-40">
+          <div className="sticky top-0 bg-[#0f172a] h-[74px] pb-[6px] px-[16px] shrink-0 flex items-center justify-between gap-[8px] z-40">
             {/* Category Dropdown: 🔥 Popular v */}
             <div className="relative" ref={categoryRef}>
               <button
@@ -322,7 +324,7 @@ export const MarketsPage: React.FC = () => {
 
           {/* Stocks CFDs Countries / Sectors Sub-Filter Bar (Matches live step_21_shot_1.png) */}
           {category === 'Stocks CFDs' && (
-            <div className="px-[16px] pb-[10px] shrink-0 relative z-30" ref={stockFilterRef}>
+            <div className="sticky top-[74px] bg-[#0f172a] px-[16px] pb-[10px] shrink-0 z-30" ref={stockFilterRef}>
               <div className="h-[38px] rounded-[10px] bg-[#94a3b8]/[0.12] px-[14px] flex items-center gap-[18px] text-[13px] text-[#e2e8f0]">
                 <div className="relative">
                   <button
@@ -418,8 +420,8 @@ export const MarketsPage: React.FC = () => {
             </div>
           )}
 
-          {/* Scrollable Instrument Watchlist Rows (exact 65px pitch: y=76, 141, 206..., inset hairline dividers) */}
-          <div className="flex-1 overflow-y-auto xm-scroll-container">
+          {/* Instrument Watchlist Rows (exact 65px pitch, inset hairline dividers) */}
+          <div className="flex-1 flex flex-col">
             {isSwitchingAccount ? (
               <div className="px-[16px] py-[6px] space-y-[10px]">
                 {Array.from({ length: 11 }).map((_, idx) => (
@@ -478,12 +480,12 @@ export const MarketsPage: React.FC = () => {
                   const pctText = isZeroPct ? '0.00%' : item.changeLabel;
 
                   return (
-                    <div key={item.id} className="relative h-[65px]">
+                    <div key={item.id} className="relative h-[65px] shrink-0">
                       <button
                         type="button"
                         aria-current={isSelected ? 'true' : undefined}
                         onClick={() => handleSelectInstrument(item.symbol)}
-                        className={`w-full h-full pl-[16px] pr-[22px] flex items-center justify-between gap-[10px] text-left transition-colors cursor-pointer bg-transparent hover:bg-[#94a3b8]/[0.07] ${
+                        className={`w-full h-full px-[16px] flex items-center justify-between gap-[10px] text-left transition-colors cursor-pointer bg-transparent hover:bg-[#94a3b8]/[0.07] ${
                           isClosed ? 'opacity-[0.38]' : ''
                         }`}
                       >
@@ -508,9 +510,9 @@ export const MarketsPage: React.FC = () => {
                           </div>
                         </div>
                       </button>
-                      {/* Ionic bottom 1px row divider aligned with text column (x=60px..right-8px, never cutting under 32x32 icon) */}
+                      {/* Ionic bottom 1px row divider aligned with text column (x=60px..right-0, never cutting under 32x32 icon) */}
                       {idx < filteredInstruments.length - 1 && (
-                        <div className="pointer-events-none absolute bottom-0 left-[60px] right-[8px] h-[1px] bg-[#253048]/85" />
+                        <div className="pointer-events-none absolute bottom-0 left-[60px] right-0 h-[1px] bg-[#253048]/85" />
                       )}
                     </div>
                   );
@@ -536,6 +538,7 @@ export const MarketsPage: React.FC = () => {
                 )}
               </>
             )}
+          </div>
           </div>
         </aside>
       )}

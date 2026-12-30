@@ -216,7 +216,7 @@ export const HeaderAccountPill: React.FC<HeaderAccountPillProps> = ({
         >
           <span
             className={`h-[21px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${
-              isDemo ? 'bg-[#3b2819] text-[#f79009]' : 'bg-[#103727] text-[#47cd89]'
+              isDemo ? 'bg-[#4e1d09] text-[#fdb022]' : 'bg-[#103727] text-[#47cd89]'
             }`}
           >
             {selectedAccount.accountType}

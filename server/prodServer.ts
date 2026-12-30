@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -9,6 +10,32 @@ const STATE_DIR = path.join(PROJECT_DIR, 'data');
 const STATE_FILE = path.join(STATE_DIR, 'workspace-state.json');
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT) || 5188;
+const BOOTED_AT = new Date().toISOString();
+
+let cachedIndexMtimeMs = -1;
+let cachedBuildHash = 'dev';
+
+function resolveBuildHash(): string {
+  try {
+    const indexHtml = path.join(DIST_DIR, 'index.html');
+    if (!fs.existsSync(indexHtml)) return cachedBuildHash;
+    const stat = fs.statSync(indexHtml);
+    if (stat.mtimeMs !== cachedIndexMtimeMs) {
+      const content = fs.readFileSync(indexHtml);
+      cachedBuildHash = crypto.createHash('sha256').update(content).digest('hex').slice(0, 12);
+      cachedIndexMtimeMs = stat.mtimeMs;
+    }
+    return cachedBuildHash;
+  } catch {
+    return cachedBuildHash;
+  }
+}
+
+function setNoCacheHeaders(res: http.ServerResponse): void {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+}
 
 const ALLOWED_STATE_KEYS = [
   'version',
@@ -210,17 +237,19 @@ function serveStaticOrSpa(
   ) {
     const stat = fs.statSync(candidate);
     const ext = path.extname(candidate).toLowerCase();
+    const relClean = safeRel.replace(/^[/\\]+/, '').replace(/\\/g, '/');
     res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
     res.setHeader('Content-Length', stat.size);
-    if (safeRel.includes('lt-pane-views.')) {
-      res.setHeader('Cache-Control', 'no-cache');
-    } else if (
-      safeRel.startsWith('assets/') ||
-      safeRel.startsWith('/assets/') ||
-      safeRel.startsWith('charting_library/bundles/') ||
-      safeRel.startsWith('/charting_library/bundles/')
+    if (
+      ext === '.html' ||
+      relClean === 'index.html' ||
+      relClean.startsWith('charting_library/')
     ) {
+      setNoCacheHeaders(res);
+    } else if (relClean.startsWith('assets/')) {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache');
     }
     if (isHead) {
       res.end();
@@ -235,7 +264,7 @@ function serveStaticOrSpa(
     const stat = fs.statSync(indexHtml);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Content-Length', stat.size);
-    res.setHeader('Cache-Control', 'no-cache');
+    setNoCacheHeaders(res);
     if (isHead) {
       res.end();
       return;
@@ -253,6 +282,18 @@ const server = http.createServer(async (req, res) => {
     const parsed = new URL(req.url ?? '/', `http://${HOST}:${PORT}`);
     const pathname = parsed.pathname;
 
+    if (pathname === '/api/build-version') {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      setNoCacheHeaders(res);
+      res.end(
+        JSON.stringify({
+          ok: true,
+          buildHash: resolveBuildHash(),
+          bootedAt: BOOTED_AT,
+        }),
+      );
+      return;
+    }
     if (pathname === '/api/xm-status') {
       await xmBridge.handleStatusRequest(req, res);
       return;

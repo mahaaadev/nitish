@@ -88,6 +88,25 @@ export function formatAmountWithCommas(raw: string): string {
   return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
 }
 
+export function formatSymbolHeaderPeriodLabel(interval: string): string {
+  const trimmed = interval.trim();
+  const upper = trimmed.toUpperCase();
+  if (
+    trimmed === '1' ||
+    trimmed === '5' ||
+    trimmed === '1m' ||
+    trimmed === '5m' ||
+    /^\d+S$/.test(upper)
+  ) {
+    return '• 1 Hour';
+  }
+  const numericMins = Number(upper);
+  if (Number.isFinite(numericMins) && numericMins > 0 && numericMins <= 5) {
+    return '• 1 Hour';
+  }
+  return '• 1 Day';
+}
+
 /* ==========================================================================
    Crisp Instrument Badge Icons (Matches Live XM Watchlist & Video Frames)
    ========================================================================== */
@@ -902,6 +921,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
   const [editPosSlInput, setEditPosSlInput] = useState<string>('');
   const [lineSyncRevision, setLineSyncRevision] = useState<number>(0);
   const [hoveredStripTool, setHoveredStripTool] = useState<string | null>(null);
+  const [activeChartInterval, setActiveChartInterval] = useState<string>('1');
 
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
   const chartEngineMenuRef = useRef<HTMLDivElement | null>(null);
@@ -1142,6 +1162,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
     if (sideOverride) setDirection(sideOverride);
     setRightToolPanel('order');
     setTicketCollapsed(false);
+    if (chartFullscreen) setFullscreenTicketOpen(true);
     setLimitOrderEnabled(true);
     setTriggerEdited(true);
     setTriggerPriceInput(pFmt);
@@ -1700,6 +1721,22 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
     () => setChartEngineMenuOpen((o) => !o),
     []
   );
+  const handleChartIntervalChange = useCallback((nextInterval: string) => {
+    if (nextInterval) {
+      setActiveChartInterval(String(nextInterval));
+    }
+  }, []);
+  const handleQuickOrderAtPrice = useCallback((price: number) => {
+    if (!Number.isFinite(price) || price <= 0) return;
+    chartCallbacksRef.current.prefillOrder(price);
+  }, []);
+  const nativeHostDynamicCallbacks = useMemo(
+    () => ({
+      onIntervalChange: handleChartIntervalChange,
+      onQuickOrderAtPrice: handleQuickOrderAtPrice,
+    }),
+    [handleChartIntervalChange, handleQuickOrderAtPrice]
+  );
 
   const toggleToolPanel = (panel: Exclude<RightToolPanelId, 'order'>) => {
     if (!ticketCollapsed && rightToolPanel === panel) {
@@ -1747,12 +1784,12 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
             type="button"
             aria-expanded={accountPopoverOpen}
             onClick={() => setAccountPopoverOpen((o) => !o)}
-            className="h-[38px] rounded-full bg-[#1e263a] hover:bg-[#263048] border border-[#323e56] pl-[8px] pr-[10px] flex items-center gap-[7px] transition-colors cursor-pointer"
+            className="h-[38px] rounded-full bg-[#1e263a] hover:bg-[#263048] border border-[#283249] pl-[8px] pr-[10px] flex items-center gap-[7px] transition-colors cursor-pointer"
           >
             <span
               className={`h-[21px] px-[7px] rounded-[5px] text-[12px] font-semibold leading-none inline-flex items-center ${
                 selectedAccount.accountType === 'Demo'
-                  ? 'bg-[#3b2819] text-[#f79009]'
+                  ? 'bg-[#4e1d09] text-[#fdb022]'
                   : 'bg-[#103727] text-[#47cd89]'
               }`}
             >
@@ -1987,8 +2024,8 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           <span
             className={`px-[6px] py-[1px] rounded-[6px] text-[10px] font-semibold ${
               selectedAccount.accountType === 'Demo'
-                ? 'bg-[#4f3618] text-[#fdb022]'
-                : 'bg-[#123828] text-[#47cd89]'
+                ? 'bg-[#4e1d09] text-[#fdb022]'
+                : 'bg-[#103727] text-[#47cd89]'
             }`}
           >
             {selectedAccount.accountType}
@@ -2143,13 +2180,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
         <div className="flex-1 min-h-0 flex flex-col desktop:flex-row overflow-y-auto desktop:overflow-hidden">
         {/* CENTER CHART COLUMN */}
-        <div
-          className={`flex-1 min-w-0 min-h-[420px] desktop:min-h-0 flex flex-col overflow-hidden ${
-            (!chartFullscreen && !ticketCollapsed) || (chartFullscreen && fullscreenTicketOpen)
-              ? 'desktop:border-r desktop:border-[#253048]'
-              : ''
-          }`}
-        >
+        <div className="flex-1 min-w-0 min-h-[420px] desktop:min-h-0 flex flex-col overflow-hidden">
           {/* 1. Instrument Strip (Exact live XM: 57px h, 24px px, 32px icon, 1 Day change, 4 crisp bright white right action icons) */}
           {!chartFullscreen && (() => {
             const isDayZero = Math.abs(instrument.changePercent) < 0.005;
@@ -2202,7 +2233,9 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                     )}
                     <span>{dayPctStr}</span>
                   </span>
-                  <span className="text-[#94a3b8]">• 1 Day</span>
+                  <span className="text-[#94a3b8]">
+                    {formatSymbolHeaderPeriodLabel(activeChartInterval)}
+                  </span>
                 </div>
               </div>
 
@@ -2463,6 +2496,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
                 onRemovePriceAlert={removePriceAlert}
                 onSwitchMode={handleSelectChartEngine}
                 onToast={showToast}
+                {...(nativeHostDynamicCallbacks as Record<string, unknown>)}
               />
             )}
           </div>
@@ -2494,11 +2528,11 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
         </div>
         )}
 
-        {/* === RIGHT ORDER TICKET (256px w, Exact Top-Aligned Market Closed Card) === */}
+        {/* === RIGHT ORDER TICKET (256px w including 1px left border, Exact Top-Aligned Market Closed Card) === */}
         {((!chartFullscreen && !ticketCollapsed && rightToolPanel === 'order') ||
           (chartFullscreen && fullscreenTicketOpen)) &&
           instrument.marketClosed && (
-          <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 border-[#253048] bg-[#0f172a] flex flex-col px-[16px] py-[16px] desktop:h-full overflow-hidden">
+          <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#253048] bg-[#0f172a] flex flex-col px-[16px] py-[16px] desktop:h-full overflow-hidden">
             <div className="rounded-[16px] bg-[#182135] p-[16px] text-left">
               <div className="text-[13px] leading-[19px] text-[#cbd5e1]">
                 Closed until{' '}
@@ -2519,12 +2553,12 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           </aside>
         )}
 
-        {/* === RIGHT ORDER TICKET (256px w, 208px inner, exact live XM #0f172a box palette & borders) === */}
+        {/* === RIGHT ORDER TICKET (256px w including 1px left border, 208px inner, exact live XM #0f172a box palette & borders) === */}
         {((!chartFullscreen && !ticketCollapsed && rightToolPanel === 'order') ||
           (chartFullscreen && fullscreenTicketOpen)) &&
           !instrument.marketClosed && (
-          <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 border-[#253048] bg-[#0f172a] flex flex-col desktop:h-full overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[24px] py-[16px] flex flex-col gap-[14px]">
+          <aside className="relative w-full desktop:w-[256px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#253048] bg-[#0f172a] flex flex-col desktop:h-full overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pl-[24px] pr-[23px] py-[16px] flex flex-col gap-[14px]">
               {/* One Click Order Row */}
               <div className="relative">
                 <div className="h-[20px] flex items-center justify-between">
@@ -2979,7 +3013,7 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
 
         {/* === RIGHT TOOL DRAWER (375px, exact #0f172a --background-0-alt & #253048 --borders-200) === */}
         {!chartFullscreen && !ticketCollapsed && rightToolPanel !== 'order' && (
-          <aside className="xm-right-tool-drawer w-full desktop:w-[375px] shrink-0 border-t desktop:border-t-0 border-[#253048] bg-[#0f172a] overflow-hidden">
+          <aside className="xm-right-tool-drawer w-full desktop:w-[375px] shrink-0 border-t desktop:border-t-0 desktop:border-l border-[#253048] bg-[#0f172a] overflow-hidden">
             {rightToolPanel === 'ask-ai' && (
               <AskAiPanel
                 instrument={instrument}
@@ -3055,9 +3089,9 @@ export const TradingWorkspace: React.FC<TradingWorkspaceProps> = ({
           </aside>
         )}
 
-        {/* === FAR-RIGHT 48px TOOL STRIP (1px left border + 48px inner = 6 seamless 48x48 buttons centered at x=W-24px directly below Profile) === */}
+        {/* === FAR-RIGHT 48px TOOL STRIP (48px border-box including 1px left border, matching live XM x=1460..1508) === */}
         {!chartFullscreen && (
-        <div className="hidden desktop:flex w-[49px] shrink-0 border-l border-[#253048] bg-[#0f172a] flex-col items-center text-[#b0bdd0] relative z-30">
+        <div className="hidden desktop:flex w-[48px] shrink-0 border-l border-[#253048] bg-[#0f172a] flex-col items-center text-[#b0bdd0] relative z-30">
           {[
             {
               id: 'order',
